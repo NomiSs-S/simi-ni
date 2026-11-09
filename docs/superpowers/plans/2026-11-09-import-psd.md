@@ -30,7 +30,7 @@ calque de forme, pose les styles, supprime l'original. Un seul appel hôte pour 
   estampage, satin, incrustation couleur, incrustation dégradé, contour. Incrustation de motif →
   la forme reste le calque PSD. `enab: false` → style ignoré ; `masterFXSwitch: false` → aucun.
 - Formes non reproductibles : calque PSD laissé tel quel, **non cité** dans le rapport.
-- Les PSD de `STELLANTIS_07_BF` ne sont jamais copiés dans le dépôt.
+- Les PSD du projet client de référence (`PROJET_CLIENT`) ne sont jamais copiés dans le dépôt.
 - Décision de plan (Claude) : les styles sont **toujours** recréés d'après le `lfx2` du PSD, que
   l'import les ait rendus modifiables ou non : un seul chemin, testable sans After.
 - Décision de plan (Claude) : After ne laisse pas toujours écrire les couleurs d'un dégradé par
@@ -43,7 +43,7 @@ calque de forme, pose les styles, supprime l'original. Un seul appel hôte pour 
 2. Origine `vogk` périmée (tracé retouché après coup) : jamais de rectangle paramétrique faux,
    repli sur Tracé.
 3. PSD sans plan de travail mais avec groupes (planche test), et PSD avec plan de travail
-   (Stellantis) : la forme tombe au pixel dans les deux cas (décalage tiré du calque After).
+   (projet client) : la forme tombe au pixel dans les deux cas (décalage tiré du calque After).
 4. Projet jamais enregistré, ou dossier `02_ASSET` absent : sélecteur de dossier, aucun plantage.
 5. Calque PSD verrouillé ou masqué : remplacé quand même, forme masquée / verrouillée pareil.
 
@@ -171,7 +171,7 @@ assert.strictEqual(doc.layers[1].blocks.TySh, true);
   - `patternFill` actif → `null`.
   - ombre portée active (couleur [79, 179, 235]/255, `Opct` 99, `lagl` 90, `Dstn` 2, `blur` 49,
     `Ckmt` 0) → `{ kind: 'dropShadow', opacity: 99, angle: 90, distance: 2, size: 49, spread: 0 }`.
-  - Test sauté si absent : `E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd`
+  - Test sauté si absent : `$SIMING_PSD_SAMPLES/7.psd` (planche 7 du projet client)
     → `shapes` contient « Rectangle  » (nom avec espace final) : `roundness` 59, `styles` = un
     `outerGlow`.
 - [ ] **Step 2 → 4.** **Step 5 :** commit `feat(psd): styles de calque Photoshop en JSON`.
@@ -313,7 +313,7 @@ assert.strictEqual(doc.layers[1].blocks.TySh, true);
 - [ ] **Step 1 :** versions 1.5.0 / toolbox 1.1.0 ; fiche d'aide « Importer les PSD » : « Les .psd
   de 02_RESSOURCES/02_ASSET ; ceux déjà importés sont décochés. Textes convertis, formes
   recréées, libellés posés. »
-- [ ] **Step 2 :** `TESTS-MANUELS.md` : sur une **copie** de `STELLANTIS_07_BF` : 7 PSD listés ;
+- [ ] **Step 2 :** `TESTS-MANUELS.md` : sur une **copie** de `PROJET_CLIENT` : 7 PSD listés ;
   import de `7.psd` ; « Rectangle » recréé, arrondi 59, lueur externe, recouvre exactement
   l'original (comparer avant / après avec Ctrl+Z) ; textes convertis ; un seul Ctrl+Z (sinon deux :
   consigner) ; styles modifiables ou non à l'import (consigner) ; planche test : rectangle tourné

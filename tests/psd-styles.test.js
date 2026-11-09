@@ -5,8 +5,8 @@ const fs = require('fs');
 const styles = require('../extension/client/js/psd/styles.js');
 const { read } = require('../extension/client/js/psd/reader.js');
 
-// Fichier réel d'un projet client : jamais copié dans le dépôt, le test est sauté s'il manque.
-const REAL_PSD = 'E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd';
+// Fichier réel d'un projet client (dossier donné par SIMING_PSD_SAMPLES) : jamais copié dans le dépôt, le test est sauté s'il manque.
+const REAL_PSD = process.env.SIMING_PSD_SAMPLES ? process.env.SIMING_PSD_SAMPLES + '/7.psd' : '';
 
 const blend = (v) => ({ enum: 'BlnM', v });
 const prc = (v) => ({ unit: '#Prc', v });

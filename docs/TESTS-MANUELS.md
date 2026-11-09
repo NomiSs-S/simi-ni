@@ -162,7 +162,9 @@ Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la c
 
 ## Importer les PSD (Boîte à outils 1.1.0)
 
-À faire sur une **copie** de `STELLANTIS_07_BF` (jamais l'original : le geste ajoute des compositions et des calques). Il faut un After Effects où l'on a le droit d'écrire dans le projet. Touche 2 : la Boîte à outils s'affiche ; le geste est dans la section Calques, aide (point d'interrogation) : fiche « Importer les PSD ».
+À faire sur une **copie** d'un projet client de référence, `PROJET_CLIENT` (`02_RESSOURCES/02_ASSET` avec 7 planches ; jamais l'original : le geste ajoute des compositions et des calques). Il faut un After Effects où l'on a le droit d'écrire dans le projet. Touche 2 : la Boîte à outils s'affiche ; le geste est dans la section Calques, aide (point d'interrogation) : fiche « Importer les PSD ».
+
+Tests automatiques sur une planche réelle : `SIMING_PSD_SAMPLES=<dossier contenant 7.psd> node tests/run.js` ; sans cette variable, ces tests sont sautés.
 
 **Liste**
 - [ ] Clic sur « Importer les PSD » : la boîte est remplacée par la liste (titre, dossier, « Changer de dossier », Tout / Rien, bouton « Importer N PSD », Annuler). Dossier montré = `02_RESSOURCES/02_ASSET` trouvé depuis le `.aep` ; **7 PSD** listés dans l'ordre naturel (`1.psd`, `2.psd`, … `7.psd`). Ceux déjà dans le projet : décochés, pastille « déjà importé ». Projet jamais enregistré, ou dossier introuvable : liste vide et statut « … choisis le dossier des PSD » (info / orange), « Changer de dossier » disponible.

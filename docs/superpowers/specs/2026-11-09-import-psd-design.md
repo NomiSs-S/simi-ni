@@ -17,9 +17,9 @@ Ctrl+Z.
 ## Projet type (relevé sur un vrai projet)
 
 ```
-STELLANTIS_07_BF/                 racine du projet
+PROJET_CLIENT/                    racine du projet
   01_RUSHS/  02_RESSOURCES/01_DONNEE/  02_RESSOURCES/02_ASSET/1.psd … 7.psd
-  03_PROJET/STELLANTIS_07_BF.aep  04_SONS/  05_EXPORTS/
+  03_PROJET/PROJET_CLIENT.aep  04_SONS/  05_EXPORTS/
 ```
 
 Panneau Projet d'After : `00_COMP`, `01_PRECOMP & SOLID`, `02_ASSET` (dossier où vont les
@@ -151,7 +151,7 @@ Rectangle + Arrondi ; sinon → Tracé à l'identique.
 2. **Correspondance calque PSD ↔ calque After** : par nom de calque et ordre dans le
    groupe (les noms peuvent se répéter, contenir des espaces finaux ou `/`). Le métrage
    s'appelle `<nom du calque>/<fichier>.psd`. La spec laisse au constructeur le choix de la
-   méthode, à condition qu'elle soit fiable sur les exemples de `STELLANTIS_07_BF`.
+   méthode, à condition qu'elle soit fiable sur les exemples de `PROJET_CLIENT`.
 3. **Coordonnées** : celles du PSD sont dans le document ; la précompo du plan de travail
    a pour origine le coin du plan de travail (`artb`). Tenir compte aussi des précompos de
    groupes imbriqués. Vérification : la forme recréée recouvre exactement le calque PSD
@@ -177,13 +177,13 @@ seul appel (un seul groupe d'annulation).
   ellipse à remplissage dégradé (« Ellipse 1 »), rectangle arrondi (« Rectangle 1 »),
   rectangles (« Rectangle 2 », « Rectangle 3 », dans « Groupe 1 »), polygone
   (« Polygone 1 »), texte (« PourQUOI ??? »). Elle n'a ni ombre portée, ni tracé plume, ni
-  plan de travail : ces cas se relèvent sur les PSD de `STELLANTIS_07_BF` (lus sur le
+  plan de travail : ces cas se relèvent sur les PSD de `PROJET_CLIENT` (lus sur le
   disque de Simon, jamais versionnés : projet client), au besoin en en tirant les valeurs
   attendues dans les tests. Première étape du plan : relever les descripteurs réels
   (`vogk`, `vscg`, `vstk`, `vsms`, `lfx2`, `artb`) sur ces fichiers avant d'écrire le lecteur.
 - Hôte : avec le simulacre d'AE existant (`tests/`) : recherche du dossier, état « déjà
   importé », création des formes d'après un JSON, suppression de l'original, rapport.
-- Manuel : scénario ajouté à `docs/TESTS-MANUELS.md` sur `STELLANTIS_07_BF`.
+- Manuel : scénario ajouté à `docs/TESTS-MANUELS.md` sur `PROJET_CLIENT`.
 
 ## Décisions prises par Claude (à vérifier)
 

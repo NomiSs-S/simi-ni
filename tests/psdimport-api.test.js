@@ -718,7 +718,7 @@ module.exports = function (test) {
     });
 
     test('Import PSD : C1, « Rectangle » de 7.psd (lueur en Écran) passe les contrôles de l\'hôte (sauté si le fichier manque)', () => {
-        const REAL = 'E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd';
+        const REAL = process.env.SIMING_PSD_SAMPLES ? process.env.SIMING_PSD_SAMPLES + '/7.psd' : '';
         if (!fs.existsSync(REAL)) return;
         const reader = require('../extension/client/js/psd/reader.js');
         require('../extension/client/js/psd/styles.js');

@@ -527,7 +527,7 @@ module.exports = function (test) {
     });
 
     test('formes : I3, « Rectangle » de 7.psd (8 nœuds, rayon 59) reste un rectangle arrondi (sauté si le fichier manque)', () => {
-        const REAL = 'E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd';
+        const REAL = process.env.SIMING_PSD_SAMPLES ? process.env.SIMING_PSD_SAMPLES + '/7.psd' : '';
         if (!fs.existsSync(REAL)) return;
         const r = byName(shapes(read(fs.readFileSync(REAL))), 'Rectangle ');
         assert.ok(r, 'forme lue');
