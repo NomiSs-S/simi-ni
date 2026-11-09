@@ -1,0 +1,319 @@
+'use strict';
+/* Import PSD, formes (js/psd/shapes.js) : calques vectoriels -> sous-tracés, remplissage, contour, styles. */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { read } = require('../extension/client/js/psd/reader.js');
+require('../extension/client/js/psd/styles.js');
+const shapes = require('../extension/client/js/psd/shapes.js');
+
+const FIXTURE = path.join(__dirname, 'fixtures/psd/planche-test.psd');
+const planche = () => read(fs.readFileSync(FIXTURE));
+
+const near = (actual, expected, tolerance, label) => {
+    assert.strictEqual(actual.length, expected.length, label);
+    expected.forEach((e, i) => assert.ok(Math.abs(actual[i] - e) <= tolerance, label + ' : ' + actual[i] + ' != ' + e));
+};
+const byName = (list, name, nth) => list.filter((s) => s.match.name === name && s.match.nth === (nth || 0))[0];
+function findLayer(layers, name) {
+    for (const l of layers) {
+        if (l.name === name) return l;
+        const inside = l.children && findLayer(l.children, name);
+        if (inside) return inside;
+    }
+    return null;
+}
+
+// ---- Calques construits à la main (document 1000 × 500) ----
+
+const px = (v) => ({ unit: '#Pxl', v });
+const pnt = (x, y) => ({ _class: 'Pnt ', Hrzn: x, Vrtc: y });
+const corners = (l, t, r, b) => ({
+    _class: 'null', rectangleCornerA: pnt(l, t), rectangleCornerB: pnt(r, t),
+    rectangleCornerC: pnt(r, b), rectangleCornerD: pnt(l, b),
+});
+const IDENTITY = { _class: 'Trnf', xx: 1, xy: 0, yx: 0, yy: 1, tx: 0, ty: 0 };
+const rectOrigin = (l, t, r, b, extra) => Object.assign({
+    _class: 'null', keyOriginType: 1, keyOriginBoxCorners: corners(l, t, r, b), Trnf: IDENTITY, keyOriginIndex: 0,
+}, extra);
+/** Sous-tracé rectangulaire : nœuds en fractions du document 1000 × 500. */
+const rectKnots = (l, t, r, b) => [{ type: 0 }].concat([[l, t], [r, t], [r, b], [l, b]].map(([x, y]) => {
+    const k = [y / 500, x / 1000];
+    return { type: 1, r: k.concat(k, k) };
+}));
+const RED = { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 51 };
+const vstk = (extra) => Object.assign({
+    _class: 'strokeStyle', strokeEnabled: false, fillEnabled: true, strokeStyleLineWidth: px(1),
+    strokeStyleLineAlignment: { enum: 'strokeStyleLineAlignment', v: 'strokeStyleAlignCenter' },
+    strokeStyleLineDashSet: [], strokeStyleOpacity: { unit: '#Prc', v: 100 },
+    strokeStyleBlendMode: { enum: 'BlnM', v: 'Nrml' },
+    strokeStyleContent: { _class: 'solidColorLayer', 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 128, 'Bl  ': 255 } },
+}, extra);
+function layer(name, extra) {
+    return Object.assign({
+        id: null, name, box: { left: 10, top: 20, right: 110, bottom: 70 }, opacity: 255, blend: 'norm', hidden: false,
+        kind: 'layer', artboard: null,
+        blocks: {
+            TySh: false, unreadable: [], vscgKind: 'SoCo',
+            vogk: { _class: 'null', keyDescriptorList: [rectOrigin(10, 20, 110, 70)] },
+            vscg: { _class: 'null', 'Clr ': RED },
+            vstk: vstk(),
+            vsms: rectKnots(10, 20, 110, 70),
+        },
+    }, extra);
+}
+const withBlocks = (name, blocks, extra) => {
+    const l = layer(name, extra);
+    Object.assign(l.blocks, blocks);
+    return l;
+};
+const docOf = (...layers) => ({ width: 1000, height: 500, layers });
+const group = (name, ...children) => ({ id: null, name, box: { left: 0, top: 0, right: 0, bottom: 0 }, opacity: 255, blend: 'pass', hidden: false, kind: 'group', artboard: null, children, blocks: { TySh: false, unreadable: [] } });
+
+const gradient = (extra) => Object.assign({
+    _class: 'null', Angl: { unit: '#Ang', v: 90 }, Type: { enum: 'GrdT', v: 'Lnr ' },
+    Grad: {
+        _class: 'Grdn',
+        Clrs: [
+            { _class: 'Clrt', 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 }, Lctn: 0 },
+            { _class: 'Clrt', 'Clr ': { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 255, 'Bl  ': 255 }, Lctn: 4096 },
+        ],
+        Trns: [{ _class: 'TrnS', Opct: { unit: '#Prc', v: 100 }, Lctn: 0 }, { _class: 'TrnS', Opct: { unit: '#Prc', v: 50 }, Lctn: 2048 }],
+    },
+}, extra);
+
+module.exports = function (test) {
+    test('formes : planche test, rectangle arrondi (Rectangle 1)', () => {
+        const list = shapes(planche());
+        const r1 = byName(list, 'Rectangle 1');
+        assert.strictEqual(r1.paths.length, 1);
+        const p = r1.paths[0];
+        assert.strictEqual(p.type, 'rect');
+        near(p.center, [1189.5, 374.5], 0.01, 'centre');
+        near(p.size, [859, 203], 0.01, 'taille');
+        assert.ok(Math.abs(p.rotation) < 0.01);
+        assert.ok(Math.abs(p.roundness - 55) < 0.01);
+        assert.strictEqual(r1.fill.type, 'solid');
+        near(r1.fill.color, [9.9455 / 255, 107.2685 / 255, 169 / 255], 0.01, 'couleur');
+        assert.strictEqual(r1.stroke, null);
+        assert.deepStrictEqual(r1.styles, []);
+        assert.deepStrictEqual(r1.box, { left: 759, top: 272, right: 1620, bottom: 477 });
+        assert.strictEqual(r1.opacity, 100);
+        assert.strictEqual(r1.blend, 'normal');
+        assert.strictEqual(r1.hidden, false);
+    });
+
+    test('formes : planche test, rectangle tourné de 45 degrés (Rectangle 2)', () => {
+        const p = byName(shapes(planche()), 'Rectangle 2').paths[0];
+        assert.strictEqual(p.type, 'rect');
+        near(p.center, [291, 806], 0.01, 'centre');
+        near(p.size, [152, 152], 0.01, 'taille');
+        assert.ok(Math.abs(p.rotation - 45) < 0.01, 'rotation ' + p.rotation);
+        assert.strictEqual(p.roundness, 0);
+    });
+
+    test('formes : planche test, deux rectangles dans un calque (Rectangle 3)', () => {
+        const paths = byName(shapes(planche()), 'Rectangle 3').paths;
+        assert.deepStrictEqual(paths.map((p) => p.type), ['rect', 'rect']);
+        near(paths[0].center, [711.5, 824.5], 0.01, 'centre 1');
+        near(paths[0].size, [177, 177], 0.01, 'taille 1');
+        near(paths[1].center, [928, 824], 0.01, 'centre 2');
+        near(paths[1].size, [176, 176], 0.01, 'taille 2');
+    });
+
+    test('formes : planche test, ellipse au dégradé linéaire (Ellipse 1)', () => {
+        const e = byName(shapes(planche()), 'Ellipse 1');
+        assert.strictEqual(e.paths.length, 1);
+        assert.strictEqual(e.paths[0].type, 'ellipse');
+        near(e.paths[0].center, [360.5, 369.5], 0.01, 'centre');
+        near(e.paths[0].size, [351, 351], 0.01, 'taille');
+        assert.ok(Math.abs(e.paths[0].rotation) < 0.01);
+        assert.strictEqual(e.fill.type, 'gradient');
+        assert.strictEqual(e.fill.kind, 'linear');
+        assert.strictEqual(e.fill.angle, 129);
+        assert.strictEqual(e.fill.stops.length, 2);
+        assert.strictEqual(e.fill.stops[0].pos, 0);
+        assert.strictEqual(e.fill.stops[1].pos, 1);
+        near(e.fill.stops[0].color, [9.9455 / 255, 107.2685 / 255, 169 / 255], 0.01, 'départ');
+        assert.deepStrictEqual(e.fill.opacityStops, [{ pos: 0, opacity: 1 }, { pos: 1, opacity: 1 }]);
+    });
+
+    test('formes : planche test, polygone = tracé fermé de 5 sommets (Polygone 1)', () => {
+        const p = byName(shapes(planche()), 'Polygone 1').paths[0];
+        assert.strictEqual(p.type, 'path');
+        assert.strictEqual(p.closed, true);
+        assert.strictEqual(p.vertices.length, 5);
+        near(p.vertices[0], [1246.5, 636], 0.5, 'premier sommet');
+        assert.strictEqual(p.inTangents.length, 5);
+        assert.strictEqual(p.outTangents.length, 5);
+        near(p.inTangents[0], [0, 0], 0.01, 'tangente');
+    });
+
+    test('formes : planche test, texte et calque pixel absents, un résultat par calque vectoriel', () => {
+        const list = shapes(planche());
+        assert.strictEqual(byName(list, 'PourQUOI ???'), undefined);
+        assert.strictEqual(byName(list, 'Calque 0'), undefined);
+        assert.strictEqual(byName(list, 'Groupe 1'), undefined);
+        assert.deepStrictEqual(list.map((s) => s.match.name), ['Polygone 1', 'Rectangle 3', 'Rectangle 2', 'Rectangle 1', 'Ellipse 1']);
+        assert.ok(list.every((s) => s.match.nth === 0));
+    });
+
+    test('formes : RF2, coins décalés de 10 px = la boîte ne colle plus aux nœuds, donc un tracé', () => {
+        const doc = planche();
+        const corn = findLayer(doc.layers, 'Rectangle 1').blocks.vogk.keyDescriptorList[0].keyOriginBoxCorners;
+        Object.keys(corn).forEach((k) => { if (corn[k].Hrzn !== undefined) corn[k].Hrzn += 10; });
+        const r1 = byName(shapes(doc), 'Rectangle 1');
+        assert.strictEqual(r1.paths.length, 1);
+        assert.strictEqual(r1.paths[0].type, 'path');
+        assert.strictEqual(r1.paths[0].closed, true);
+        assert.ok(r1.paths[0].vertices.length >= 4);
+    });
+
+    test('formes : RF1, rang parmi les calques du même nom (groupe d\'abord, parcours en profondeur)', () => {
+        const doc = docOf(
+            group('Groupe', layer('Rectangle 1'), layer('Autre')),
+            layer('Rectangle 1'));
+        const list = shapes(doc);
+        assert.deepStrictEqual(list.map((s) => s.match.name + '#' + s.match.nth), ['Rectangle 1#0', 'Autre#0', 'Rectangle 1#1']);
+        const noms = shapes(docOf(layer('A'), group('A', layer('A'))));
+        assert.deepStrictEqual(noms.map((s) => s.match.nth), [0, 2]);
+    });
+
+    test('formes : rayons inégaux ou rectangle arrondi cohérent', () => {
+        const radii = (tl, tr, br, bl) => ({
+            keyOriginType: 2,
+            keyOriginRRectRadii: { _class: 'radii', topLeft: px(tl), topRight: px(tr), bottomRight: px(br), bottomLeft: px(bl) },
+        });
+        const make = (r) => docOf(withBlocks('R', { vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, r)] } }));
+        const unequal = shapes(make(radii(10, 10, 10, 20)))[0];
+        assert.strictEqual(unequal.paths[0].type, 'path');
+        const equal = shapes(make(radii(12, 12, 12, 12)))[0];
+        assert.strictEqual(equal.paths[0].type, 'rect');
+        assert.strictEqual(equal.paths[0].roundness, 12);
+    });
+
+    test('formes : origine non crue = tracé (type inconnu, sous-tracés en nombre différent, parallélogramme)', () => {
+        const poly = shapes(docOf(withBlocks('P', { vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, { keyOriginType: 8 })] } })))[0];
+        assert.strictEqual(poly.paths[0].type, 'path');
+        const two = withBlocks('D', { vsms: rectKnots(10, 20, 110, 70).concat(rectKnots(200, 20, 300, 70)) });
+        assert.deepStrictEqual(shapes(docOf(two))[0].paths.map((p) => p.type), ['path', 'path']);
+        const skew = rectOrigin(10, 20, 110, 70);
+        skew.keyOriginBoxCorners.rectangleCornerB = pnt(130, 20);
+        skew.keyOriginBoxCorners.rectangleCornerA = pnt(30, 20);
+        const para = shapes(docOf(withBlocks('S', { vogk: { keyDescriptorList: [skew] } })))[0];
+        assert.strictEqual(para.paths[0].type, 'path');
+    });
+
+    test('formes : tracé ouvert, tangentes relatives au sommet', () => {
+        const knots = [{ type: 3 }, { type: 4, r: [0.1, 0.1, 0.2, 0.2, 0.3, 0.3] }, { type: 5, r: [0.4, 0.5, 0.5, 0.6, 0.5, 0.6] }];
+        const s = shapes(docOf(withBlocks('O', { vsms: knots, vogk: { keyDescriptorList: [{ keyOriginType: 8, keyOriginIndex: 0 }] } })))[0];
+        const p = s.paths[0];
+        assert.strictEqual(p.closed, false);
+        near(p.vertices[0], [200, 100], 0.01, 'sommet 0');
+        near(p.inTangents[0], [-100, -50], 0.01, 'entrante 0');
+        near(p.outTangents[0], [100, 50], 0.01, 'sortante 0');
+        near(p.vertices[1], [600, 250], 0.01, 'sommet 1');
+        near(p.inTangents[1], [-100, -50], 0.01, 'entrante 1');
+        near(p.outTangents[1], [0, 0], 0.01, 'sortante 1');
+    });
+
+    test('formes : opacité 0-100, fusion, masqué', () => {
+        const s = shapes(docOf(layer('X', { opacity: 128, blend: 'mul ', hidden: true }), layer('Y', { blend: 'zzzz' })));
+        assert.ok(Math.abs(s[0].opacity - 128 / 255 * 100) < 0.001);
+        assert.strictEqual(s[0].blend, 'multiply');
+        assert.strictEqual(s[0].hidden, true);
+        assert.strictEqual(s[1].blend, 'normal');
+    });
+
+    test('formes : couleurs 0-255 ou flottantes', () => {
+        const c = (rgb) => shapes(docOf(withBlocks('C', { vscg: { 'Clr ': rgb } })))[0].fill.color;
+        near(c({ _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 51 }), [1, 0, 0.2], 0.001, '0-255');
+        near(c({ _class: 'RGBC', redFloat: 1, greenFloat: 0.5, blueFloat: 0 }), [1, 0.5, 0], 0.001, 'flottant');
+    });
+
+    test('formes : contour actif (épaisseur, couleur, alignement) et remplissage coupé', () => {
+        const stroke = (align) => shapes(docOf(withBlocks('S', {
+            vstk: vstk({ strokeEnabled: true, strokeStyleLineWidth: px(6), strokeStyleLineAlignment: { enum: 'strokeStyleLineAlignment', v: align } }),
+        })))[0].stroke;
+        const centre = stroke('strokeStyleAlignCenter');
+        assert.strictEqual(centre.width, 6);
+        assert.strictEqual(centre.align, 'center');
+        near(centre.color, [0, 128 / 255, 1], 0.001, 'couleur');
+        assert.strictEqual(stroke('strokeStyleAlignInside').align, 'inside');
+        assert.strictEqual(stroke('strokeStyleAlignOutside').align, 'outside');
+        const noFill = shapes(docOf(withBlocks('N', { vstk: vstk({ fillEnabled: false, strokeEnabled: true }) })))[0];
+        assert.strictEqual(noFill.fill, null);
+        assert.notStrictEqual(noFill.stroke, null);
+    });
+
+    test('formes : contour en pointillés, au dégradé ou translucide = calque laissé en PSD', () => {
+        const withStroke = (extra) => docOf(withBlocks('S', { vstk: vstk(Object.assign({ strokeEnabled: true }, extra)) }));
+        assert.strictEqual(shapes(withStroke({})).length, 1);
+        assert.strictEqual(shapes(withStroke({ strokeStyleLineDashSet: [{ unit: '#Nne', v: 4 }] })).length, 0);
+        assert.strictEqual(shapes(withStroke({ strokeStyleContent: { _class: 'gradientLayer' } })).length, 0);
+        assert.strictEqual(shapes(withStroke({ strokeStyleContent: { _class: 'solidColorLayer', 'Clr ': { _class: 'HSBC', 'H   ': { unit: '#Ang', v: 10 }, Strt: 50, Brgh: 50 } } })).length, 0);
+        assert.strictEqual(shapes(withStroke({ strokeStyleOpacity: { unit: '#Prc', v: 50 } })).length, 0);
+        // Contour coupé : ses réglages ne comptent pas.
+        const off = docOf(withBlocks('S', { vstk: vstk({ strokeEnabled: false, strokeStyleLineDashSet: [{ unit: '#Nne', v: 4 }] }) }));
+        assert.strictEqual(shapes(off).length, 1);
+    });
+
+    test('formes : calque sans vstk = pas de contour', () => {
+        const l = layer('S');
+        delete l.blocks.vstk;
+        const s = shapes(docOf(l))[0];
+        assert.strictEqual(s.stroke, null);
+        assert.strictEqual(s.fill.type, 'solid');
+    });
+
+    test('formes : dégradé radial, inversé, opacités', () => {
+        const make = (extra) => docOf(withBlocks('G', { vscgKind: 'GdFl', vscg: gradient(extra) }));
+        const lin = shapes(make({}))[0].fill;
+        assert.strictEqual(lin.kind, 'linear');
+        assert.strictEqual(lin.angle, 90);
+        assert.deepStrictEqual(lin.opacityStops, [{ pos: 0, opacity: 1 }, { pos: 0.5, opacity: 0.5 }]);
+        assert.deepStrictEqual(lin.stops.map((s) => s.pos), [0, 1]);
+        assert.strictEqual(shapes(make({ Type: { enum: 'GrdT', v: 'Rdl ' } }))[0].fill.kind, 'radial');
+        const rev = shapes(make({ Rvrs: true }))[0].fill;
+        assert.deepStrictEqual(rev.stops.map((s) => s.pos), [0, 1]);
+        near(rev.stops[0].color, [1, 1, 1], 0.001, 'inversé : blanc d\'abord');
+        assert.deepStrictEqual(rev.opacityStops, [{ pos: 0.5, opacity: 0.5 }, { pos: 1, opacity: 1 }]);
+    });
+
+    test('formes : calques laissés en PSD (blocs illisibles, motif, styles non reproductibles, dégradés exotiques)', () => {
+        const one = (blocks, extra) => shapes(docOf(withBlocks('L', blocks, extra))).length;
+        assert.strictEqual(one({}), 1);
+        ['vogk', 'vsms', 'vscg', 'vstk', 'lfx2'].forEach((k) => {
+            assert.strictEqual(one({ unreadable: [k] }), 0, k);
+        });
+        assert.strictEqual(one({ vscgKind: 'PtFl' }), 0, 'motif');
+        assert.strictEqual(one({ vscgKind: 'GdFl', vscg: gradient({ Type: { enum: 'GrdT', v: 'Angl' } }) }), 0, 'dégradé angulaire');
+        assert.strictEqual(one({ vscgKind: 'GdFl', vscg: gradient({ Type: { enum: 'GrdT', v: 'Rflc' } }) }), 0, 'dégradé réfléchi');
+        const hsb = { _class: 'HSBC', 'H   ': { unit: '#Ang', v: 10 }, Strt: 50, Brgh: 50 };
+        assert.strictEqual(one({ vscg: { 'Clr ': hsb } }), 0, 'couleur HSB');
+        const bad = gradient({});
+        bad.Grad.Clrs[1]['Clr '] = hsb;
+        assert.strictEqual(one({ vscgKind: 'GdFl', vscg: bad }), 0, 'arrêt HSB');
+        assert.strictEqual(one({ vscgKind: 'GdFl', vscg: gradient({ 'Scl ': { unit: '#Prc', v: 150 } }) }), 0, 'dégradé mis à l\'échelle');
+        assert.strictEqual(one({ vscgKind: 'XxXx' }), 0, 'genre inconnu');
+        assert.strictEqual(one({ vogk: undefined }), 0, 'sans forme d\'origine');
+        assert.strictEqual(one({ vscg: undefined, vstk: vstk({ fillEnabled: true }) }), 0, 'remplissage actif sans vscg');
+    });
+
+    test('formes : styles(lfx2) null = calque absent, styles actifs recopiés', () => {
+        const pattern = { patternFill: { _class: 'patternFill', enab: true } };
+        assert.strictEqual(shapes(docOf(withBlocks('M', { lfx2: pattern }))).length, 0);
+        const lfx2 = {
+            masterFXSwitch: true,
+            SoFi: { _class: 'SoFi', enab: true, 'Md  ': { enum: 'BlnM', v: 'normal' }, 'Clr ': { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 0 }, Opct: { unit: '#Prc', v: 50 } },
+        };
+        const s = shapes(docOf(withBlocks('E', { lfx2 })))[0];
+        assert.strictEqual(s.styles.length, 1);
+        assert.strictEqual(s.styles[0].kind, 'colorOverlay');
+    });
+
+    test('formes : document sans calque ou groupes vides', () => {
+        assert.deepStrictEqual(shapes(docOf()), []);
+        assert.deepStrictEqual(shapes(docOf(group('G'))), []);
+    });
+};

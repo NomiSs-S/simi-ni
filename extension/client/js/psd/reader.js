@@ -11,9 +11,12 @@
  *
  * Calque : { id, name, box: { left, top, right, bottom }, opacity (0-255), blend (clé de
  * 4 lettres), hidden, kind: 'group' | 'layer', artboard (rect ou null), children (groupes
- * seulement), blocks: { vogk, vscg, vstk, vsms, lfx2, TySh } }. L'arbre suit l'ordre du panneau
+ * seulement), blocks: { vogk, vscg, vscgKind, vstk, vsms, lfx2, TySh, unreadable } }. L'arbre suit l'ordre du panneau
  * Calques (le plus haut d'abord). Dans le fichier, les enregistrements vont de bas en haut :
  * un groupe = marqueur de fin (lsct 3), ses enfants, puis son en-tête (lsct 1 ou 2).
+ *
+ * blocks.vscgKind : clé de 4 lettres qui précède le descripteur vscg (SoCo uni, GdFl dégradé, PtFl
+ * motif). blocks.unreadable : clés des blocs dont le décodage a échoué (le bloc est alors absent).
  *
  * Descripteur : objet { _class, <clé>: valeur… } ; UntF -> { unit, v } ; enum -> { enum, v } ;
  * liste -> tableau ; texte, nombres et booléens natifs.
@@ -47,6 +50,8 @@
         c.i64 = () => { const v = view.getBigInt64(c.pos); c.pos += 8; return Number(v); };
         c.skip = (n) => { c.pos += n; };
         c.ascii = (n) => {
+            // Longueur lue dans un bloc abîmé : sans ce garde-fou, des milliards d'itérations.
+            if (c.pos + n > c.size) throw new RangeError('Lecture hors du fichier (octet ' + c.pos + ')');
             let s = '';
             for (let i = 0; i < n; i++) s += String.fromCharCode(bytes[c.pos + i]);
             c.pos += n;
@@ -152,9 +157,11 @@
      * donne `undefined` (le calque reste importable sans lui).
      */
     function readBlocks(c, end) {
-        const info = { name: null, id: null, divider: 0, artboard: null, hidden: false, blocks: { TySh: false } };
+        const info = { name: null, id: null, divider: 0, artboard: null, hidden: false, blocks: { TySh: false, unreadable: [] } };
         const blocks = info.blocks;
-        const tryRead = (fn) => { try { return fn(); } catch (e) { return undefined; } };
+        const tryRead = (key, fn) => {
+            try { return fn(); } catch (e) { blocks.unreadable.push(key); return undefined; }
+        };
         while (c.pos + 12 <= end) {
             if (!seekSignature(c, end)) break;
             const key = c.ascii(4);
@@ -162,15 +169,19 @@
             const start = c.pos;
             const stop = start + len;
             switch (key) {
-                case 'luni': info.name = tryRead(() => c.unicode()); break;
+                case 'luni': info.name = tryRead('luni', () => c.unicode()); break;
                 case 'lyid': info.id = c.u32(); break;
                 case 'lsct': case 'lsdk': info.divider = c.u32(); break;
                 case 'TySh': blocks.TySh = true; break;
-                case 'vogk': case 'lfx2': c.skip(8); blocks[key] = tryRead(() => readObject(c)); break;
-                case 'vstk': c.skip(4); blocks.vstk = tryRead(() => readObject(c)); break;
-                case 'artb': c.skip(4); info.artboard = artboardRect(tryRead(() => readObject(c))); break;
-                case 'vscg': c.skip(4); c.skip(4); blocks.vscg = tryRead(() => readObject(c)); break;
-                case 'vsms': case 'vmsk': blocks.vsms = tryRead(() => readPath(c, stop)); break;
+                case 'vogk': case 'lfx2': c.skip(8); blocks[key] = tryRead(key, () => readObject(c)); break;
+                case 'vstk': c.skip(4); blocks.vstk = tryRead('vstk', () => readObject(c)); break;
+                case 'artb': c.skip(4); info.artboard = artboardRect(tryRead('artb', () => readObject(c))); break;
+                case 'vscg':
+                    blocks.vscgKind = c.ascii(4);
+                    c.skip(4);
+                    blocks.vscg = tryRead('vscg', () => readObject(c));
+                    break;
+                case 'vsms': case 'vmsk': blocks.vsms = tryRead('vsms', () => readPath(c, stop)); break;
                 default: break;
             }
             c.pos = stop;

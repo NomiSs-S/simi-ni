@@ -161,6 +161,29 @@ module.exports = function (test) {
         assert.strictEqual(l.blocks.vogk, undefined);
     });
 
+    test('psd : vscgKind (SoCo, GdFl, PtFl) et unreadable (blocs illisibles)', () => {
+        const color = obj('RGBC', [['Rd  ', 'doub', f64(1)], ['Grn ', 'doub', f64(2)], ['Bl  ', 'doub', f64(3)]]);
+        const vscg = (kind) => block('vscg', Buffer.concat([ascii(kind), u32(16), obj('null', [['Clr ', 'Objc', color]])]));
+        const truncated = (k) => block(k, Buffer.concat([u32(16), u32(0), ascii('Wxyz')]));
+        const doc = read(makePsd([
+            record({ name: 'sain', blocks: [vscg('SoCo')] }),
+            record({ name: 'degrade', blocks: [vscg('GdFl')] }),
+            record({ name: 'motif', blocks: [vscg('PtFl')] }),
+            record({ name: 'rien' }),
+            record({ name: 'casse', blocks: [truncated('vogk'), truncated('vstk'), block('vsms', Buffer.alloc(0)), truncated('lfx2'), block('vscg', Buffer.concat([ascii('SoCo'), u32(16), u32(0), ascii('Wxyz')]))] }),
+        ]));
+        const byName = {};
+        doc.layers.forEach((l) => { byName[l.name] = l; });
+        assert.strictEqual(byName.sain.blocks.vscgKind, 'SoCo');
+        assert.strictEqual(byName.degrade.blocks.vscgKind, 'GdFl');
+        assert.strictEqual(byName.motif.blocks.vscgKind, 'PtFl');
+        assert.strictEqual(byName.rien.blocks.vscgKind, undefined);
+        assert.deepStrictEqual(byName.sain.blocks.unreadable, []);
+        assert.deepStrictEqual(byName.rien.blocks.unreadable, []);
+        assert.deepStrictEqual(byName.casse.blocks.unreadable.slice().sort(), ['lfx2', 'vogk', 'vscg', 'vstk']);
+        assert.strictEqual(byName.casse.blocks.vscgKind, 'SoCo');
+    });
+
     test('psd : fichier invalide, PSB et PSD sans calques', () => {
         assert.throws(() => read(Buffer.from('pas un psd, du tout, vraiment pas un psd')), /n'est pas un PSD/);
         assert.throws(() => read(makePsd([], 2)), /PSB non pris en charge/);
