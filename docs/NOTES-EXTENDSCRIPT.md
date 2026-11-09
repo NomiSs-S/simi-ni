@@ -57,6 +57,7 @@ d'After Effects où elle a été observée. Les notes propres à ScriptUI (aband
 - **`File.copy(cible)`** copie un fichier (remplacer d'abord une cible existante avec `remove()` par prudence) ; `app.project.file` est null tant que le projet n'a jamais été enregistré. `File.name` est encodé (`%20`) : afficher `displayName`.
 - **Montrer un fichier** : `explorer.exe /select, "chemin"` (rend le code de sortie 1 même quand tout va bien) ; macOS : `open -R chemin` ; un dossier : `explorer.exe chemin` / `open chemin`.
 - **`comp.selectedLayers`** : ordre des clics, ou de haut en bas ? (Les notes plus haut disent « ordre de sélection », une relecture dit « ordre de la pile ».) À vérifier dans AE : la Boîte à outils séquence dans l'ordre que renvoie AE.
+- **Choisir un dossier** (2026-11-09) : la méthode statique `Folder.selectDialog(invite)` ne prend qu'une invite ; un second argument est ignoré et le dialogue s'ouvre au dernier dossier utilisé. Pour partir d'un dossier précis : `dossier.selectDlg(invite)` (méthode d'instance, le dossier doit exister). Les deux rendent un `Folder` ou `null` si l'utilisateur annule. Le faux AE des tests reproduit cette différence (`selectDlg` note son dossier de départ, `selectDialog` n'en a pas).
 
 ## CEP (à compléter pendant l'implémentation)
 

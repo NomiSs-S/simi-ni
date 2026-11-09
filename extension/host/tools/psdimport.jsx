@@ -24,6 +24,7 @@
 
     var ASSET_PATH = '02_RESSOURCES/02_ASSET';
     var MAX_PARENTS = 3;
+    var PICK_PROMPT = 'Choisis le dossier des PSD';
 
     // ------------------------------------------------------------------------
     //  Fonctions pures
@@ -41,7 +42,7 @@
         return parts;
     }
 
-    /** Comparaison « naturelle » de deux noms : 2.psd avant 10.psd, sans tenir compte de la casse. */
+    /** Comparaison « naturelle » de deux noms : 2.psd avant 10.psd, sans tenir compte de la casse (le nom brut départage les égalités). */
     function naturalCompare(a, b) {
         var pa = naturalParts(a), pb = naturalParts(b);
         var n = Math.min(pa.length, pb.length);
@@ -56,7 +57,9 @@
             }
         }
         if (pa.length !== pb.length) return (pa.length < pb.length) ? -1 : 1;
-        return 0;
+        // égalité naturelle (01.psd / 1.psd, Fond / fond) : le nom brut départage, tri déterministe
+        if (a === b) return 0;
+        return (String(a) < String(b)) ? -1 : 1;
     }
 
     function isPsdName(name) {
@@ -155,7 +158,8 @@
             if (!start.exists) start = null;
         }
         if (!start) start = projectFolder();
-        var picked = Folder.selectDialog('Choisis le dossier des PSD', start);
+        // Folder.selectDialog(invite) n'a pas de dossier de départ : il passe par folder.selectDlg(invite)
+        var picked = start ? start.selectDlg(PICK_PROMPT) : Folder.selectDialog(PICK_PROMPT);
         return { folder: picked ? picked.fsName : null };
     };
 

@@ -112,22 +112,53 @@ module.exports = function (test) {
         assert.strictEqual(call('list', {}).folder, t.asset);
     }));
 
-    test('Import PSD : pickFolder renvoie le dossier choisi, départ = dossier du projet, null si annulé', withTree((t) => {
+    test('Import PSD : pickFolder renvoie le dossier choisi, départ = dossier du projet (selectDlg), null si annulé', withTree((t) => {
         const { call } = host();
         app.project.file = new FakeFile(t.aep);
         FakeFolder.selectResult = new FakeFolder(t.asset);
-        FakeFolder.selectCalls = [];
-        try {
-            assert.deepStrictEqual(call('pickFolder', {}), { folder: t.asset });
-            assert.strictEqual(FakeFolder.selectCalls.length, 1);
-            assert.strictEqual(FakeFolder.selectCalls[0].start.fsName, t.projet);
-            call('pickFolder', { from: t.asset });
-            assert.strictEqual(FakeFolder.selectCalls[1].start.fsName, t.asset);
-            FakeFolder.selectResult = null;
-            assert.deepStrictEqual(call('pickFolder', {}), { folder: null });
-        } finally {
-            FakeFolder.selectResult = null;
-            FakeFolder.selectCalls = [];
-        }
+        assert.deepStrictEqual(call('pickFolder', {}), { folder: t.asset });
+        assert.strictEqual(FakeFolder.selectCalls.length, 1);
+        assert.strictEqual(FakeFolder.selectCalls[0].start.fsName, t.projet);
+        assert.strictEqual(FakeFolder.selectCalls[0].prompt, 'Choisis le dossier des PSD');
+        call('pickFolder', { from: t.asset });
+        assert.strictEqual(FakeFolder.selectCalls[1].start.fsName, t.asset);
+        FakeFolder.selectResult = null;
+        assert.deepStrictEqual(call('pickFolder', {}), { folder: null });
     }));
+
+    test('Import PSD : pickFolder, from absent du disque -> repli sur le dossier du projet', withTree((t) => {
+        const { call } = host();
+        app.project.file = new FakeFile(t.aep);
+        call('pickFolder', { from: path.join(t.root, 'nulle-part') });
+        assert.strictEqual(FakeFolder.selectCalls[0].start.fsName, t.projet);
+    }));
+
+    test('Import PSD : pickFolder, projet non enregistré et sans from -> dialogue statique, sans départ', withTree((t) => {
+        const { call } = host();
+        app.project.file = null;
+        FakeFolder.selectResult = new FakeFolder(t.asset);
+        assert.deepStrictEqual(call('pickFolder', {}), { folder: t.asset });
+        assert.strictEqual(FakeFolder.selectCalls.length, 1);
+        assert.strictEqual(FakeFolder.selectCalls[0].start, null);
+        // from existant mais projet non enregistré : le départ est from
+        call('pickFolder', { from: t.root });
+        assert.strictEqual(FakeFolder.selectCalls[1].start.fsName, t.root);
+    }));
+
+    test('Import PSD : naturalCompare (nombres, casse, zéros en tête départagés) et isPsdName', () => {
+        const { sandbox } = host();
+        const core = sandbox.SIMING.getTool('psdimport')._core;
+        const cmp = core.naturalCompare;
+        assert.ok(cmp('2.psd', '10.psd') < 0);
+        assert.ok(cmp('a2.psd', 'a10.psd') < 0);
+        assert.strictEqual(cmp('Fond.psd', 'fond.psd') < 0 || cmp('Fond.psd', 'fond.psd') > 0, true);   // jamais 0 : déterministe
+        assert.ok(cmp('Fond.psd', 'fond.psd') !== cmp('fond.psd', 'Fond.psd'));
+        assert.ok(cmp('01.psd', '1.psd') !== 0);
+        assert.strictEqual(cmp('01.psd', '1.psd'), -cmp('1.psd', '01.psd'));
+        assert.strictEqual(cmp('a.psd', 'a.psd'), 0);
+        assert.ok(cmp('b.psd', 'A2.psd') > 0);
+        assert.strictEqual(core.isPsdName('x.PSD'), true);
+        assert.strictEqual(core.isPsdName('._x.psd'), false);
+        assert.strictEqual(core.isPsdName('notes.txt'), false);
+    });
 };
