@@ -161,29 +161,41 @@
         return false;
     }
 
-    /** Le JSON est-il complet et reproductible tel quel ? (sinon le calque PSD reste) */
+    function isFiniteNumber(n) { return typeof n === 'number' && isFinite(n); }
+
+    /** Le JSON est-il complet et reproductible tel quel ? (sinon le calque PSD reste : un refus, pas une panne) */
     function shapeIsBuildable(shape) {
         if (!shape || !shape.box || !shape.paths || shape.paths.length === 0) return false;
-        for (var i = 0; i < shape.paths.length; i++) if (!pathIsValid(shape.paths[i])) return false;
+        var box = shape.box;
+        if (!isFiniteNumber(box.left) || !isFiniteNumber(box.top) || !isFiniteNumber(box.right) || !isFiniteNumber(box.bottom)) return false;
+        var rotated = false;
+        for (var i = 0; i < shape.paths.length; i++) {
+            if (!pathIsValid(shape.paths[i])) return false;
+            if (shape.paths[i].type !== 'path' && shape.paths[i].rotation) rotated = true;
+        }
+        // Plusieurs sous-tracés partagent un seul groupe (une union, remplie une fois). Un contour y
+        // serait dessiné sur chaque tracé, et la rotation d'un groupe tournerait les autres : on refuse.
+        if (shape.paths.length > 1 && (rotated || shape.stroke)) return false;
         if (blendModeOf(shape.blend === undefined ? 'normal' : shape.blend) === null) return false;
         // Le contour d'une forme After est toujours centré sur le tracé.
         if (shape.stroke && shape.stroke.align !== 'center') return false;
-        if (shape.fill && shape.fill.type !== 'solid' && shape.fill.type !== 'gradient') return false;
+        // Dégradé : à vérifier dans After, les couleurs d'un dégradé de forme ne semblent pas écrivables par script.
+        if (shape.fill && shape.fill.type !== 'solid') return false;
         return true;
     }
 
-    // Ajouter une propriété invalide les références voisines : chaque accès repart du calque.
+    // Ajouter une propriété invalide les références voisines : chaque accès repart du calque, et
+    // l'élément qu'on vient d'ajouter se règle aussitôt (avant tout autre ajout).
     function groupAt(layer, n) { return layer.property('ADBE Root Vectors Group').property(n); }
     function itemsOf(layer, n) { return groupAt(layer, n).property('ADBE Vectors Group'); }
 
-    /** Ajoute un élément au groupe n et renvoie sa poignée (neuve). */
+    /** Ajoute un élément au groupe n et renvoie sa poignée. */
     function addItem(layer, n, matchName) {
-        itemsOf(layer, n).addProperty(matchName);
-        return itemsOf(layer, n).property(matchName);
+        return itemsOf(layer, n).addProperty(matchName);
     }
 
-    /** Tracé d'un sous-tracé dans le groupe n ; un rectangle ou une ellipse tourné tourne sur le
-     *  groupe, autour de son propre centre (ancre et position du groupe = centre). */
+    /** Tracé d'un sous-tracé dans le groupe n. Un rectangle ou une ellipse tourné (seul dans le
+     *  groupe) tourne sur le groupe, autour de son propre centre (ancre et position du groupe = centre). */
     function addPath(layer, n, p) {
         var item;
         if (p.type === 'rect') {
@@ -212,70 +224,42 @@
         }
     }
 
+    var PS_MITER_LIMIT = 100;   // limite des angles par défaut de Photoshop (After : 4)
+
     function addStroke(layer, n, stroke, opacity) {
         var item = addItem(layer, n, 'ADBE Vector Graphic - Stroke');
         item.property('ADBE Vector Stroke Color').setValue([stroke.color[0], stroke.color[1], stroke.color[2], 1]);
         item.property('ADBE Vector Stroke Width').setValue(stroke.width);
         item.property('ADBE Vector Stroke Opacity').setValue(opacity);
+        item.property('ADBE Vector Stroke Miter Limit').setValue(PS_MITER_LIMIT);
     }
 
-    /** Points de départ et d'arrivée d'un dégradé sur la boîte du calque (coordonnées du document).
-     *  Linéaire : angle Photoshop (0 = vers la droite, sens trigonométrique), longueur = projection de
-     *  la boîte sur cet axe. Radial : du centre au coin de la boîte. */
-    function gradientPoints(fill, box) {
-        var w = box.right - box.left, h = box.bottom - box.top;
-        var cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
-        if (fill.kind === 'radial') return { start: [cx, cy], end: [cx + Math.sqrt(w * w + h * h) / 2, cy] };
-        var a = (fill.angle || 0) * Math.PI / 180;
-        var dirX = Math.cos(a), dirY = -Math.sin(a);
-        var half = (Math.abs(w * dirX) + Math.abs(h * dirY)) / 2;
-        return { start: [cx - dirX * half, cy - dirY * half], end: [cx + dirX * half, cy + dirY * half] };
-    }
-
-    /** Couleurs et opacités du dégradé en tableau plat : (pos, r, g, b) par arrêt, puis (pos, opacité). */
-    function gradientColors(fill) {
-        var out = [], i, s;
-        for (i = 0; i < fill.stops.length; i++) {
-            s = fill.stops[i];
-            out.push(s.pos, s.color[0], s.color[1], s.color[2]);
-        }
-        for (i = 0; i < fill.opacityStops.length; i++) {
-            s = fill.opacityStops[i];
-            out.push(s.pos, s.opacity);
-        }
-        return out;
-    }
-
-    function addFill(layer, n, fill, box, opacity) {
-        var item;
-        if (fill.type === 'solid') {
-            item = addItem(layer, n, 'ADBE Vector Graphic - Fill');
-            item.property('ADBE Vector Fill Color').setValue([fill.color[0], fill.color[1], fill.color[2], 1]);
-        } else {
-            var pts = gradientPoints(fill, box);
-            item = addItem(layer, n, 'ADBE Vector Graphic - G-Fill');
-            item.property('ADBE Vector Grad Type').setValue(fill.kind === 'radial' ? 2 : 1);
-            item.property('ADBE Vector Grad Start Pt').setValue(pts.start);
-            item.property('ADBE Vector Grad End Pt').setValue(pts.end);
-            // After Effects refuse d'écrire les couleurs d'un dégradé de forme : ceci lève, et
-            // l'appelant défait le calque (voir NOTES-EXTENDSCRIPT.md).
-            item.property('ADBE Vector Grad Colors').setValue(gradientColors(fill));
-        }
+    function addFill(layer, n, fill, opacity) {
+        var item = addItem(layer, n, 'ADBE Vector Graphic - Fill');
+        item.property('ADBE Vector Fill Color').setValue([fill.color[0], fill.color[1], fill.color[2], 1]);
         item.property('ADBE Vector Fill Opacity').setValue(opacity);
     }
+
+    var lastFailure = null;
 
     /**
      * Remplace un calque PSD par un calque de forme décrit par le JSON (SIMING.psd.shapes).
      * Même nom, juste au-dessus de l'original, mêmes temps, parent, visibilité, opacité et mode de
-     * fusion ; verrou reporté. Ancre [0, 0] et position = décalage du calque PSD dans la compo
-     * (position - ancre - coin haut gauche de sa boîte), les tracés restent en coordonnées du
-     * document. Un groupe par sous-tracé : tracé, contour, remplissage.
-     * Renvoie le calque de forme, ou null (calque PSD intact, aucun calque de forme laissé) quand le
-     * calque PSD est mis à l'échelle ou tourné, quand le JSON n'est pas reproductible (contour non
-     * centré, mode de fusion inconnu…) ou quand After Effects refuse une écriture (dégradé).
+     * fusion ; verrou reporté. L'opacité et la visibilité viennent du calque After (qui les a reprises
+     * du PSD et que l'utilisateur a pu retoucher) : shape.opacity et shape.hidden ne servent pas ici.
+     * Ancre [0, 0] et position = décalage du calque PSD dans la compo (position - ancre - coin haut
+     * gauche de sa boîte) ; les tracés restent en coordonnées du document. Un seul groupe : tous les
+     * sous-tracés, puis le contour (un seul sous-tracé), puis le remplissage.
+     *
+     * Renvoie le calque de forme, ou null. Deux sortes de null :
+     *  - un refus voulu, silencieux (calque PSD mis à l'échelle ou tourné, JSON non reproductible :
+     *    dégradé, contour non centré, mode de fusion inconnu, boîte illisible…) : lastFailure() = null ;
+     *  - une panne imprévue en cours de construction : le calque de forme à demi fait est retiré, le
+     *    calque PSD reste, et lastFailure() = { name, message } (remis à zéro à chaque appel).
      * N'ouvre pas de groupe d'annulation : c'est l'appelant qui le fait.
      */
     function replaceWithShape(comp, layer, shape) {
+        lastFailure = null;
         if (!shapeIsBuildable(shape)) return null;
         var tr = layer.property('ADBE Transform Group');
         var scale = tr.property('ADBE Scale').value;
@@ -303,19 +287,17 @@
             madeTr.property('ADBE Position').setValue([dx, dy]);
             madeTr.property('ADBE Opacity').setValue(opacity);
 
-            for (var i = 0; i < shape.paths.length; i++) {
-                var n = i + 1;
-                made.property('ADBE Root Vectors Group').addProperty('ADBE Vector Group');
-                addPath(made, n, shape.paths[i]);
-                if (shape.stroke) addStroke(made, n, shape.stroke, fillOpacity);
-                if (shape.fill) addFill(made, n, shape.fill, shape.box, fillOpacity);
-            }
+            made.property('ADBE Root Vectors Group').addProperty('ADBE Vector Group');
+            for (var i = 0; i < shape.paths.length; i++) addPath(made, 1, shape.paths[i]);
+            if (shape.stroke) addStroke(made, 1, shape.stroke, fillOpacity);
+            if (shape.fill) addFill(made, 1, shape.fill, fillOpacity);
 
             made.moveBefore(layer);
             if (wasLocked) layer.locked = false;
             layer.remove();
         } catch (e) {
             // calque de forme à demi construit : on le retire, le calque PSD reste
+            lastFailure = { name: String(e && e.name), message: String(e && e.message) };
             try { made.locked = false; made.remove(); } catch (e2) { /* déjà retiré */ }
             try { layer.locked = wasLocked; } catch (e3) { /* calque PSD disparu */ }
             return null;
@@ -369,7 +351,8 @@
         naturalCompare: naturalCompare,
         isPsdName: isPsdName,
         findAssetFolder: findAssetFolder,
-        replaceWithShape: replaceWithShape
+        replaceWithShape: replaceWithShape,
+        lastFailure: function () { return lastFailure; }
     };
 
     S.registerTool('psdimport', api);

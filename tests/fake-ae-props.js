@@ -96,9 +96,6 @@ function makeShapeContents() {
     return makeGroupState({ name: 'Contents', matchName: 'ADBE Root Vectors Group', indexed: true }, []);
 }
 const VECTOR_PARENTS = ['ADBE Root Vectors Group', 'ADBE Vectors Group'];
-/** Réglages des tests : After Effects refuse d'écrire les couleurs d'un dégradé de forme
- *  (« ADBE Vector Grad Colors » : setValue lève) ; true = l'écriture est acceptée. */
-const options = { gradientColorsWritable: false };
 const VECTOR_ITEMS = {
     'ADBE Vector Group': () => makeGroupState({ name: 'Group 1', matchName: 'ADBE Vector Group' }, [
         makeGroupState({ name: 'Contents', matchName: 'ADBE Vectors Group', indexed: true }, []),
@@ -133,15 +130,7 @@ const VECTOR_ITEMS = {
         makePropState({ name: 'Color', matchName: 'ADBE Vector Stroke Color', value: [1, 1, 1, 1] }),
         makePropState({ name: 'Opacity', matchName: 'ADBE Vector Stroke Opacity', value: 100 }),
         makePropState({ name: 'Stroke Width', matchName: 'ADBE Vector Stroke Width', value: 2 }),
-    ]),
-    'ADBE Vector Graphic - G-Fill': () => makeGroupState({ name: 'Gradient Fill 1', matchName: 'ADBE Vector Graphic - G-Fill' }, [
-        makePropState({ name: 'Type', matchName: 'ADBE Vector Grad Type', value: 1 }),
-        makePropState({ name: 'Start Point', matchName: 'ADBE Vector Grad Start Pt', value: [0, 0], spatial: true }),
-        makePropState({ name: 'End Point', matchName: 'ADBE Vector Grad End Pt', value: [100, 0], spatial: true }),
-        // AE refuse setValue sur les couleurs d'un dégradé (valeur opaque) : voir options
-        Object.assign(makePropState({ name: 'Colors', matchName: 'ADBE Vector Grad Colors', value: [] }),
-            { freeform: true, refuseSetValue: !options.gradientColorsWritable }),
-        makePropState({ name: 'Opacity', matchName: 'ADBE Vector Fill Opacity', value: 100 }),
+        makePropState({ name: 'Miter Limit', matchName: 'ADBE Vector Stroke Miter Limit', value: 4 }),
     ]),
 };
 
@@ -254,9 +243,8 @@ class PropertyRef {
     setValue(v) {
         if (this._ctx.layerState.locked) throw new Error('Unable to set value: layer is locked');
         this._checkSeparation();
-        if (this._state.refuseSetValue) throw new Error('Unable to set value: ' + this._state.name + ' cannot be written from a script');
         if (this._state.keys.length) throw new Error('Cannot set value: property has keyframes, use setValueAtTime');
-        if (!this._state.freeform && dimsOf(v) !== dimsOf(this._state.value)) throw new Error('Wrong number of dimensions for ' + this._state.name);
+        if (dimsOf(v) !== dimsOf(this._state.value)) throw new Error('Wrong number of dimensions for ' + this._state.name);
         this._state.value = copy(v);
     }
     setValueAtTime(t, v) {
@@ -428,7 +416,7 @@ class GroupRef {
     }
     /** Groupe Effets : ajoute un effet par matchName. Contenus d'un calque de forme
      *  (« ADBE Root Vectors Group », « ADBE Vectors Group ») : groupe, rectangle, ellipse, tracé,
-     *  contour, fond, dégradé. */
+     *  contour, fond. */
     addProperty(matchName) {
         if (this._ctx.layerState.locked) throw new Error('Unable to add property: layer is locked');
         let item;
@@ -476,5 +464,5 @@ function selectedStates(root) {
 module.exports = {
     KeyframeInterpolationType, PropertyValueType, PropertyType, KeyframeEase,
     PropertyRef, GroupRef, refFor, makePropState, makeGroupState, makeTransform, makeEffects,
-    options, makeElasticController, makeSliderControl, makeShapeContents, allProps, selectedStates, visibleChildren, cloneState,
+    makeElasticController, makeSliderControl, makeShapeContents, allProps, selectedStates, visibleChildren, cloneState,
 };
