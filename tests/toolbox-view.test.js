@@ -285,10 +285,11 @@ module.exports = function (test) {
         return { root, asset, p1: path.join(asset, '1.psd'), p2: path.join(asset, '2.psd'), cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
     }
 
-    /** Faux fs + faux lecteur : read(buffer) rend { file }, shapes(doc) rend [{ from: file }]. */
+    /** Faux fs (lecture asynchrone seulement, comme le veut la vue) + faux lecteur : read(buffer) rend { file },
+     *  shapes(doc) rend [{ from: file }]. */
     function fakePsd(win, failOn) {
         const reads = [];
-        const fsx = { readFileSync: (p) => { reads.push(p); return Buffer.from(p); } };
+        const fsx = { readFile: (p, cb) => { reads.push(p); setTimeout(() => cb(null, Buffer.from(p)), 0); } };
         win.SIMING.psd.read = (buf) => { if (failOn && String(buf) === failOn) throw new Error('PSD tronqué'); return { file: String(buf) }; };
         win.SIMING.psd.shapes = (doc) => [{ from: doc.file }];
         return { fsx, reads };
@@ -369,7 +370,7 @@ module.exports = function (test) {
             await t.click(t.$('[data-role=psd-all]'));
             await t.click(t.$('[data-role=primary]'));
             assert.deepEqual(t.batches[0].items, [{ path: tree.p1, error: 'PSD tronqué' }, { path: tree.p2, shapes: [{ from: tree.p2 }] }]);
-            const lost = await setup({ modules: { fs: { readFileSync: () => { throw new Error('EACCES'); } } } });
+            const lost = await setup({ modules: { fs: { readFile: (p, cb) => setTimeout(() => cb(new Error('EACCES')), 0) } } });
             await lost.click(lost.$('[data-role=psd-import]'));
             await lost.click(lost.$('[data-role=primary]'));
             assert.deepEqual(lost.batches[0].items, [{ path: tree.p1, error: 'EACCES' }]);
@@ -432,11 +433,39 @@ module.exports = function (test) {
         } finally { FakeFolder.selectResult = null; tree.cleanup(); fs.rmSync(other, { recursive: true, force: true }); }
     });
 
+    test('vue boîte à outils : M1, chaque PSD attend une image peinte avant sa lecture (progression visible)', async () => {
+        const tree = psdTree();
+        try {
+            const holder = {};
+            const t = await setup({ modules: holder });
+            const psd = fakePsd(t.win);
+            holder.fs = psd.fsx;
+            const frames = [];
+            t.win.requestAnimationFrame = (cb) => { frames.push(t.said[t.said.length - 1]); setTimeout(cb, 0); return frames.length; };
+            await t.click(t.$('[data-role=psd-import]'));
+            await t.click(t.$('[data-role=psd-all]'));
+            await t.click(t.$('[data-role=primary]'));
+            assert.deepEqual(frames.slice(0, 2), ['Lecture des PSD… (1 / 2)', 'Lecture des PSD… (2 / 2)'], 'une image par PSD, après son message');
+            assert.deepEqual(psd.reads, [tree.p1, tree.p2]);
+            assert.strictEqual(t.batches.length, 1);
+        } finally { tree.cleanup(); }
+    });
+
+    test('vue boîte à outils : PSD trouvé dans un dossier vide -> « Aucun PSD dans ce dossier »', async () => {
+        const tree = psdTree();
+        try {
+            for (const n of ['1.psd', '2.psd']) fs.rmSync(path.join(tree.asset, n));
+            const t = await setup();
+            await t.click(t.$('[data-role=psd-import]'));
+            assert.strictEqual(t.$('[data-role=psd-list] .s-empty').textContent, 'Aucun PSD dans ce dossier');
+        } finally { tree.cleanup(); }
+    });
+
     test('vue boîte à outils : projet non enregistré -> liste vide, statut de l\'hôte, Changer de dossier proposé', async () => {
         const t = await setup();
         await t.click(t.$('[data-role=psd-import]'));
         assert.ok(t.$('[data-role=psd-pane]'));
-        assert.strictEqual(t.$('[data-role=psd-list] .s-empty').textContent, 'Aucun PSD dans ce dossier');
+        assert.strictEqual(t.$('[data-role=psd-list] .s-empty').textContent, 'Aucun dossier : choisis-le avec « Changer de dossier »', 'M2 : pas « aucun PSD » sans dossier');
         assert.strictEqual(t.status.text, 'Projet non enregistré : choisis le dossier des PSD');
         assert.strictEqual(t.$('[data-role=primary]').disabled, true);
         assert.strictEqual(t.$('[data-role=primary]').textContent, 'Importer 0 PSD');

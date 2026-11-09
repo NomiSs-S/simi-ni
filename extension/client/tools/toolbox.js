@@ -64,6 +64,13 @@
     const POLL_MAX = 170;   // environ 20 s pour rendre une frame lourde
 
     const wait = (ms) => new Promise((resolve) => global.setTimeout(resolve, ms));
+    /** Laisse le panneau peindre une image (le statut qu'on vient d'écrire) avant une longue tâche. */
+    const painted = () => new Promise((resolve) => {
+        if (typeof global.requestAnimationFrame === 'function') global.requestAnimationFrame(() => global.setTimeout(resolve, 0));
+        else global.setTimeout(resolve, 0);
+    });
+    /** fs.readFile en promesse (Node du panneau, sans bloquer l'interface pendant un gros PSD). */
+    const readFile = (fs, p) => new Promise((resolve, reject) => fs.readFile(p, (e, buf) => (e ? reject(e) : resolve(buf))));
     const PSD_NO_NODE = 'Lecture des PSD impossible : Node n\'est pas activé dans ce panneau';
     const roleOf = (id) => 'format-' + id.replace(':', 'x');
 
@@ -265,8 +272,11 @@
             psd.primary.set({ label: 'Importer ' + n + ' PSD', enabled: n > 0 && !view.classList.contains('is-busy') });
         }
 
+        const PSD_EMPTY = 'Aucun PSD dans ce dossier';
+        const PSD_NO_FOLDER = 'Aucun dossier : choisis-le avec « Changer de dossier »';
+
         function buildPsdPane() {
-            const list = ui.checkList({ role: 'psd-list', emptyText: 'Aucun PSD dans ce dossier', onChange: syncPsd });
+            const list = ui.checkList({ role: 'psd-list', emptyText: PSD_EMPTY, onChange: syncPsd });
             const folder = h('span', { class: 's-psd-folder', 'data-role': 'psd-folder' });
             const link = (role, label, onclick) => h('button', { class: 's-link', type: 'button', 'data-role': role, text: label, onclick });
             const primary = ui.primaryButton({ label: 'Importer 0 PSD', onClick: () => task(importChecked) });
@@ -290,7 +300,7 @@
             psd.folder.title = l.folder || '';
             psd.list.setRows(l.files.map((f) => ({
                 key: f.path, name: f.name, title: f.path, checked: !f.imported, pill: f.imported ? 'déjà importé' : '', tone: 'done',
-            })));
+            })), l.folder ? PSD_EMPTY : PSD_NO_FOLDER);
             syncPsd();
             ctx.status.set(l.status.text, l.status.level);
         }
@@ -328,15 +338,15 @@
             const items = [];
             for (let i = 0; i < paths.length; i++) {
                 ctx.status.set('Lecture des PSD… (' + (i + 1) + ' / ' + paths.length + ')', 'info');
-                await wait(0);   // laisse le panneau afficher la progression
+                await painted();   // la progression s'affiche avant la lecture (un PSD peut peser 100 Mo)
                 try {
-                    items.push({ path: paths[i], shapes: SIMING.psd.shapes(SIMING.psd.read(fs.readFileSync(paths[i]))) });
+                    items.push({ path: paths[i], shapes: SIMING.psd.shapes(SIMING.psd.read(await readFile(fs, paths[i]))) });
                 } catch (e) {
                     items.push({ path: paths[i], error: e.message });
                 }
             }
             ctx.status.set('Import des PSD…', 'info');
-            await wait(0);
+            await painted();
             const r = await psdCall('importBatch', { items, rules: labelRules() });
             closePsd();
             render(r);
