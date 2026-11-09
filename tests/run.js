@@ -25,6 +25,7 @@ const FILES = [
     './psd-shapes.test.js',
     './toolbox-core.test.js',
     './toolbox-api.test.js',
+    './psdimport-api.test.js',
     './toolbox-view.test.js',
     './mcp-host.test.js',
     './mcp-protocol.test.js',

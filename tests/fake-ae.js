@@ -491,6 +491,8 @@ const app = {
         this.undoGroups = [];
         this.commands = [];
         this.menuNames = MENU_COMMANDS;
+        FakeFolder.selectResult = null;
+        FakeFolder.selectCalls = [];
     },
 };
 
@@ -540,6 +542,12 @@ class FakeFolder {
     get parent() { return new FakeFolder(path.dirname(this.path)); }
     /** Dossier temporaire du système (Folder.temp), ici un sous-dossier propre aux tests. */
     static get temp() { return new FakeFolder(path.join(require('os').tmpdir(), 'siming-fake-ae')); }
+    /** Folder.selectDialog : rend selectResult (FakeFolder ou null = annulé) ; chaque appel est noté
+     *  dans selectCalls ({ prompt, start }). */
+    static selectDialog(prompt, start) {
+        FakeFolder.selectCalls.push({ prompt, start });
+        return FakeFolder.selectResult;
+    }
     create() { fs.mkdirSync(this.path, { recursive: true }); return true; }
     getFiles(mask) {
         if (!this.exists) return [];
@@ -553,6 +561,9 @@ class FakeFolder {
     }
     toString() { return this.absoluteURI; }
 }
+
+FakeFolder.selectResult = null;
+FakeFolder.selectCalls = [];
 
 // ---------------------------------------------------------------------------
 //  Bac à sable
