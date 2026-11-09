@@ -48,7 +48,7 @@
                 { icon: 'source', name: 'Afficher la source', text: 'Dans le panneau Projet.', keys: [{ k: ['Alt', 'clic'], t: 'son fichier sur le disque' }] },
                 { icon: 'texte', name: 'Textes PSD', text: 'Ils deviennent modifiables (sélection, sinon toute la compo).' },
                 { icon: 'figer', name: 'Expressions en keyframes', text: 'Une keyframe par image, l\'expression est désactivée.' },
-                { icon: 'importer', name: 'Importer les PSD', text: 'Une liste à cocher des PSD du dossier : formes, textes et libellés sont recréés dans chaque composition.' },
+                { icon: 'importer', name: 'Importer les PSD', text: 'Les .psd de 02_RESSOURCES/02_ASSET ; ceux déjà importés sont décochés. Textes convertis, formes recréées, libellés posés.' },
             ] },
         ],
         footer: 'Le dernier geste est cerclé de bleu : Entrée le rejoue.',

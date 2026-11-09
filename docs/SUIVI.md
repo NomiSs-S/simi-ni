@@ -240,6 +240,15 @@ Tâche 7 du plan Import PSD (spec `docs/superpowers/specs/2026-11-09-import-psd-
 - Faux After Effects : `importFile` (recettes par chemin), `ImportOptions`, `items.addFolder`, `item.remove()`, `openInViewer`.
 - **Reste à vérifier dans After** (voir `NOTES-EXTENDSCRIPT.md`) : onglets de Timeline laissés ouverts, dossier où `importFile` range ses éléments, noms de menu des styles de calque et de la conversion en texte.
 
+### 2026-11-09 : Import PSD, documentation et version 1.5.0 (non publiée, à valider dans AE)
+
+Tâche 9 du plan Import PSD : SIMING 1.5.0, Boîte à outils 1.1.0. Fiche d'aide « Importer les PSD », README (section Boîte à outils, formes et styles recréés, limites), scénario `TESTS-MANUELS.md` § Importer les PSD (sur une copie de `STELLANTIS_07_BF`), pièges rassemblés dans `NOTES-EXTENDSCRIPT.md`.
+- Recréé : rectangles (tournés, arrondis à rayons égaux), ellipses, autres formes en tracés, remplissage uni, contour centré ; styles ombre portée, ombre interne, lueur externe, lueur interne, biseautage et estampage, satin, incrustation couleur, contour.
+- Laissé en calque PSD, sans jamais le citer dans le statut : dégradés (remplissage, incrustation ; After refuserait les couleurs de dégradé écrites par script, à vérifier), motifs, contour intérieur / extérieur, pointillés ou extrémités et jonctions non standard, plusieurs sous-tracés avec contour ou rotation, soustraction / intersection, calques détourés ou masqués, remplissage à moins de 100 % avec styles, réglage de style sans équivalent, coins inégaux en tracés. Contours de style et anticrénelage : pas recréés (limite dite dans le README).
+- **Pas de geste MCP** : `SIMING.mcp.GESTURES` n'accueille que des gestes de l'hôte, un appel chacun (`bridge.call(outil, geste, args)`). L'import a besoin du panneau, qui lit les PSD (Node, `SIMING.psd.read` puis `shapes`) avant de les envoyer à l'hôte : il ne tient pas dans cette forme. Claude Code peut déjà importer un fichier avec `run_extendscript` ; la recréation des formes reste un geste du panneau.
+- **Reste à constater dans After** (tout est dans le scénario) : noms de menu des styles et de la conversion en texte (anglais, français), matchNames et énumérations, dossier où `importFile` range ses éléments, écriture des couleurs de dégradé, `executeCommand` qui agit sur la compo du viewer, styles de calque modifiables ou non à l'import, un seul Ctrl+Z ou deux, taille de la lueur externe (échelle des effets 416,67 %), « Rectangle » de `7.psd` qui recouvre l'original, carré tourné à 45° et deux rectangles de « Rectangle 3 » de la planche test, ellipse en dégradé laissée en PSD, onglets de Timeline laissés ouverts.
+- Réimport d'un PSD = seconde copie ; un PSD en échec n'arrête pas le lot ; libellés posés avec les règles enregistrées de l'outil Libellés. Release non faite : `node tools/release.js` et la Release GitHub après les essais dans After.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
