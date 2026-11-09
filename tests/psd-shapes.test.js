@@ -41,6 +41,29 @@ const rectKnots = (l, t, r, b, op) => [{ type: 0, op: op === undefined ? 1 : op 
     const k = [y / 500, x / 1000];
     return { type: 1, r: k.concat(k, k) };
 }));
+/** Nœud d'après ses trois points en px (avant, ancre, après) : [y, x] ×3 en fractions du document 1000 × 500. */
+const knot = (before, anchor, after) => ({ type: 1, r: [before[1] / 500, before[0] / 1000, anchor[1] / 500, anchor[0] / 1000, after[1] / 500, after[0] / 1000] });
+const K = 0.5522847498;
+/** Rectangle arrondi de rayon rad, comme Photoshop : 8 nœuds, A -> B -> C -> D, poignée vers le coin. */
+function roundedRectKnots(l, t, r, b, rad) {
+    const c = [[l, t], [r, t], [r, b], [l, b]];
+    const out = [{ type: 0, op: 1 }];
+    for (let i = 0; i < 4; i++) {
+        const a = c[i], z = c[(i + 1) % 4];
+        const dx = Math.sign(z[0] - a[0]), dy = Math.sign(z[1] - a[1]);
+        const p = [a[0] + dx * rad, a[1] + dy * rad], q = [z[0] - dx * rad, z[1] - dy * rad];
+        out.push(knot([p[0] - dx * rad * K, p[1] - dy * rad * K], p, p));
+        out.push(knot(q, q, [q[0] + dx * rad * K, q[1] + dy * rad * K]));
+    }
+    return out;
+}
+/** Ellipse inscrite dans la boîte : 4 nœuds au milieu des côtés, poignées le long du côté. */
+function ellipseKnots(l, t, r, b) {
+    const hx = (r - l) / 2 * K, hy = (b - t) / 2 * K, cx = (l + r) / 2, cy = (t + b) / 2;
+    return [{ type: 0, op: 1 },
+        knot([cx - hx, t], [cx, t], [cx + hx, t]), knot([r, cy - hy], [r, cy], [r, cy + hy]),
+        knot([cx + hx, b], [cx, b], [cx - hx, b]), knot([l, cy + hy], [l, cy], [l, cy - hy])];
+}
 const RED = { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 51 };
 const vstk = (extra) => Object.assign({
     _class: 'strokeStyle', strokeEnabled: false, fillEnabled: true, strokeStyleLineWidth: px(1),
@@ -187,7 +210,7 @@ module.exports = function (test) {
             keyOriginType: 2,
             keyOriginRRectRadii: { _class: 'radii', topLeft: px(tl), topRight: px(tr), bottomRight: px(br), bottomLeft: px(bl) },
         });
-        const make = (r) => docOf(withBlocks('R', { vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, r)] } }));
+        const make = (r) => docOf(withBlocks('R', { vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, r)] }, vsms: roundedRectKnots(10, 20, 110, 70, 12) }));
         const unequal = shapes(make(radii(10, 10, 10, 20)))[0];
         assert.strictEqual(unequal.paths[0].type, 'path');
         const equal = shapes(make(radii(12, 12, 12, 12)))[0];
@@ -225,7 +248,7 @@ module.exports = function (test) {
         assert.ok(Math.abs(s[0].opacity - 128 / 255 * 100) < 0.001);
         assert.strictEqual(s[0].blend, 'multiply');
         assert.strictEqual(s[0].hidden, true);
-        assert.strictEqual(s[1].blend, 'normal');
+        assert.strictEqual(s.length, 1, 'mode de fusion inconnu : calque laissé en PSD (M5)');
     });
 
     test('formes : couleurs 0-255 ou flottantes', () => {
@@ -404,5 +427,111 @@ module.exports = function (test) {
         assert.strictEqual(s[2].angle, 90);
         assert.strictEqual(s[2].altitude, 20);
         assert.strictEqual(s[2].kind, 'bevelEmboss');
+    });
+
+    // ---- Revue finale (I3) : origine crue seulement si chaque nœud est à sa place ----
+
+    const typeOf = (blocks) => shapes(docOf(withBlocks('T', blocks)))[0].paths.map((p) => p.type);
+    const ellipseOrigin = (l, t, r, b, extra) => Object.assign(rectOrigin(l, t, r, b), { keyOriginType: 5 }, extra);
+    const roundedOrigin = (l, t, r, b, rad) => rectOrigin(l, t, r, b, {
+        keyOriginType: 2, keyOriginRRectRadii: { _class: 'radii', topLeft: px(rad), topRight: px(rad), bottomRight: px(rad), bottomLeft: px(rad) },
+    });
+
+    test('formes : I3, rectangle dont un nœud est tiré vers l\'intérieur ou une poignée tirée = tracé (même boîte)', () => {
+        assert.deepStrictEqual(typeOf({}), ['rect'], 'témoin');
+        const pulled = rectKnots(10, 20, 110, 70);
+        pulled[1] = knot([15, 25], [15, 25], [15, 25]);                 // coin haut gauche rentré : boîte inchangée
+        assert.deepStrictEqual(typeOf({ vsms: pulled }), ['path']);
+        const curved = rectKnots(10, 20, 110, 70);
+        curved[2] = knot([110, 20], [110, 20], [110, 40]);              // poignée tirée : côté courbe
+        assert.deepStrictEqual(typeOf({ vsms: curved }), ['path']);
+        const extra = rectKnots(10, 20, 110, 70).concat([knot([60, 70], [60, 70], [60, 70])]);   // nœud en plus sur un côté
+        assert.deepStrictEqual(typeOf({ vsms: extra }), ['path']);
+    });
+
+    test('formes : I3, ordre des nœuds : départ et sens quelconques, croisé = tracé', () => {
+        const k = rectKnots(10, 20, 110, 70);
+        assert.deepStrictEqual(typeOf({ vsms: [k[0], k[3], k[4], k[1], k[2]] }), ['rect'], 'autre départ');
+        assert.deepStrictEqual(typeOf({ vsms: [k[0], k[4], k[3], k[2], k[1]] }), ['rect'], 'sens inverse');
+        assert.deepStrictEqual(typeOf({ vsms: [k[0], k[1], k[3], k[2], k[4]] }), ['path'], 'nœuds croisés (nœud papillon)');
+    });
+
+    test('formes : I3, rectangle arrondi : nœuds au rayon exigés', () => {
+        const vogk = { keyDescriptorList: [roundedOrigin(10, 20, 110, 70, 12)] };
+        assert.deepStrictEqual(typeOf({ vogk, vsms: roundedRectKnots(10, 20, 110, 70, 12) }), ['rect']);
+        assert.deepStrictEqual(typeOf({ vogk, vsms: roundedRectKnots(10, 20, 110, 70, 8) }), ['path'], 'rayon des nœuds différent');
+        assert.deepStrictEqual(typeOf({ vogk, vsms: rectKnots(10, 20, 110, 70) }), ['path'], 'coins vifs');
+        const bent = roundedRectKnots(10, 20, 110, 70, 12);
+        bent[1] = knot([22, 20], [22, 20], [22, 20]);                    // poignée vers le coin repliée
+        assert.deepStrictEqual(typeOf({ vogk, vsms: bent }), ['path'], 'poignée modifiée');
+        // rayon 0 : 4 nœuds aux coins
+        assert.deepStrictEqual(typeOf({ vogk: { keyDescriptorList: [roundedOrigin(10, 20, 110, 70, 0)] } }), ['rect']);
+        // rayon plus grand que la demi-hauteur : Photoshop le rabote, pas de rect
+        assert.deepStrictEqual(typeOf({ vogk: { keyDescriptorList: [roundedOrigin(10, 20, 110, 70, 30)] }, vsms: roundedRectKnots(10, 20, 110, 70, 25) }), ['path']);
+    });
+
+    test('formes : I3, ellipse : nœuds au milieu des côtés, poignées d\'un quart de cercle', () => {
+        const vogk = { keyDescriptorList: [ellipseOrigin(10, 20, 110, 70)] };
+        assert.deepStrictEqual(typeOf({ vogk, vsms: ellipseKnots(10, 20, 110, 70) }), ['ellipse']);
+        const edited = ellipseKnots(10, 20, 110, 70);
+        edited[1] = knot([40, 20], [60, 20], [80, 20]);                  // poignées allongées
+        assert.deepStrictEqual(typeOf({ vogk, vsms: edited }), ['path']);
+        assert.deepStrictEqual(typeOf({ vogk, vsms: rectKnots(10, 20, 110, 70) }), ['path'], 'nœuds d\'un rectangle');
+    });
+
+    test('formes : I3, origine invalidée (keyShapeInvalidated) = tracé', () => {
+        assert.deepStrictEqual(typeOf({ vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, { keyShapeInvalidated: true })] } }), ['path']);
+        assert.deepStrictEqual(typeOf({ vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70, { keyShapeInvalidated: false })] } }), ['rect']);
+    });
+
+    test('formes : I3, origines appariées aux sous-tracés par keyOriginIndex', () => {
+        const vsms = rectKnots(10, 20, 110, 70).concat(rectKnots(200, 20, 300, 70));
+        const a = rectOrigin(10, 20, 110, 70, { keyOriginIndex: 0 }), b = rectOrigin(200, 20, 300, 70, { keyOriginIndex: 1 });
+        assert.deepStrictEqual(typeOf({ vsms, vogk: { keyDescriptorList: [b, a] } }), ['rect', 'rect'], 'liste dans l\'autre ordre');
+        const p = shapes(docOf(withBlocks('T', { vsms, vogk: { keyDescriptorList: [b, a] } })))[0].paths;
+        near(p[0].center, [60, 45], 0.01, 'premier sous-tracé');
+        near(p[1].center, [250, 45], 0.01, 'second sous-tracé');
+        const dup = rectOrigin(200, 20, 300, 70, { keyOriginIndex: 0 });
+        assert.deepStrictEqual(typeOf({ vsms, vogk: { keyDescriptorList: [a, dup] } }), ['path', 'path'], 'indices en double');
+    });
+
+    test('formes : M3, calque de base d\'un détourage laissé en PSD, rang des suivants inchangé', () => {
+        const doc = docOf(
+            layer('Clip', { clipped: true }), layer('Clip', { clipped: true }), layer('Base'),
+            layer('Base'), group('G', layer('X', { clipped: true }), layer('Base')));
+        const list = shapes(doc);
+        assert.deepStrictEqual(list.map((s) => s.match.name + '#' + s.match.nth), ['Base#1']);
+        // détouré seul en bas de liste (rien dessous dans le groupe) : rien à sauter de plus
+        assert.deepStrictEqual(shapes(docOf(layer('A'), layer('B', { clipped: true }))).map((s) => s.match.name), ['A']);
+    });
+
+    test('formes : M4, masque vectoriel inversé ou désactivé, remplissage initial « tous les pixels » = laissé en PSD', () => {
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsmsFlags: 0 }))).length, 1);
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsmsFlags: 2 }))).length, 1, 'bit « non lié » : sans effet sur la forme');
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsmsFlags: 1 }))).length, 0, 'inversé');
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsmsFlags: 4 }))).length, 0, 'désactivé');
+        const fill = (v) => [{ type: 8, fill: v }].concat(rectKnots(10, 20, 110, 70));
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsms: fill(0) }))).length, 1);
+        assert.strictEqual(shapes(docOf(withBlocks('V', { vsms: fill(1) }))).length, 0);
+    });
+
+    test('formes : M6, limite des angles du contour reprise (100 par défaut)', () => {
+        const stroke = (extra) => shapes(docOf(withBlocks('S', { vstk: vstk(Object.assign({ strokeEnabled: true }, extra)) })))[0].stroke;
+        assert.strictEqual(stroke({}).miterLimit, 100);
+        assert.strictEqual(stroke({ strokeStyleMiterLimit: 4 }).miterLimit, 4);
+    });
+
+    test('formes : I6, styles rangés dans lmfx ou lfxs (non décodés) = laissé en PSD', () => {
+        assert.strictEqual(shapes(docOf(withBlocks('M', { lmfx: true }))).length, 0);
+        assert.strictEqual(shapes(docOf(withBlocks('M', { lfxs: true }))).length, 0);
+    });
+
+    test('formes : I3, « Rectangle » de 7.psd (8 nœuds, rayon 59) reste un rectangle arrondi (sauté si le fichier manque)', () => {
+        const REAL = 'E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd';
+        if (!fs.existsSync(REAL)) return;
+        const r = byName(shapes(read(fs.readFileSync(REAL))), 'Rectangle ');
+        assert.ok(r, 'forme lue');
+        assert.strictEqual(r.paths[0].type, 'rect');
+        assert.ok(Math.abs(r.paths[0].roundness - 59) < 0.01);
     });
 };

@@ -8,7 +8,14 @@
  * Retour : [] si le calque n'a aucun style actif (lfx2 absent, interrupteur général coupé,
  * styles décochés) ; null si un style actif ne peut pas être reproduit : motif, lueur ou contour
  * au dégradé, dégradé qui n'est ni linéaire ni radial, couleur qui n'est pas RVB (HSB, CMJN,
- * gris, nuancier). L'appelant ne recrée alors pas la forme.
+ * gris, nuancier), valeur d'énumération inconnue (mode de fusion, technique, source, style,
+ * direction, position : jamais remplacée par une valeur par défaut), contour (courbe) qui n'est
+ * pas linéaire, satin sans contour linéaire, biseau à texture ou à contour. L'appelant ne recrée
+ * alors pas la forme.
+ *
+ * Énumérations : Photoshop écrit tantôt le code de 4 lettres (Scrn, SfBL), tantôt le nom long
+ * (screen, softMatte) : 7.psd a ses modes de fusion en noms longs, le contour vstk en codes. Les
+ * deux sont acceptés. Une clé absente prend la valeur par défaut de Photoshop.
  *
  * Échelle des effets : Photoshop enregistre les tailles « brutes » et, à part, lfx2['Scl ']
  * (« Mettre à l'échelle les effets », en %). Les grandeurs en pixels (distance, size, soften,
@@ -25,7 +32,7 @@
  *                               technique (smooth | chiselHard | chiselSoft), direction (up | down),
  *                               angle, altitude, useGlobalLight, size, depth, soften,
  *                               shadowBlend, shadowColor, shadowOpacity (blend, color, opacity = lumière)
- *   satin                       angle, distance, size, invert (contour et anticrénelage non repris)
+ *   satin                       angle, distance, size, invert (contour linéaire exigé)
  *   colorOverlay                (valeurs communes)
  *   gradientOverlay             angle, reverse, gradientType (linear | radial), gradientScale (%),
  *                               align, offset [x, y] (%), stops [{ location 0-1, color }],
@@ -48,7 +55,29 @@
     };
     const clamp01 = (n) => Math.min(1, Math.max(0, n));
     const enumValue = (e) => (e && typeof e === 'object' ? e.v : undefined);
-    const blendOf = (e, fallback) => enumValue(e) || fallback;
+
+    // Valeur d'énumération présente mais inconnue : le style qui la porte n'est pas reproductible.
+    const UNKNOWN = Symbol('valeur inconnue');
+    const has = (table, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(table, k);
+    /** Mot de la table pour l'énumération e ; dflt si e est absente ; UNKNOWN sinon. */
+    const pick = (table, e, dflt) => {
+        if (e === undefined) return dflt;
+        const v = enumValue(e);
+        return has(table, v) ? table[v] : UNKNOWN;
+    };
+    const hasUnknown = (style) => Object.keys(style).some((k) => style[k] === UNKNOWN);
+
+    /**
+     * Contour (courbe ShpC) linéaire : exactement deux points, (0, 0) et (255, 255). Jamais d'après
+     * son nom (Nm, traduit : « Linéaire »). Absent : ifAbsent.
+     */
+    function isLinearContour(c, ifAbsent) {
+        if (c === undefined) return ifAbsent;
+        const pts = c && c['Crv '];
+        if (!Array.isArray(pts) || pts.length !== 2) return false;
+        const at = (p, h, v) => !!p && Math.abs(num(p.Hrzn, NaN) - h) < 1e-6 && Math.abs(num(p.Vrtc, NaN) - v) < 1e-6;
+        return at(pts[0], 0, 0) && at(pts[1], 255, 255);
+    }
 
     /** Couleur RGBC : 0-255 (`Rd  `, `Grn `, `Bl  `) ou 0-1 (`redFloat`…) -> [r, g, b] entre 0 et 1. */
     function color(c) {
@@ -67,14 +96,35 @@
         return c === undefined ? fallback : color(c);
     }
 
-    // Énumérations de Photoshop -> mots lisibles.
-    const GLOW_TECHNIQUES = { SfBL: 'softer', PrBL: 'precise' };
-    const GLOW_SOURCES = { SrcC: 'center', SrcE: 'edge' };
-    const BEVEL_STYLES = { OtrB: 'outer', InrB: 'inner', Embs: 'emboss', PlEb: 'pillow', strokeEmboss: 'strokeEmboss' };
-    const BEVEL_TECHNIQUES = { SfBL: 'smooth', PrBL: 'chiselHard', Slmt: 'chiselSoft' };
-    const BEVEL_DIRECTIONS = { 'In  ': 'up', 'Out ': 'down' };
+    // Énumérations de Photoshop (code de 4 lettres et nom long) -> mots lisibles.
+    // Modes de fusion (BlnM) : même vocabulaire que les modes de calque (shapes.js) et l'hôte.
+    const BLEND_MODES = {
+        Nrml: 'normal', Dslv: 'dissolve', Drkn: 'darken', Mltp: 'multiply', CBrn: 'colorBurn', Lghn: 'lighten',
+        Scrn: 'screen', CDdg: 'colorDodge', Ovrl: 'overlay', SftL: 'softLight', HrdL: 'hardLight', Dfrn: 'difference',
+        Xclu: 'exclusion', 'H   ': 'hue', Strt: 'saturation', 'Clr ': 'color', Lmns: 'luminosity',
+        normal: 'normal', dissolve: 'dissolve', darken: 'darken', multiply: 'multiply', colorBurn: 'colorBurn',
+        linearBurn: 'linearBurn', darkerColor: 'darkerColor', lighten: 'lighten', screen: 'screen',
+        colorDodge: 'colorDodge', linearDodge: 'linearDodge', lighterColor: 'lighterColor', overlay: 'overlay',
+        softLight: 'softLight', hardLight: 'hardLight', vividLight: 'vividLight', linearLight: 'linearLight',
+        pinLight: 'pinLight', hardMix: 'hardMix', difference: 'difference', exclusion: 'exclusion',
+        blendSubtraction: 'subtract', blendDivide: 'divide', hue: 'hue', saturation: 'saturation', color: 'color',
+        luminosity: 'luminosity',
+    };
+    const GLOW_TECHNIQUES = { SfBL: 'softer', PrBL: 'precise', softMatte: 'softer', preciseMatte: 'precise' };
+    const GLOW_SOURCES = { SrcC: 'center', SrcE: 'edge', centerGlow: 'center', edgeGlow: 'edge' };
+    const BEVEL_STYLES = {
+        OtrB: 'outer', InrB: 'inner', Embs: 'emboss', PlEb: 'pillow', strokeEmboss: 'strokeEmboss',
+        outerBevel: 'outer', innerBevel: 'inner', emboss: 'emboss', pillowEmboss: 'pillow',
+    };
+    const BEVEL_TECHNIQUES = {
+        SfBL: 'smooth', PrBL: 'chiselHard', Slmt: 'chiselSoft', softMatte: 'smooth', preciseMatte: 'chiselHard', slopeLimitMatte: 'chiselSoft',
+    };
+    const BEVEL_DIRECTIONS = { 'In  ': 'up', 'Out ': 'down', stampIn: 'up', stampOut: 'down' };
     const GRADIENT_TYPES = { 'Lnr ': 'linear', 'Rdl ': 'radial' };
-    const STROKE_POSITIONS = { OutF: 'outside', InsF: 'inside', CtrF: 'center' };
+    const STROKE_POSITIONS = {
+        OutF: 'outside', InsF: 'inside', CtrF: 'center', outsetFrame: 'outside', insetFrame: 'inside', centeredFrame: 'center',
+    };
+    const blendOf = (e, dflt) => pick(BLEND_MODES, e, dflt);
 
     /** Style commun (fusion, couleur, opacité) ; null si la couleur n'est pas RVB. */
     function common(kind, d, k) {
@@ -85,6 +135,7 @@
 
     // Chaque convertisseur reçoit le descripteur et le facteur d'échelle k (Scl / 100).
     const shadow = (kind) => (d, k) => {
+        if (!isLinearContour(d.TrnS, true)) return null;
         const s = common(kind, d, k);
         if (!s) return null;
         Object.assign(s, {
@@ -101,31 +152,33 @@
 
     // Une lueur au dégradé (clé Grad) ou sans couleur unie n'est pas reproductible.
     const glow = (kind) => (d, k) => {
-        if (d.Grad || !d['Clr ']) return null;
+        if (d.Grad || !d['Clr '] || !isLinearContour(d.TrnS, true)) return null;
         const s = common(kind, d, k);
         if (!s) return null;
         Object.assign(s, {
-            technique: GLOW_TECHNIQUES[enumValue(d.GlwT)] || 'softer',
+            technique: pick(GLOW_TECHNIQUES, d.GlwT, 'softer'),
             size: num(d.blur, 0) * k,
             spread: num(d.Ckmt, 0),
             range: num(d.Inpr, 50),
             jitter: num(d.ShdN, 0),
             noise: num(d.Nose, 0),
         });
-        if (kind === 'innerGlow') s.source = GLOW_SOURCES[enumValue(d.glwS)] || 'edge';
+        if (kind === 'innerGlow') s.source = pick(GLOW_SOURCES, d.glwS, 'edge');
         return s;
     };
 
     function bevelEmboss(d, k) {
+        // Texture et section « Contour » du biseau, contour de brillance (TrnS) : After n'en a pas.
+        if (d.useTexture === true || d.useShape === true || !isLinearContour(d.TrnS, true)) return null;
         const light = colorOr(d.hglC, [1, 1, 1]);
         const dark = colorOr(d.sdwC, [0, 0, 0]);
         if (!light || !dark) return null;
         return {
             kind: 'bevelEmboss',
             scale: k * 100,
-            style: BEVEL_STYLES[enumValue(d.bvlS)] || 'inner',
-            technique: BEVEL_TECHNIQUES[enumValue(d.bvlT)] || 'smooth',
-            direction: BEVEL_DIRECTIONS[enumValue(d.bvlD)] || 'up',
+            style: pick(BEVEL_STYLES, d.bvlS, 'inner'),
+            technique: pick(BEVEL_TECHNIQUES, d.bvlT, 'smooth'),
+            direction: pick(BEVEL_DIRECTIONS, d.bvlD, 'up'),
             blend: blendOf(d.hglM, 'screen'),
             color: light,
             opacity: num(d.hglO, 75),
@@ -141,7 +194,10 @@
         };
     }
 
+    // Satin : le contour par défaut de Photoshop n'est pas linéaire, et After n'en a pas ; tant que le
+    // test manuel n'a pas montré quel contour le satin d'After reproduit, seul le linéaire, présent, passe.
     function satin(d, k) {
+        if (!isLinearContour(d.MpgS, false)) return null;
         const s = common('satin', d, k);
         if (!s) return null;
         return Object.assign(s, {
@@ -196,7 +252,7 @@
             color: c,
             opacity: num(d.Opct, 100),
             size: num(d['Sz  '], 3) * k,
-            position: STROKE_POSITIONS[enumValue(d.Styl)] || 'outside',
+            position: pick(STROKE_POSITIONS, d.Styl, 'outside'),
         };
     }
 
@@ -225,7 +281,7 @@
             for (const d of items) {
                 if (!d || d.enab !== true) continue;
                 const style = convert(d, k);
-                if (style === null) return null;
+                if (style === null || hasUnknown(style)) return null;
                 out.push(style);
             }
         }

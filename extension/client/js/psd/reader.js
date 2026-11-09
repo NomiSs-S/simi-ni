@@ -25,9 +25,12 @@
  * Descripteur : objet { _class, <clé>: valeur… } ; UntF -> { unit, v } ; enum -> { enum, v } ;
  * liste -> tableau ; texte, nombres et booléens natifs.
  * Les blocs vsms et vmsk (tracé) donnent un tableau d'enregistrements { type } pour un début
- * de sous-tracé (0 fermé, 3 ouvert) avec son opération booléenne { type, op } (1 = combiner)
+ * de sous-tracé (0 fermé, 3 ouvert) avec son opération booléenne { type, op } (1 = combiner),
+ * { type: 8, fill } pour le remplissage initial (1 = tous les pixels)
  * ou { type, r } pour un nœud (1, 2, 4, 5) ; r = tangente avant,
  * ancre, tangente après, chacune « y puis x », en fraction de la hauteur / largeur du document.
+ * blocks.vsmsFlags : drapeaux du tracé (bit 0 inversé, bit 1 non lié, bit 2 désactivé).
+ * blocks.lmfx, blocks.lfxs : true si le calque a ces blocs d'effets (non décodés : voir shapes.js).
  */
 (function (global) {
     'use strict';
@@ -126,9 +129,11 @@
         return { value, end: c.pos };
     }
 
-    /** Tracé vectoriel (vsms, vmsk) : 8 octets d'en-tête puis des enregistrements de 26 octets. */
+    /** Tracé vectoriel (vsms, vmsk) : version (4), drapeaux (4), puis des enregistrements de 26 octets. */
     function readPath(c, end) {
-        c.skip(8);
+        if (c.pos + 8 > end) return { flags: 0, records: [] };
+        c.skip(4);
+        const flags = c.u32();
         const records = [];
         while (c.pos + PATH_RECORD_SIZE <= end) {
             const start = c.pos;
@@ -142,10 +147,12 @@
                 // du sous-tracé (i16 : 1 combiner, 0 exclure, 2 soustraire, 3 intersecter, -1 inconnue).
                 c.skip(2);
                 records.push({ type, op: c.i16() });
+            } else if (type === 8) {
+                records.push({ type, fill: c.u16() });   // remplissage initial : 1 = tous les pixels
             }
             c.pos = start + PATH_RECORD_SIZE;
         }
-        return records;
+        return { flags, records };
     }
 
     function artboardRect(d) {
@@ -196,7 +203,15 @@
                         return readObject(c);
                     });
                     break;
-                case 'vsms': case 'vmsk': blocks.vsms = tryRead('vsms', () => readPath(c, stop)); break;
+                case 'vsms': case 'vmsk':
+                    blocks.vsms = tryRead('vsms', () => {
+                        const p = readPath(c, stop);
+                        blocks.vsmsFlags = p.flags;
+                        return p.records;
+                    });
+                    break;
+                // Effets multiples (plusieurs ombres…) : non décodés, leur présence suffit à laisser le calque en PSD.
+                case 'lmfx': case 'lfxs': blocks[key] = true; break;
                 default: break;
             }
             c.pos = stop;

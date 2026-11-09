@@ -69,7 +69,9 @@ module.exports = function (test) {
         assert.deepStrictEqual(r1.box, { left: 759, top: 272, right: 1620, bottom: 477 });
         assert.strictEqual(r1.blocks.vogk.keyDescriptorList[0].keyOriginType, 2);
         assert.strictEqual(r1.blocks.vscg['Clr ']['Rd  '] > 0, true);
-        assert.ok(r1.blocks.vsms.length > 4 && r1.blocks.vsms[0].type === 0);
+        assert.ok(r1.blocks.vsms.length > 4 && r1.blocks.vsms[1].type === 0);
+        assert.deepStrictEqual(r1.blocks.vsms[0], { type: 8, fill: 0 }, 'remplissage initial : vide');
+        assert.strictEqual(r1.blocks.vsmsFlags, 0);
         assert.strictEqual(doc.layers[1].blocks.TySh, true);
         assert.strictEqual(r1.blocks.TySh, false);
         assert.strictEqual(doc.layers[4].blocks.vogk, undefined);
@@ -165,6 +167,25 @@ module.exports = function (test) {
         assert.deepStrictEqual(l.blocks.lfx2['Scl '], { unit: '#Prc', v: 100 });
         assert.deepStrictEqual(l.blocks.vsms, [{ type: 0, op: 1 }, { type: 1, r: [0.5, 0.25, 0.5, 0.25, 0.5, 0.25] }, { type: 3, op: -1 }]);
         assert.strictEqual(l.blocks.vogk, undefined);
+    });
+
+    test('psd : drapeaux du tracé (vsmsFlags), remplissage initial (type 8), présence de lmfx / lfxs', () => {
+        const node = (type, ...xy) => Buffer.concat([u16(type), ...xy.map((v) => i32(Math.round(v * (1 << 24))))]);
+        const lengthRecord = (type, count, op) => Buffer.concat([u16(type), u16(count), u16(op & 0xffff), Buffer.alloc(20)]);
+        const fillRule = (v) => Buffer.concat([u16(8), u16(v), Buffer.alloc(22)]);
+        const vsms = (flags) => block('vsms', Buffer.concat([u32(3), u32(flags), fillRule(1), lengthRecord(0, 1, 1), node(1, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25)]));
+        const fx = (k) => block(k, Buffer.concat([u32(0), u32(16), obj('null', [['Scl ', 'UntF', Buffer.concat([ascii('#Prc'), f64(100)])]])]));
+        const doc = read(makePsd([
+            record({ name: 'inverse', blocks: [vsms(1)] }),
+            record({ name: 'multi', blocks: [fx('lmfx'), fx('lfxs')] }),
+            record({ name: 'simple', blocks: [vsms(0)] }),
+        ]));
+        const [simple, multi, inverse] = doc.layers;
+        assert.strictEqual(simple.blocks.vsmsFlags, 0);
+        assert.strictEqual(inverse.blocks.vsmsFlags, 1);
+        assert.deepStrictEqual(simple.blocks.vsms, [{ type: 8, fill: 1 }, { type: 0, op: 1 }, { type: 1, r: [0.5, 0.25, 0.5, 0.25, 0.5, 0.25] }]);
+        assert.deepStrictEqual([multi.blocks.lmfx, multi.blocks.lfxs], [true, true]);
+        assert.deepStrictEqual([simple.blocks.lmfx, simple.blocks.lfxs], [undefined, undefined]);
     });
 
     test('psd : vscgKind (SoCo, GdFl, PtFl) et unreadable (blocs illisibles)', () => {

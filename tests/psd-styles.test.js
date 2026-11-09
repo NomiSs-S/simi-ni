@@ -136,7 +136,7 @@ module.exports = function (test) {
                 _class: 'FrFX', enab: true, Styl: { enum: 'FStl', v: 'OutF' }, PntT: { enum: 'FrFl', v: 'SClr' },
                 'Md  ': blend('normal'), Opct: prc(100), 'Sz  ': px(4), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 },
             }],
-            ChFX: { _class: 'ChFX', enab: true, 'Md  ': blend('multiply'), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 }, Opct: prc(50), Dstn: px(10), blur: px(5), Invr: true },
+            ChFX: { _class: 'ChFX', enab: true, 'Md  ': blend('multiply'), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 }, Opct: prc(50), Dstn: px(10), blur: px(5), Invr: true, MpgS: { _class: 'ShpC', 'Crv ': [{ Hrzn: 0, Vrtc: 0 }, { Hrzn: 255, Vrtc: 255 }] } },
         };
         const [shadow, satin, stroke] = styles(lfx2);
         assert.deepStrictEqual([shadow.distance, shadow.size, shadow.spread, shadow.scale], [4, 98, 30, 200]);
@@ -227,5 +227,95 @@ module.exports = function (test) {
         assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, hglC: hsb } }), null);
         // un style décoché n'est pas jugé
         assert.deepStrictEqual(styles({ DrSh: Object.assign(dropShadow(false), { 'Clr ': hsb }) }), []);
+    });
+
+    // ---- Revue finale : énumérations réelles, valeurs inconnues refusées, contours et texture ----
+
+    test('styles : modes de fusion en codes de 4 lettres (Scrn, Mltp…) et en noms longs (screen, blendSubtraction…)', () => {
+        const glowWith = (v) => styles({ OrGl: {
+            _class: 'OrGl', enab: true, 'Md  ': blend(v), 'Clr ': { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 255, 'Bl  ': 255 }, Opct: prc(43),
+        } });
+        const table = {
+            Nrml: 'normal', Dslv: 'dissolve', Drkn: 'darken', Mltp: 'multiply', CBrn: 'colorBurn', linearBurn: 'linearBurn',
+            darkerColor: 'darkerColor', Lghn: 'lighten', Scrn: 'screen', CDdg: 'colorDodge', linearDodge: 'linearDodge',
+            lighterColor: 'lighterColor', Ovrl: 'overlay', SftL: 'softLight', HrdL: 'hardLight', vividLight: 'vividLight',
+            linearLight: 'linearLight', pinLight: 'pinLight', hardMix: 'hardMix', Dfrn: 'difference', Xclu: 'exclusion',
+            blendSubtraction: 'subtract', blendDivide: 'divide', 'H   ': 'hue', Strt: 'saturation', 'Clr ': 'color', Lmns: 'luminosity',
+            normal: 'normal', screen: 'screen', multiply: 'multiply', colorDodge: 'colorDodge', overlay: 'overlay', luminosity: 'luminosity',
+        };
+        for (const code of Object.keys(table)) {
+            const out = glowWith(code);
+            assert.ok(out && out.length === 1, code);
+            assert.strictEqual(out[0].blend, table[code], code);
+        }
+        // code inconnu : style non reproductible
+        assert.strictEqual(glowWith('Zzzz'), null);
+        assert.strictEqual(glowWith('subtract'), null, 'pas un identifiant de Photoshop');
+        // mode absent : valeur par défaut de Photoshop
+        assert.strictEqual(styles({ OrGl: { _class: 'OrGl', enab: true, 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 } } })[0].blend, 'normal');
+        // biseautage : lumière et ombre, codes ou noms longs
+        const bevel = styles({ ebbl: { _class: 'ebbl', enab: true, hglM: blend('Scrn'), sdwM: blend('Mltp') } })[0];
+        assert.deepStrictEqual([bevel.blend, bevel.shadowBlend], ['screen', 'multiply']);
+        assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, sdwM: blend('Zzzz') } }), null);
+    });
+
+    test('styles : valeur d\'énumération inconnue (technique, source, style, direction, position) -> null, absente -> défaut', () => {
+        const black = { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 };
+        const glow = (cls, extra) => Object.assign({ _class: cls, enab: true, 'Clr ': black }, extra);
+        assert.strictEqual(styles({ OrGl: glow('OrGl', { GlwT: { enum: 'BETE', v: 'Zzzz' } }) }), null, 'technique de lueur');
+        assert.strictEqual(styles({ IrGl: glow('IrGl', { glwS: { enum: 'IGSr', v: 'Zzzz' } }) }), null, 'source de lueur');
+        assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, bvlS: { enum: 'BESl', v: 'Zzzz' } } }), null, 'style de biseau');
+        assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, bvlT: { enum: 'bvlT', v: 'Zzzz' } } }), null, 'technique de biseau');
+        assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, bvlD: { enum: 'BESs', v: 'Zzzz' } } }), null, 'direction de biseau');
+        assert.strictEqual(styles({ FrFX: { _class: 'FrFX', enab: true, 'Clr ': black, Styl: { enum: 'FStl', v: 'Zzzz' } } }), null, 'position du contour');
+        // noms longs des mêmes énumérations
+        assert.strictEqual(styles({ OrGl: glow('OrGl', { GlwT: { enum: 'BETE', v: 'preciseMatte' } }) })[0].technique, 'precise');
+        assert.strictEqual(styles({ IrGl: glow('IrGl', { glwS: { enum: 'IGSr', v: 'centerGlow' } }) })[0].source, 'center');
+        assert.strictEqual(styles({ FrFX: { _class: 'FrFX', enab: true, 'Clr ': black, Styl: { enum: 'FStl', v: 'insetFrame' } } })[0].position, 'inside');
+        // absentes : valeurs par défaut de Photoshop
+        assert.strictEqual(styles({ OrGl: glow('OrGl', {}) })[0].technique, 'softer');
+        assert.strictEqual(styles({ IrGl: glow('IrGl', {}) })[0].source, 'edge');
+        const b = styles({ ebbl: { _class: 'ebbl', enab: true } })[0];
+        assert.deepStrictEqual([b.style, b.technique, b.direction], ['inner', 'smooth', 'up']);
+        assert.strictEqual(styles({ FrFX: { _class: 'FrFX', enab: true, 'Clr ': black } })[0].position, 'outside');
+    });
+
+    const curve = (pts) => ({ _class: 'ShpC', 'Nm  ': 'Linéaire', 'Crv ': pts.map(([h, v]) => ({ _class: 'CrPt', Hrzn: h, Vrtc: v })) });
+    const LINEAR = curve([[0, 0], [255, 255]]);
+    const HALF_ROUND = curve([[0, 0], [29, 71], [87, 167], [195, 240], [255, 255]]);   // « Demi-cercle » relevé dans 7.psd
+
+    test('styles : contour (courbe) autre que linéaire -> null ; linéaire ou absent -> reproduit', () => {
+        const black = { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 };
+        for (const [key, cls] of [['DrSh', 'DrSh'], ['IrSh', 'IrSh'], ['OrGl', 'OrGl'], ['IrGl', 'IrGl'], ['ebbl', 'ebbl']]) {
+            const d = (TrnS) => ({ [key]: Object.assign({ _class: cls, enab: true, 'Clr ': black }, TrnS === undefined ? {} : { TrnS }) });
+            assert.strictEqual(styles(d(HALF_ROUND)), null, key + ' demi-cercle');
+            assert.strictEqual(styles(d(curve([[0, 0], [255, 200]]))), null, key + ' deux points mais pas l\'identité');
+            assert.strictEqual(styles(d(curve([[0, 255], [255, 0]]))), null, key + ' inversée');
+            assert.strictEqual(styles(d({ _class: 'ShpC', 'Nm  ': 'Linéaire' })), null, key + ' sans points : nom seul, jamais cru');
+            assert.strictEqual(styles(d(LINEAR)).length, 1, key + ' linéaire');
+            assert.strictEqual(styles(d(undefined)).length, 1, key + ' sans contour');
+        }
+    });
+
+    test('styles : satin reproduit seulement avec un contour linéaire présent ; biseau avec texture ou contour -> null', () => {
+        const satin = (extra) => ({ ChFX: Object.assign({ _class: 'ChFX', enab: true, 'Md  ': blend('Mltp'), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 } }, extra) });
+        assert.strictEqual(styles(satin({ MpgS: LINEAR })).length, 1);
+        assert.strictEqual(styles(satin({ MpgS: LINEAR }))[0].blend, 'multiply');
+        assert.strictEqual(styles(satin({})), null, 'contour absent : celui de Photoshop par défaut n\'est pas linéaire');
+        assert.strictEqual(styles(satin({ MpgS: HALF_ROUND })), null);
+        const bevel = (extra) => ({ ebbl: Object.assign({ _class: 'ebbl', enab: true }, extra) });
+        assert.strictEqual(styles(bevel({ useTexture: true })), null, 'texture');
+        assert.strictEqual(styles(bevel({ useShape: true, MpgS: LINEAR })), null, 'section Contour du biseau');
+        assert.strictEqual(styles(bevel({ useTexture: false, useShape: false, MpgS: HALF_ROUND })).length, 1, 'cases décochées : courbe ignorée');
+    });
+
+    test('styles : « Rectangle » de 7.psd, lueur en Écran, contour linéaire -> reproductible (sauté si le fichier manque)', () => {
+        if (!fs.existsSync(REAL_PSD)) return;
+        const doc = read(fs.readFileSync(REAL_PSD));
+        const layer = findLayer(doc.layers, 'Rectangle ');
+        assert.strictEqual(layer.blocks.lfx2.OrGl['Md  '].v, 'screen', 'nom long dans le vrai fichier');
+        const out = styles(layer.blocks.lfx2);
+        assert.ok(out, 'non refusé');
+        assert.strictEqual(out[0].blend, 'screen');
     });
 };
