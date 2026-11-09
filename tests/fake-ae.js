@@ -107,6 +107,10 @@ LayerRef.prototype.property = function (x) {
     if (x === 'ADBE Mask Parade' || x === 'Masks') return masksOf(st);
     if (x === 1 || x === 'ADBE Transform Group' || x === 'Transform') return new P.GroupRef(st.transform, this._ctx);
     if (x === 2 || x === 'ADBE Effect Parade' || x === 'Effects') return new P.GroupRef(st.effects, this._ctx);
+    if (x === 'ADBE Layer Styles') {
+        if (!st.layerStyles) st.layerStyles = P.makeLayerStyles();
+        return new P.GroupRef(st.layerStyles, this._ctx);
+    }
     if (typeof x === 'number') return null;
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
 };
@@ -351,6 +355,7 @@ class FakeComp extends CompItem {
                 id: this.noIds ? undefined : nextId++, parent: null, rect: Object.assign({}, st.rect),
                 transform: P.cloneState(st.transform, null), effects: P.cloneState(st.effects, null),
                 contents: st.contents ? P.cloneState(st.contents, null) : null,
+                layerStyles: st.layerStyles ? P.cloneState(st.layerStyles, null) : undefined,
             });
             map.set(st, n);
             c.layers.push(n);
@@ -427,6 +432,13 @@ const SCRIPT_WRITE_KEY = 'Pref_SCRIPTING_FILE_NETWORK_SECURITY';
 
 /** Commandes de menu connues (noms anglais, comme un After Effects en anglais). */
 const MENU_COMMANDS = { 'Convert to Editable Text': 3799, 'Reveal Layer Source in Project': 2517 };
+/** Commandes Calque › Styles de calque : id -> groupe de style (ajouté au calque sélectionné). */
+const STYLE_COMMANDS = {};
+for (const group of Object.keys(P.LAYER_STYLE_DEFS)) {
+    const def = P.LAYER_STYLE_DEFS[group];
+    MENU_COMMANDS[def.menu] = def.id;
+    STYLE_COMMANDS[def.id] = group;
+}
 
 /** Faux app.preferences : getPrefAsString renvoie les 4 octets ARGB sous forme de
  *  caractères, comme After Effects en encodage BINARY. `labels[i]` = étiquette n° i + 1. */
@@ -491,6 +503,10 @@ const app = {
     executeCommand(id) {
         this.commands.push(id);
         const comp = this.project.activeItem;
+        if (STYLE_COMMANDS[id] && comp && comp.selection) {
+            for (const st of comp.selection) P.addLayerStyle(st, STYLE_COMMANDS[id]);
+            return;
+        }
         if (id !== 3799 || !comp || !comp.selection) return;
         for (const st of comp.selection) {
             if (!st.psdText) continue;

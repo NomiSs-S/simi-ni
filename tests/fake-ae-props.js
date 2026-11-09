@@ -134,6 +134,38 @@ const VECTOR_ITEMS = {
     ]),
 };
 
+/** Styles de calque (groupe « ADBE Layer Styles ») : menu anglais, matchName du groupe et de ses propriétés
+ *  (« groupe/propriété »). Un style n'apparaît qu'après sa commande de menu. Noms non vérifiés dans After. */
+const LAYER_STYLE_DEFS = {
+    dropShadow:   { menu: 'Drop Shadow',          id: 9101, props: ['mode2', 'color', 'opacity', 'useGlobalAngle', 'localLightingAngle', 'distance', 'chokeMatte', 'blur', 'noise', 'layerConceals'] },
+    innerShadow:  { menu: 'Inner Shadow',         id: 9102, props: ['mode2', 'color', 'opacity', 'useGlobalAngle', 'localLightingAngle', 'distance', 'chokeMatte', 'blur', 'noise'] },
+    outerGlow:    { menu: 'Outer Glow',           id: 9103, props: ['mode2', 'color', 'opacity', 'noise', 'glowTechnique', 'chokeMatte', 'blur', 'inputRange', 'shadingNoise'] },
+    innerGlow:    { menu: 'Inner Glow',           id: 9104, props: ['mode2', 'color', 'opacity', 'noise', 'glowTechnique', 'innerGlowSource', 'chokeMatte', 'blur', 'inputRange', 'shadingNoise'] },
+    bevelEmboss:  { menu: 'Bevel and Emboss',     id: 9105, props: ['highlightMode', 'highlightColor', 'highlightOpacity', 'shadowMode', 'shadowColor', 'shadowOpacity', 'useGlobalAngle', 'localLightingAngle', 'localLightingAltitude', 'strengthRatio', 'blur', 'softness'] },
+    chromeFX:     { menu: 'Satin',                id: 9106, props: ['mode2', 'color', 'opacity', 'localLightingAngle', 'distance', 'blur', 'invert'] },
+    solidFill:    { menu: 'Color Overlay',        id: 9107, props: ['mode2', 'color', 'opacity'] },
+    gradientFill: { menu: 'Gradient Overlay',     id: 9108, props: ['mode2', 'opacity'] },
+    frameFX:      { menu: 'Stroke',               id: 9109, props: ['mode2', 'color', 'opacity', 'size', 'style'] },
+};
+
+function makeLayerStyles() {
+    return makeGroupState({ name: 'Layer Styles', matchName: 'ADBE Layer Styles' }, []);
+}
+
+/** Ajoute le style (groupe) au groupe Styles de calque d'un état de calque, une seule fois. */
+function addLayerStyle(layerState, group) {
+    const def = LAYER_STYLE_DEFS[group];
+    if (!layerState.layerStyles) layerState.layerStyles = makeLayerStyles();
+    const root = layerState.layerStyles;
+    if (root.children.some((c) => c.matchName === group)) return;
+    const colorLike = /color$/i;
+    const g = makeGroupState({ name: def.menu, matchName: group }, def.props.map((p) => makePropState({
+        name: p, matchName: group + '/' + p, value: colorLike.test(p) ? [0, 0, 0, 1] : 0,
+    })));
+    g.parent = root;
+    root.children.push(g);
+}
+
 /** Toutes les propriétés (états) d'un groupe, cachées comprises. */
 function allProps(g, out) {
     const list = out || [];
@@ -464,5 +496,5 @@ function selectedStates(root) {
 module.exports = {
     KeyframeInterpolationType, PropertyValueType, PropertyType, KeyframeEase,
     PropertyRef, GroupRef, refFor, makePropState, makeGroupState, makeTransform, makeEffects,
-    makeElasticController, makeSliderControl, makeShapeContents, allProps, selectedStates, visibleChildren, cloneState,
+    makeElasticController, makeSliderControl, makeShapeContents, makeLayerStyles, addLayerStyle, LAYER_STYLE_DEFS, allProps, selectedStates, visibleChildren, cloneState,
 };

@@ -7,6 +7,8 @@ const path = require('path');
 const { loadHost, callHost, app } = require('./helpers');
 const { FootageItem, FileSource, FakeFile, FakeFolder, FakeComp, BlendingMode } = require('./fake-ae');
 
+const MENU_COMMANDS_DEFAULT = app.menuNames;   // commandes d'un After Effects en anglais (remises avant chaque scène)
+
 function host() {
     const { sandbox } = loadHost();
     const call = (fn, args) => {
@@ -185,7 +187,10 @@ module.exports = function (test) {
         const o = opts || {};
         const { sandbox } = host();
         app.undoGroups = [];
+        app.commands = [];
+        app.menuNames = MENU_COMMANDS_DEFAULT;
         const comp = new FakeComp(100, 'PSD', { width: 1920, height: 1080 });
+        app.project.activeItem = comp;
         comp.addLayer('Haut');
         const st = comp.addLayer('Rectangle 1', Object.assign({ startTime: 1, inPoint: 1.5, outPoint: 6 }, o.layer || {}));
         setState(st, 'ADBE Anchor Point', [430.5, 102.5]);
@@ -443,6 +448,160 @@ module.exports = function (test) {
             const c = psdScene();
             assert.strictEqual(c.run(shapeOf({ box })), null, JSON.stringify(box));
             assert.strictEqual(c.comp.numLayers, 3);
+        }
+    });
+    // ------------------------------------------------------------------------
+    //  Styles de calque (menu Calque › Styles de calque, puis valeurs par matchName)
+    // ------------------------------------------------------------------------
+
+    const styleGlow = (over) => Object.assign({ kind: 'outerGlow', scale: 100, blend: 'screen', color: [1, 1, 1], opacity: 43,
+        technique: 'softer', size: 8, spread: 5, range: 50, jitter: 10, noise: 3 }, over || {});
+    const styleShadow = (over) => Object.assign({ kind: 'dropShadow', scale: 100, blend: 'multiply', color: [0, 0.5, 1], opacity: 60,
+        angle: 120, useGlobalLight: true, distance: 6, size: 9, spread: 20, noise: 4, layerConceals: true }, over || {});
+    const lsGroup = (layer, g) => layer.property('ADBE Layer Styles').property(g);
+    const lsVal = (layer, g, p) => plain(lsGroup(layer, g).property(g + '/' + p).value);
+    /** Scène des PSD + un calque de forme vide (index 1) pour tester applyStyles seul. */
+    function styleScene() {
+        const s = psdScene();
+        s.comp.addLayer('Forme', { kind: 'shape' });
+        s.comp.layers.unshift(s.comp.layers.pop());
+        return Object.assign(s, { shapeLayer: s.comp.layer(1) });
+    }
+
+    test('Import PSD : applyStyles, lueur externe -> commande « Outer Glow » lancée une fois, valeurs posées, retour 1', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, [styleGlow()]), 1);
+        assert.deepStrictEqual(app.commands, [9103]);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'opacity'), 43);
+        assert.deepStrictEqual(lsVal(shapeLayer, 'outerGlow', 'color'), [1, 1, 1, 1]);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'mode2'), BlendingMode.SCREEN);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'blur'), 8);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'chokeMatte'), 5);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'inputRange'), 50);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'shadingNoise'), 10);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'noise'), 3);
+        assert.strictEqual(lsVal(shapeLayer, 'outerGlow', 'glowTechnique'), 1);
+        assert.strictEqual(comp.selection.length, 0, 'sélection rendue vide');
+    });
+
+    test('Import PSD : applyStyles, aucun style -> aucune commande, 0', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, []), 0);
+        assert.deepStrictEqual(app.commands, []);
+    });
+
+    test('Import PSD : applyStyles, menus d\'une autre langue (noms inconnus) -> 0, sans erreur ni commande', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        app.menuNames = {};
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, [styleGlow(), styleShadow()]), 0);
+        assert.deepStrictEqual(app.commands, []);
+    });
+
+    test('Import PSD : applyStyles, noms français des menus reconnus', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        app.menuNames = { 'Lueur externe': 9103, 'Ombre portée': 9101 };
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, [styleShadow(), styleGlow()]), 2);
+        assert.deepStrictEqual(app.commands, [9101, 9103]);
+    });
+
+    test('Import PSD : applyStyles, ombre portée -> mode, couleur, angle (lumière globale), distance, étendue, taille, bruit, creusement', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, [styleShadow()]), 1);
+        const v = (p) => lsVal(shapeLayer, 'dropShadow', p);
+        assert.strictEqual(v('mode2'), BlendingMode.MULTIPLY);
+        assert.deepStrictEqual(v('color'), [0, 0.5, 1, 1]);
+        assert.strictEqual(v('opacity'), 60);
+        assert.strictEqual(v('useGlobalAngle'), 1);
+        assert.strictEqual(v('localLightingAngle'), 120);
+        assert.strictEqual(v('distance'), 6);
+        assert.strictEqual(v('chokeMatte'), 20);
+        assert.strictEqual(v('blur'), 9);
+        assert.strictEqual(v('noise'), 4);
+        assert.strictEqual(v('layerConceals'), 1);
+    });
+
+    test('Import PSD : applyStyles, les six autres sortes de style, dans l\'ordre donné', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        const styles = [
+            styleShadow({ kind: 'innerShadow', layerConceals: undefined, useGlobalLight: false }),
+            styleGlow({ kind: 'innerGlow', source: 'edge', technique: 'precise' }),
+            { kind: 'bevelEmboss', scale: 100, blend: 'screen', color: [1, 1, 1], opacity: 75, shadowBlend: 'multiply', shadowColor: [0, 0, 0], shadowOpacity: 50,
+                style: 'inner', technique: 'smooth', direction: 'up', angle: 120, altitude: 30, useGlobalLight: true, size: 5, depth: 100, soften: 2 },
+            { kind: 'satin', scale: 100, blend: 'multiply', color: [0, 0, 0], opacity: 50, angle: 19, distance: 11, size: 14, invert: true },
+            { kind: 'colorOverlay', scale: 100, blend: 'normal', color: [1, 0, 0], opacity: 80 },
+            { kind: 'stroke', scale: 100, blend: 'normal', color: [0, 1, 0], opacity: 90, size: 3, position: 'center' },
+        ];
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, styles), 6);
+        assert.deepStrictEqual(app.commands, [9102, 9104, 9105, 9106, 9107, 9109]);
+        assert.strictEqual(lsVal(shapeLayer, 'innerShadow', 'useGlobalAngle'), 0);
+        assert.strictEqual(lsVal(shapeLayer, 'innerGlow', 'glowTechnique'), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'highlightOpacity'), 75);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'shadowOpacity'), 50);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'shadowMode'), BlendingMode.MULTIPLY);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'localLightingAltitude'), 30);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'strengthRatio'), 100);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'softness'), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'chromeFX', 'distance'), 11);
+        assert.strictEqual(lsVal(shapeLayer, 'chromeFX', 'invert'), 1);
+        assert.deepStrictEqual(lsVal(shapeLayer, 'solidFill', 'color'), [1, 0, 0, 1]);
+        assert.strictEqual(lsVal(shapeLayer, 'solidFill', 'opacity'), 80);
+        assert.strictEqual(lsVal(shapeLayer, 'frameFX', 'size'), 3);
+        assert.strictEqual(lsVal(shapeLayer, 'frameFX', 'style'), 3);
+    });
+
+    test('Import PSD : replaceWithShape + lueur externe -> la forme a la lueur (opacité 43), l\'original est supprimé', () => {
+        const { comp, st, core, run } = psdScene();
+        const out = run(shapeOf({ styles: [styleGlow()] }));
+        assert.ok(out);
+        assert.strictEqual(core.lastFailure(), null);
+        assert.ok(comp.layers.indexOf(st) < 0, 'original supprimé');
+        assert.deepStrictEqual(names(comp), ['Haut', 'Rectangle 1', 'Bas']);
+        const layer = comp.layer(2);
+        assert.strictEqual(lsVal(layer, 'outerGlow', 'opacity'), 43);
+        assert.deepStrictEqual(app.commands, [9103]);
+        assert.strictEqual(comp.selection.length, 0);
+    });
+
+    test('Import PSD : replaceWithShape, menus inconnus -> original gardé, forme retirée, panne notée', () => {
+        const { comp, st, core, run } = psdScene();
+        app.menuNames = {};
+        assert.strictEqual(run(shapeOf({ styles: [styleGlow()] })), null);
+        const f = core.lastFailure();
+        assert.ok(f && f.message.length > 0, 'systématique : l\'utilisateur doit le voir');
+        assert.strictEqual(comp.numLayers, 3);
+        assert.strictEqual(comp.layers[1], st);
+        assert.strictEqual(comp.selection.length, 0);
+    });
+
+    test('Import PSD : replaceWithShape, propriété de style introuvable (matchName faux) -> retour arrière, original gardé, panne notée', () => {
+        const defs = require('./fake-ae-props').LAYER_STYLE_DEFS.solidFill;
+        const saved = defs.props;
+        defs.props = saved.filter((p) => p !== 'opacity');   // le faux After n'a pas « solidFill/opacity »
+        try {
+            const { comp, st, core, run } = psdScene({ layer: { locked: true } });
+            assert.strictEqual(run(shapeOf({ styles: [{ kind: 'colorOverlay', blend: 'normal', color: [1, 0, 0], opacity: 50 }] })), null);
+            const f = core.lastFailure();
+            assert.ok(f && /solidFill\/opacity/.test(f.message), f && f.message);
+            assert.strictEqual(comp.numLayers, 3);
+            assert.strictEqual(comp.layers[1], st);
+            assert.strictEqual(st.locked, true);
+            assert.strictEqual(comp.selection.length, 0);
+        } finally {
+            defs.props = saved;
+        }
+    });
+
+    test('Import PSD : replaceWithShape, incrustation en dégradé, style inconnu ou deux styles de même sorte -> refus silencieux', () => {
+        const grad = { kind: 'gradientOverlay', scale: 100, blend: 'normal', opacity: 100, angle: 90, reverse: false, gradientType: 'linear',
+            gradientScale: 100, align: true, offset: [0, 0], stops: [{ location: 0, color: [0, 0, 0] }, { location: 1, color: [1, 1, 1] }], opacityStops: [] };
+        const cases = [[grad], [styleGlow(), grad], [{ kind: 'nimporte' }], [styleGlow(), styleGlow({ opacity: 10 })]];
+        for (const styles of cases) {
+            const { comp, st, core, run } = psdScene();
+            assert.strictEqual(run(shapeOf({ styles })), null);
+            assert.strictEqual(core.lastFailure(), null, 'refus, pas panne');
+            assert.deepStrictEqual(app.commands, [], 'rien n\'a été lancé');
+            assert.strictEqual(comp.numLayers, 3);
+            assert.strictEqual(comp.layers[1], st);
         }
     });
 };

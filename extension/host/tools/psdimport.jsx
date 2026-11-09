@@ -28,6 +28,134 @@
     var PICK_PROMPT = 'Choisis le dossier des PSD';
 
     // ------------------------------------------------------------------------
+    //  Styles de calque : TABLE UNIQUE des noms de menu et des matchNames
+    //  À VÉRIFIER DANS AFTER EFFECTS (relevés de mémoire, jamais testés dans AE) : voir
+    //  docs/NOTES-EXTENDSCRIPT.md. Si un nom est faux, l'import le dit (échec noté, calque PSD gardé).
+    // ------------------------------------------------------------------------
+
+    // Chaque style : menu (Calque › Styles de calque : anglais, français ; aucun identifiant numérique
+    // de repli), group (matchName du groupe sous « ADBE Layer Styles ») et props, une ligne par propriété :
+    //   p = matchName de la propriété, f = champ du style JSON (extension/client/js/psd/styles.js),
+    //   t = nature de la valeur : 'blend' (mode de fusion), 'color' ([r, g, b, 1]), 'number', 'bool' (1 / 0),
+    //   'map' (m = table mot -> valeur).
+    // Un champ absent du style (layerConceals hors ombre portée…) est sauté. Un mode de fusion inconnu
+    // d'After est sauté. Les valeurs en pixels sont déjà mises à l'échelle (champ `scale`), rien à refaire.
+    //
+    // NON REPRIS, faute de correspondance sûre : contours (Contour, anticrénelage) de toutes les sortes ;
+    // bevelEmboss : style, technique, direction, texture ; innerGlow : source (centre / bord) ;
+    // gradientOverlay : refusé en amont (voir shapeIsBuildable) ; angle et altitude globaux (le réglage
+    // partagé du calque n'est pas modifié : seul l'angle local l'est, avec « utiliser l'angle global »).
+    var GLOW_TECHNIQUES = { softer: 1, precise: 2 };
+    var STROKE_POSITIONS = { outside: 1, inside: 2, center: 3 };
+
+    var STYLE_TABLE = {
+        dropShadow: {
+            menu: ['Drop Shadow', 'Ombre portée'], group: 'dropShadow',
+            props: [
+                { p: 'dropShadow/mode2', f: 'blend', t: 'blend' },
+                { p: 'dropShadow/color', f: 'color', t: 'color' },
+                { p: 'dropShadow/opacity', f: 'opacity', t: 'number' },
+                { p: 'dropShadow/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'dropShadow/localLightingAngle', f: 'angle', t: 'number' },
+                { p: 'dropShadow/distance', f: 'distance', t: 'number' },
+                { p: 'dropShadow/chokeMatte', f: 'spread', t: 'number' },
+                { p: 'dropShadow/blur', f: 'size', t: 'number' },
+                { p: 'dropShadow/noise', f: 'noise', t: 'number' },
+                { p: 'dropShadow/layerConceals', f: 'layerConceals', t: 'bool' }
+            ]
+        },
+        innerShadow: {
+            menu: ['Inner Shadow', 'Ombre interne'], group: 'innerShadow',
+            props: [
+                { p: 'innerShadow/mode2', f: 'blend', t: 'blend' },
+                { p: 'innerShadow/color', f: 'color', t: 'color' },
+                { p: 'innerShadow/opacity', f: 'opacity', t: 'number' },
+                { p: 'innerShadow/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'innerShadow/localLightingAngle', f: 'angle', t: 'number' },
+                { p: 'innerShadow/distance', f: 'distance', t: 'number' },
+                { p: 'innerShadow/chokeMatte', f: 'spread', t: 'number' },
+                { p: 'innerShadow/blur', f: 'size', t: 'number' },
+                { p: 'innerShadow/noise', f: 'noise', t: 'number' }
+            ]
+        },
+        outerGlow: {
+            menu: ['Outer Glow', 'Lueur externe'], group: 'outerGlow',
+            props: [
+                { p: 'outerGlow/mode2', f: 'blend', t: 'blend' },
+                { p: 'outerGlow/color', f: 'color', t: 'color' },
+                { p: 'outerGlow/opacity', f: 'opacity', t: 'number' },
+                { p: 'outerGlow/noise', f: 'noise', t: 'number' },
+                { p: 'outerGlow/glowTechnique', f: 'technique', t: 'map', m: GLOW_TECHNIQUES },
+                { p: 'outerGlow/chokeMatte', f: 'spread', t: 'number' },
+                { p: 'outerGlow/blur', f: 'size', t: 'number' },
+                { p: 'outerGlow/inputRange', f: 'range', t: 'number' },
+                { p: 'outerGlow/shadingNoise', f: 'jitter', t: 'number' }
+            ]
+        },
+        innerGlow: {
+            menu: ['Inner Glow', 'Lueur interne'], group: 'innerGlow',
+            props: [
+                { p: 'innerGlow/mode2', f: 'blend', t: 'blend' },
+                { p: 'innerGlow/color', f: 'color', t: 'color' },
+                { p: 'innerGlow/opacity', f: 'opacity', t: 'number' },
+                { p: 'innerGlow/noise', f: 'noise', t: 'number' },
+                { p: 'innerGlow/glowTechnique', f: 'technique', t: 'map', m: GLOW_TECHNIQUES },
+                { p: 'innerGlow/chokeMatte', f: 'spread', t: 'number' },
+                { p: 'innerGlow/blur', f: 'size', t: 'number' },
+                { p: 'innerGlow/inputRange', f: 'range', t: 'number' },
+                { p: 'innerGlow/shadingNoise', f: 'jitter', t: 'number' }
+            ]
+        },
+        bevelEmboss: {
+            menu: ['Bevel and Emboss', 'Biseautage et estampage'], group: 'bevelEmboss',
+            props: [
+                { p: 'bevelEmboss/highlightMode', f: 'blend', t: 'blend' },
+                { p: 'bevelEmboss/highlightColor', f: 'color', t: 'color' },
+                { p: 'bevelEmboss/highlightOpacity', f: 'opacity', t: 'number' },
+                { p: 'bevelEmboss/shadowMode', f: 'shadowBlend', t: 'blend' },
+                { p: 'bevelEmboss/shadowColor', f: 'shadowColor', t: 'color' },
+                { p: 'bevelEmboss/shadowOpacity', f: 'shadowOpacity', t: 'number' },
+                { p: 'bevelEmboss/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'bevelEmboss/localLightingAngle', f: 'angle', t: 'number' },
+                { p: 'bevelEmboss/localLightingAltitude', f: 'altitude', t: 'number' },
+                { p: 'bevelEmboss/strengthRatio', f: 'depth', t: 'number' },
+                { p: 'bevelEmboss/blur', f: 'size', t: 'number' },
+                { p: 'bevelEmboss/softness', f: 'soften', t: 'number' }
+            ]
+        },
+        satin: {
+            menu: ['Satin', 'Satin'], group: 'chromeFX',
+            props: [
+                { p: 'chromeFX/mode2', f: 'blend', t: 'blend' },
+                { p: 'chromeFX/color', f: 'color', t: 'color' },
+                { p: 'chromeFX/opacity', f: 'opacity', t: 'number' },
+                { p: 'chromeFX/localLightingAngle', f: 'angle', t: 'number' },
+                { p: 'chromeFX/distance', f: 'distance', t: 'number' },
+                { p: 'chromeFX/blur', f: 'size', t: 'number' },
+                { p: 'chromeFX/invert', f: 'invert', t: 'bool' }
+            ]
+        },
+        colorOverlay: {
+            menu: ['Color Overlay', 'Incrustation couleur'], group: 'solidFill',
+            props: [
+                { p: 'solidFill/mode2', f: 'blend', t: 'blend' },
+                { p: 'solidFill/color', f: 'color', t: 'color' },
+                { p: 'solidFill/opacity', f: 'opacity', t: 'number' }
+            ]
+        },
+        stroke: {
+            menu: ['Stroke', 'Contour'], group: 'frameFX',
+            props: [
+                { p: 'frameFX/mode2', f: 'blend', t: 'blend' },
+                { p: 'frameFX/color', f: 'color', t: 'color' },
+                { p: 'frameFX/opacity', f: 'opacity', t: 'number' },
+                { p: 'frameFX/size', f: 'size', t: 'number' },
+                { p: 'frameFX/style', f: 'position', t: 'map', m: STROKE_POSITIONS }
+            ]
+        }
+    };
+
+    // ------------------------------------------------------------------------
     //  Fonctions pures
     // ------------------------------------------------------------------------
 
@@ -163,6 +291,20 @@
 
     function isFiniteNumber(n) { return typeof n === 'number' && isFinite(n); }
 
+    /** Styles reproductibles : sortes connues, au plus un style de chaque sorte (After n'en a qu'un), et pas
+     *  d'incrustation en dégradé (comme un fond en dégradé : les couleurs d'un dégradé ne semblent pas
+     *  écrivables par script, à vérifier dans After). */
+    function stylesAreBuildable(styles) {
+        if (!styles) return true;
+        var seen = {};
+        for (var i = 0; i < styles.length; i++) {
+            var kind = styles[i] && styles[i].kind;
+            if (!STYLE_TABLE.hasOwnProperty(kind) || seen[kind]) return false;
+            seen[kind] = true;
+        }
+        return true;
+    }
+
     /** Le JSON est-il complet et reproductible tel quel ? (sinon le calque PSD reste : un refus, pas une panne) */
     function shapeIsBuildable(shape) {
         if (!shape || !shape.box || !shape.paths || shape.paths.length === 0) return false;
@@ -181,7 +323,7 @@
         if (shape.stroke && shape.stroke.align !== 'center') return false;
         // Dégradé : à vérifier dans After, les couleurs d'un dégradé de forme ne semblent pas écrivables par script.
         if (shape.fill && shape.fill.type !== 'solid') return false;
-        return true;
+        return stylesAreBuildable(shape.styles);
     }
 
     // Ajouter une propriété invalide les références voisines : chaque accès repart du calque, et
@@ -240,6 +382,84 @@
         item.property('ADBE Vector Fill Opacity').setValue(opacity);
     }
 
+    // ------------------------------------------------------------------------
+    //  Styles de calque : ajout par le menu, puis valeurs par matchName
+    // ------------------------------------------------------------------------
+
+    /** Identifiant d'une commande de menu d'après son nom (anglais, français), 0 si introuvable. */
+    function commandId(names) {
+        for (var i = 0; i < names.length; i++) {
+            try {
+                var id = app.findMenuCommandId(names[i]);
+                if (id > 0) return id;
+            } catch (e) { /* nom suivant */ }
+        }
+        return 0;
+    }
+
+    function deselectLayers(comp) {
+        var sel = comp.selectedLayers;
+        for (var i = 0; i < sel.length; i++) sel[i].selected = false;
+    }
+
+    /** Groupe du style sur le calque (sous « ADBE Layer Styles »), ou null s'il n'y est pas. */
+    function styleGroup(layer, group) {
+        var root = layer.property('ADBE Layer Styles');
+        return root ? root.property(group) : null;
+    }
+
+    /** Valeur After Effects d'un champ du style, ou undefined (champ absent, mode inconnu : sauté). */
+    function styleValue(entry, style) {
+        var v = style[entry.f];
+        if (v === undefined || v === null) return undefined;
+        if (entry.t === 'blend') { var mode = blendModeOf(v); return (mode === null) ? undefined : mode; }
+        if (entry.t === 'color') return [v[0], v[1], v[2], 1];
+        if (entry.t === 'bool') return v ? 1 : 0;
+        if (entry.t === 'map') return entry.m.hasOwnProperty(v) ? entry.m[v] : undefined;
+        return v;
+    }
+
+    function writeStyle(group, def, style) {
+        for (var i = 0; i < def.props.length; i++) {
+            var entry = def.props[i];
+            var value = styleValue(entry, style);
+            if (value === undefined) continue;
+            var prop = group.property(entry.p);
+            if (!prop) throw new Error('Propriété de style introuvable : ' + entry.p);
+            prop.setValue(value);
+        }
+    }
+
+    /**
+     * Ajoute les styles au calque (par la commande de menu de chacun, sur le calque seul sélectionné)
+     * puis règle leurs propriétés. Renvoie le nombre de styles posés. Un style dont la commande est
+     * introuvable (autre langue d'After Effects), de sorte inconnue, ou déjà posé (After n'en a qu'un
+     * de chaque sorte) est sauté sans message : à l'appelant de comparer au nombre attendu. Une
+     * propriété introuvable ou une écriture refusée lève une erreur. La sélection est vidée à la fin.
+     */
+    function applyStyles(comp, layer, styles) {
+        var done = 0, seen = {};
+        try {
+            for (var i = 0; i < styles.length; i++) {
+                var style = styles[i], def = STYLE_TABLE.hasOwnProperty(style.kind) ? STYLE_TABLE[style.kind] : null;
+                if (!def || seen[style.kind]) continue;
+                seen[style.kind] = true;
+                var id = commandId(def.menu);
+                if (!id) continue;
+                deselectLayers(comp);
+                layer.selected = true;
+                app.executeCommand(id);
+                var group = styleGroup(layer, def.group);
+                if (!group) continue;
+                writeStyle(group, def, style);
+                done++;
+            }
+        } finally {
+            deselectLayers(comp);
+        }
+        return done;
+    }
+
     var lastFailure = null;
 
     /**
@@ -249,13 +469,15 @@
      * du PSD et que l'utilisateur a pu retoucher) : shape.opacity et shape.hidden ne servent pas ici.
      * Ancre [0, 0] et position = décalage du calque PSD dans la compo (position - ancre - coin haut
      * gauche de sa boîte) ; les tracés restent en coordonnées du document. Un seul groupe : tous les
-     * sous-tracés, puis le contour (un seul sous-tracé), puis le remplissage.
+     * sous-tracés, puis le contour (un seul sous-tracé), puis le remplissage, puis les styles de calque.
      *
      * Renvoie le calque de forme, ou null. Deux sortes de null :
      *  - un refus voulu, silencieux (calque PSD mis à l'échelle ou tourné, JSON non reproductible :
-     *    dégradé, contour non centré, mode de fusion inconnu, boîte illisible…) : lastFailure() = null ;
+     *    dégradé (fond ou incrustation), style en double ou inconnu, contour non centré, mode de fusion inconnu,
+     *    boîte illisible…) : lastFailure() = null ;
      *  - une panne imprévue en cours de construction : le calque de forme à demi fait est retiré, le
      *    calque PSD reste, et lastFailure() = { name, message } (remis à zéro à chaque appel).
+     *    Les styles de calque (shape.styles) sont posés ici, par le menu : commande introuvable = panne.
      * N'ouvre pas de groupe d'annulation : c'est l'appelant qui le fait.
      */
     function replaceWithShape(comp, layer, shape) {
@@ -291,6 +513,17 @@
             for (var i = 0; i < shape.paths.length; i++) addPath(made, 1, shape.paths[i]);
             if (shape.stroke) addStroke(made, 1, shape.stroke, fillOpacity);
             if (shape.fill) addFill(made, 1, shape.fill, fillOpacity);
+
+            // Styles : par le menu, sur le calque de forme, avant de toucher à l'original. Un style non posé
+            // (commande introuvable : autre langue d'After) est une panne systématique que l'utilisateur doit voir.
+            var styles = shape.styles || [];
+            if (styles.length > 0) {
+                var applied = applyStyles(comp, made, styles);
+                if (applied < styles.length) {
+                    throw new Error('Styles de calque posés : ' + applied + ' sur ' + styles.length +
+                        ' (commande de menu Calque › Styles de calque introuvable : autre langue d\'After Effects ?)');
+                }
+            }
 
             made.moveBefore(layer);
             if (wasLocked) layer.locked = false;
@@ -352,6 +585,7 @@
         isPsdName: isPsdName,
         findAssetFolder: findAssetFolder,
         replaceWithShape: replaceWithShape,
+        applyStyles: applyStyles,
         lastFailure: function () { return lastFailure; }
     };
 
