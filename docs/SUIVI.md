@@ -229,6 +229,17 @@ Demande de Simon : « les installeurs ne marchent plus, mets-les à jour et rép
 
 Demande de Simon : « mets tout à jour pour la 1.4 ». Publiée sans test complet dans After Effects (Claude Code vérifié sur Mac le 2026-11-06). Commit 3d3be88 sur `main`. Release https://github.com/NomiSs-S/siming/releases/tag/v1.4.0 (Latest) : `SIMING-1.4.0.zxp` (signature vérifiée, `com.siming.mcp` et `mcp.jsx` inclus, aucun `._`), installeurs sans UPIA, `INSTALLATION.md`. Note affichée : « Ajout : Claude Code dans After Effects (Réglages › Claude), installeur qui ne dépend plus de Creative Cloud » ; les notes demandent de re-télécharger l'installeur une fois. Installeur Windows téléchargé de la Release : liste v1.4.0 en tête.
 
+### 2026-11-09 : Import PSD, import du lot côté hôte (non publié, à valider dans AE)
+
+Tâche 7 du plan Import PSD (spec `docs/superpowers/specs/2026-11-09-import-psd-design.md`) : `psdimport.importBatch`.
+- Par PSD : `importFile` en compo (calques rognés), compo et dossier « N Calques » rangés dans `02_ASSET` (racine d'abord, puis ailleurs, sinon créé), puis formes, textes, libellés. Tout dans un groupe d'annulation « Boîte à outils : importer les PSD ».
+- Rang des formes : parcours en profondeur de la compo (précompos créées par l'import à leur place), calques repérés par le nom du métrage `<calque>/<fichier>.psd` coupé au dernier « / », rang `nth` parmi les homonymes ; les groupes ne comptent pas.
+- `convertTextsIn` (Boîte à outils) et `labelLayers` (Libellés) extraits pour être réutilisés ; `convertPsdText` inchangé.
+- Statut : `n PSD importé(s) · t texte(s) · f forme(s)` + ` · k PSD illisible(s)` + ` · k forme(s) en erreur` + ` · textes non convertis (commande introuvable…)` + ` · Ctrl+Z pour annuler`. Les refus voulus (dégradé, calque mis à l'échelle…) ne sont jamais cités.
+- Un PSD dont le traitement échoue après l'import est compté illisible et ce qu'il a créé est retiré du projet (dans le même groupe d'annulation).
+- Faux After Effects : `importFile` (recettes par chemin), `ImportOptions`, `items.addFolder`, `item.remove()`, `openInViewer`.
+- **Reste à vérifier dans After** (voir `NOTES-EXTENDSCRIPT.md`) : onglets de Timeline laissés ouverts, dossier où `importFile` range ses éléments, noms de menu des styles de calque et de la conversion en texte.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.

@@ -262,12 +262,23 @@ function PlaceholderSource() {}
 /** Source fichier : file (FakeFile), isStill (image fixe). */
 function FileSource(file, isStill) { this.file = file; this.isStill = !!isStill; }
 
+/** item.remove() : retire l'élément du projet, et avec lui ce que contient un dossier ; la compo du viewer se ferme. */
+function removeItem(item) {
+    const items = app.project.items;
+    for (const child of items.filter((it) => it.parentFolder === item)) removeItem(child);
+    const i = items.indexOf(item);
+    if (i < 0) throw new Error('Unable to remove: item is already gone');
+    items.splice(i, 1);
+    if (app.project.activeItem === item) app.project.activeItem = null;
+}
+
 class FolderItem {
     constructor(name, parentFolder) {
         this.id = nextId++;
         this.name = name;
         this.parentFolder = parentFolder || null;
     }
+    remove() { removeItem(this); }
 }
 
 /** Métrage : mainSource (SolidSource | FileSource | PlaceholderSource), hasVideo, hasAudio. */
@@ -283,6 +294,7 @@ class FootageItem {
         this.label = 0;
         this.selected = false;   // panneau Projet
     }
+    remove() { removeItem(this); }
 }
 
 /** En-tête PNG (signature + bloc IHDR) d'une image w × h : ce que lit le cœur hôte. */
@@ -371,6 +383,7 @@ class FakeComp extends CompItem {
         fs.writeFileSync(file.fsName, pngHeader(this.width, this.height));
     }
     get numLayers() { return this.layers.length; }
+    remove() { removeItem(this); }
     /** Ouvre la comp dans le viewer : elle devient l'élément actif, celui sur lequel agit app.executeCommand. */
     openInViewer() {
         app.project.activeItem = this;

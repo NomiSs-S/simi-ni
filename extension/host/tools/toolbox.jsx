@@ -349,13 +349,16 @@
      * un calque à la fois (la commande d'AE refuse une sélection mêlée), converti si un calque texte est apparu.
      * app.executeCommand agit sur la composition du viewer : comp doit y être ouverte (comp.openInViewer()).
      * N'ouvre pas de groupe d'annulation (l'appelant le fait). Commande introuvable (autre langue d'AE) : rien
-     * n'est lancé. Renvoie { done, skipped }.
+     * n'est lancé et rep.missing vaut true (s'il y avait des calques à convertir). Renvoie { done, skipped, missing? }.
      */
     function convertTextsIn(comp, layers, reportLocked) {
         var targets = psdTextTargets(layers, reportLocked), todo = targets.todo;
         var rep = { done: 0, skipped: targets.skipped };
         var id = todo.length ? commandId(CONVERT_NAMES, 0) : 0;
-        if (!id) return rep;
+        if (!id) {
+            if (todo.length) rep.missing = true;
+            return rep;
+        }
         for (var t = 0; t < todo.length; t++) {
             deselectLayers(comp);
             comp.layer(todo[t].index).selected = true;

@@ -388,8 +388,9 @@ module.exports = function (test) {
         assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, pool(), true))), { done: 0, skipped: ['Crédit : calque verrouillé'] });
         app.menuNames = {};
         const n = app.commands.length;
-        assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, [comp.layer(comp.layers.indexOf(IM) + 1)], false))), { done: 0, skipped: [] });
+        assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, [comp.layer(comp.layers.indexOf(IM) + 1)], false))), { done: 0, skipped: [], missing: true });
         assert.strictEqual(app.commands.length, n, 'commande introuvable : rien de lancé');
+        assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, [comp.layer(1)], false))), { done: 0, skipped: [] }, 'aucun calque à convertir : pas de manque signalé');
     });
 
     test('API frame : PNG rendu dans le dossier temporaire, état, copie par system.callSystem, préférence d\'écriture', () => {

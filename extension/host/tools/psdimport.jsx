@@ -644,17 +644,31 @@
         return plan;
     }
 
+    /** Retire du projet ce qui n'y était pas avant (id -> true) : compos, métrages, dossier « N Calques », et
+     *  02_ASSET s'il vient d'être créé. Au mieux : un élément déjà parti avec son dossier est sauté. */
+    function removeNewItems(before) {
+        var fresh = [], i;
+        for (i = 1; i <= app.project.numItems; i++) {
+            var it = app.project.item(i);
+            if (!before[it.id]) fresh.push(it);
+        }
+        for (i = fresh.length - 1; i >= 0; i--) {
+            try { fresh[i].remove(); } catch (e) { /* déjà retiré avec son dossier */ }
+        }
+    }
+
     function shapeKey(name, nth) { return 'k' + nth + ':' + name; }
 
     /**
      * Importe un PSD en compo (calques rognés), range la compo et son dossier « N Calques » dans 02_ASSET,
      * puis dans l'ordre : formes, textes, libellés. Chaque compo du parcours est ouverte dans le viewer avant
      * ce qui passe par un menu (app.executeCommand agit sur la compo du viewer). Lève une erreur si le PSD
-     * n'a pas pu être importé ou traité (l'appelant le compte illisible). tally reçoit les formes, textes et
-     * pannes de forme ; ctx.asset garde le dossier 02_ASSET une fois trouvé.
+     * n'a pas pu être importé ou traité (l'appelant le compte illisible et retire ce que l'import a créé).
+     * before : les éléments du projet avant l'import (projectItemIds). tally reçoit les formes, textes, pannes de
+     * forme et, si la commande de conversion en texte manque, missing ; ctx.asset garde le dossier 02_ASSET.
      */
-    function importOne(item, ctx, rules, tally) {
-        var before = projectItemIds(), i;
+    function importOne(item, before, ctx, rules, tally) {
+        var i;
         var file = new File(String(item.path));
         var options = new ImportOptions(file);
         if (!options.canImportAs(ImportAsType.COMP_CROPPED_LAYERS)) throw new Error('Import en composition impossible : ' + file.fsName);
@@ -698,7 +712,9 @@
         for (p = 0; p < plan.length; p++) {
             if (plan[p].matches.length === 0 || !toolbox) continue;
             plan[p].comp.openInViewer();
-            tally.texts += toolbox._core.convertTextsIn(plan[p].comp, layersOf(plan[p].comp), false).done;
+            var converted = toolbox._core.convertTextsIn(plan[p].comp, layersOf(plan[p].comp), false);
+            tally.texts += converted.done;
+            if (converted.missing) tally.missing = true;
         }
         for (p = 0; p < plan.length && labels; p++) labels._core.labelLayers(layersOf(plan[p].comp), rules);
         return { name: comp.name, compId: comp.id };
@@ -754,25 +770,29 @@
     api.importBatch = function (args) {
         var items = (args && args.items && typeof args.items.length === 'number') ? args.items : [];
         var rules = args ? args.rules : null;
-        var imported = [], tally = { shapes: 0, texts: 0, failed: 0 }, unreadable = 0, valid = [], i;
+        var imported = [], tally = { shapes: 0, texts: 0, failed: 0, missing: false }, unreadable = 0, valid = [], i;
         for (i = 0; i < items.length; i++) {
             if (items[i] && !items[i].error && items[i].path) valid.push(items[i]);
             else unreadable++;
         }
         if (valid.length > 0) {
+            // seule une compo se rouvre dans le viewer : un autre élément actif (métrage…) n'est pas rétabli
             var active = app.project.activeItem, activeId = (active instanceof CompItem) ? active.id : null;
             var ctx = { asset: null };
             try {
                 S.ae.undo(UNDO_NAME, function () {
                     for (var k = 0; k < valid.length; k++) {
-                        var mine = { shapes: 0, texts: 0, failed: 0 };
+                        var mine = { shapes: 0, texts: 0, failed: 0, missing: false }, before = projectItemIds();
                         try {
-                            imported.push(importOne(valid[k], ctx, rules, mine));
+                            imported.push(importOne(valid[k], before, ctx, rules, mine));
                             tally.shapes += mine.shapes;
                             tally.texts += mine.texts;
                             tally.failed += mine.failed;
+                            if (mine.missing) tally.missing = true;
                         } catch (e) {
                             unreadable++;
+                            removeNewItems(before);        // pas de PSD à demi importé dans le projet
+                            ctx.asset = null;              // peut être le 02_ASSET qu'on vient de retirer
                         }
                     }
                 });
@@ -784,9 +804,10 @@
         var text = S.plural(imported.length, 'PSD importé', 'PSD importés') + ' · ' +
             S.plural(tally.texts, 'texte', 'textes') + ' · ' + S.plural(tally.shapes, 'forme', 'formes');
         if (unreadable > 0) text += ' · ' + unreadable + ' PSD illisible(s)';
-        if (tally.failed > 0) text += ' · ' + tally.failed + ' forme(s) en erreur';
+        if (tally.failed > 0) text += ' · ' + S.plural(tally.failed, 'forme en erreur', 'formes en erreur');
+        if (tally.missing) text += ' · textes non convertis (commande introuvable dans cette langue d\'After Effects)';
         if (valid.length > 0) text += ' · Ctrl+Z pour annuler';
-        return { imported: imported, status: status(text, (unreadable > 0 || tally.failed > 0) ? 'warn' : 'ok') };
+        return { imported: imported, status: status(text, (unreadable > 0 || tally.failed > 0 || tally.missing) ? 'warn' : 'ok') };
     };
 
     api._core = {
