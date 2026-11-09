@@ -27,12 +27,13 @@ function record(o) {
     const nameBytes = ascii(o.name);
     const pascal = pad4(Buffer.concat([Buffer.from([nameBytes.length]), nameBytes]));
     const blocks = Buffer.concat(o.blocks || []);
-    const extra = Buffer.concat([u32(0), u32(0), pascal, blocks]);
+    const mask = o.mask || Buffer.alloc(0);
+    const extra = Buffer.concat([u32(mask.length), mask, u32(0), pascal, blocks]);
     const box = o.box || [0, 0, 0, 0];   // haut, gauche, bas, droite
     return Buffer.concat([
         i32(box[0]), i32(box[1]), i32(box[2]), i32(box[3]),
         u16(1), u16(0), u32(0),               // un canal
-        ascii('8BIM'), ascii(o.blend || 'norm'), Buffer.from([o.opacity === undefined ? 255 : o.opacity, 0, o.flags || 0, 0]),
+        ascii('8BIM'), ascii(o.blend || 'norm'), Buffer.from([o.opacity === undefined ? 255 : o.opacity, o.clip ? 1 : 0, o.flags || 0, 0]),
         u32(extra.length), extra,
     ]);
 }
@@ -143,13 +144,14 @@ module.exports = function (test) {
         const color = obj('RGBC', [['Rd  ', 'doub', f64(255)], ['Grn ', 'doub', f64(0)], ['Bl  ', 'doub', f64(0)]]);
         const path8 = Buffer.concat([u32(0), u32(0)]);
         const node = (type, ...xy) => Buffer.concat([u16(type), ...xy.map((v) => i32(Math.round(v * (1 << 24))))]);
+        const lengthRecord = (type, count, op) => Buffer.concat([u16(type), u16(count), u16(op & 0xffff), Buffer.alloc(20)]);
         const doc = read(makePsd([record({
             name: 'forme',
             blocks: [
                 block('vscg', Buffer.concat([ascii('SoCo'), u32(16), obj('null', [['Clr ', 'Objc', color]])])),
                 block('vstk', Buffer.concat([u32(16), obj('strokeStyle', [['strokeStyleLineWidth', 'UntF', Buffer.concat([ascii('#Pxl'), f64(4)])]])])),
                 block('lfx2', Buffer.concat([u32(0), u32(16), obj('null', [['Scl ', 'UntF', Buffer.concat([ascii('#Prc'), f64(100)])]])])),
-                block('vsms', Buffer.concat([path8, node(0, 0, 0, 0, 0, 0, 0), node(1, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25)])),
+                block('vsms', Buffer.concat([path8, lengthRecord(0, 1, 1), node(1, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25), lengthRecord(3, 0, -1)])),
                 block('vogk', Buffer.concat([u32(16), u32(0), ascii('Wxyz')])),   // descripteur tronqué
             ],
         })]));
@@ -157,7 +159,7 @@ module.exports = function (test) {
         assert.deepStrictEqual(l.blocks.vscg['Clr '], { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 0 });
         assert.deepStrictEqual(l.blocks.vstk.strokeStyleLineWidth, { unit: '#Pxl', v: 4 });
         assert.deepStrictEqual(l.blocks.lfx2['Scl '], { unit: '#Prc', v: 100 });
-        assert.deepStrictEqual(l.blocks.vsms, [{ type: 0 }, { type: 1, r: [0.5, 0.25, 0.5, 0.25, 0.5, 0.25] }]);
+        assert.deepStrictEqual(l.blocks.vsms, [{ type: 0, op: 1 }, { type: 1, r: [0.5, 0.25, 0.5, 0.25, 0.5, 0.25] }, { type: 3, op: -1 }]);
         assert.strictEqual(l.blocks.vogk, undefined);
     });
 
@@ -182,6 +184,35 @@ module.exports = function (test) {
         assert.deepStrictEqual(byName.rien.blocks.unreadable, []);
         assert.deepStrictEqual(byName.casse.blocks.unreadable.slice().sort(), ['lfx2', 'vogk', 'vscg', 'vstk']);
         assert.strictEqual(byName.casse.blocks.vscgKind, 'SoCo');
+    });
+
+    test('psd : planche test, opération des sous-tracés = combiner (1), ni détourage ni masque', () => {
+        const doc = read(fs.readFileSync(FIXTURE));
+        const r3 = doc.layers[0].children[1];
+        assert.strictEqual(r3.name, 'Rectangle 3');
+        assert.deepStrictEqual(r3.blocks.vsms.filter((r) => r.type === 0 || r.type === 3), [{ type: 0, op: 1 }, { type: 0, op: 1 }]);
+        assert.strictEqual(doc.layers[2].blocks.iOpa, undefined);
+        assert.ok(doc.layers[0].children.concat(doc.layers).every((l) => l.clipped === false && l.masked === false));
+    });
+
+    test('psd : opacité du fond (iOpa), détourage et masque de calque', () => {
+        const doc = read(makePsd([
+            record({ name: 'masque', mask: Buffer.alloc(20, 1) }),
+            record({ name: 'détouré', clip: true, blocks: [block('iOpa', Buffer.from([128, 0, 0, 0]))] }),
+            record({ name: 'libre' }),
+        ]));
+        const [libre, detoure, masque] = doc.layers;
+        assert.strictEqual(detoure.blocks.iOpa, 128);
+        assert.deepStrictEqual([libre.clipped, libre.masked, libre.blocks.iOpa], [false, false, undefined]);
+        assert.deepStrictEqual([detoure.clipped, detoure.masked], [true, false]);
+        assert.deepStrictEqual([masque.clipped, masque.masked], [false, true]);
+    });
+
+    test('psd : en-tête vscg tronqué en fin de fichier = vscg illisible, pas une erreur', () => {
+        const doc = read(makePsd([record({ name: 'cassé', blocks: [block('vscg', Buffer.alloc(0))] })]));
+        assert.strictEqual(doc.layers[0].blocks.vscg, undefined);
+        assert.strictEqual(doc.layers[0].blocks.vscgKind, undefined);
+        assert.deepStrictEqual(doc.layers[0].blocks.unreadable, ['vscg']);
     });
 
     test('psd : fichier invalide, PSB et PSD sans calques', () => {

@@ -5,17 +5,23 @@
  *   SIMING.psd.shapes(doc) -> Shape[]     doc : le résultat de SIMING.psd.read
  *
  * Une entrée par calque vectoriel que l'on sait reproduire fidèlement, dans l'ordre du panneau
- * Calques (le plus haut d'abord, un groupe avant ses enfants). Un calque qu'on ne sait pas
+ * Calques (le plus haut d'abord, les enfants d'un groupe à leur place). Un calque qu'on ne sait pas
  * reproduire est simplement absent : il reste un calque PSD. C'est le cas quand
  *   - un des blocs vogk, vsms, vscg, vstk, lfx2 est illisible (blocks.unreadable) ;
  *   - le remplissage est un motif, un dégradé qui n'est ni linéaire ni radial (ou mis à
- *     l'échelle), ou une couleur qui n'est pas RVB ;
- *   - le contour est en pointillés, translucide, au dégradé ou au motif, ou de couleur non RVB ;
+ *     l'échelle, décalé, à milieux d'arrêt déplacés, interpolé autrement que « Classique »), ou
+ *     une couleur qui n'est pas RVB ;
+ *   - le contour est en pointillés, translucide, au dégradé ou au motif, de couleur non RVB, ou à
+ *     bouts / jointures autres que plat / onglet ;
+ *   - un sous-tracé a une opération booléenne autre que « combiner » (soustraire, intersecter…) ;
+ *   - le calque est détouré ou porte un masque de calque ;
+ *   - l'opacité du fond est inférieure à 100 % et des styles sont actifs ;
  *   - SIMING.psd.styles rend null (style de calque non reproductible).
  *
- * Shape = { match: { name, nth }, box, opacity (0-100), blend, hidden, paths, fill, stroke, styles }
- *   match.nth   rang (0, 1…) parmi tous les calques et groupes du même nom, parcours haut -> bas
- *               en profondeur (un groupe est compté avant ses enfants)
+ * Shape = { match: { name, nth }, box, opacity (0-100), blend, hidden, fillOpacity, paths, fill, stroke, styles }
+ *   match.nth   rang (0, 1…) parmi les calques du même nom, groupes exclus (un groupe devient un
+ *               précomp côté After), parcours haut -> bas en profondeur
+ *   fillOpacity opacité du fond (0-100, « Fond » de Photoshop), 100 si absente
  *   box         boîte de pixels du calque (sert au décalage côté hôte)
  *   blend       normal, multiply, screen, overlay, colorDodge… (un mode inconnu devient normal)
  *   SubPath     { type: 'rect', center, size, rotation (degrés), roundness }
@@ -69,17 +75,8 @@
     const clamp01 = (n) => Math.min(1, Math.max(0, n));
     const enumValue = (e) => (e && typeof e === 'object' ? e.v : undefined);
 
-    /** Couleur RGBC : 0-255 (`Rd  `…) ou 0-1 (`redFloat`…) -> [r, g, b] entre 0 et 1 ; null si pas RVB. */
-    function color(c) {
-        if (!c || typeof c !== 'object') return null;
-        if (typeof c.redFloat === 'number') {
-            return [clamp01(c.redFloat), clamp01(c.greenFloat), clamp01(c.blueFloat)];
-        }
-        if (typeof c['Rd  '] === 'number') {
-            return [clamp01(c['Rd  '] / 255), clamp01(c['Grn '] / 255), clamp01(c['Bl  '] / 255)];
-        }
-        return null;
-    }
+    /** Couleur RGBC -> [r, g, b] (0-1), null si elle n'est pas RVB : voir SIMING.psd.color (styles.js). */
+    const color = (c) => SIMING.psd.color(c);
 
     // ---- Remplissage et contour ----
 
@@ -89,6 +86,16 @@
         const g = d.Grad;
         if (!kind || !g || !Array.isArray(g.Clrs) || g.Clrs.length === 0) return null;
         if (d['Scl '] !== undefined && Math.abs(num(d['Scl '], 100) - 100) > 0.01) return null;
+        // Décalage du dégradé (Ofst : point en %) : After n'a pas d'équivalent sur le remplissage.
+        if (d.Ofst && (Math.abs(num(d.Ofst.Hrzn, 0)) > EPSILON || Math.abs(num(d.Ofst.Vrtc, 0)) > EPSILON)) return null;
+        // Interpolation : la rampe d'After mélange les couleurs linéairement dans l'espace de la
+        // composition, comme la méthode « Classique » (Smoo) de Photoshop, la seule que l'on
+        // reproduit. Perceptuel (Perc) et Linéaire (Lnr ) donnent d'autres dégradés : calque PSD.
+        const method = enumValue(d.gradientsInterpolationMethod);
+        if (method !== undefined && method !== 'Smoo') return null;
+        // Milieu d'un arrêt (Mdpn, 50 par défaut) : After ne sait pas déplacer le milieu d'un arrêt.
+        const stopsAll = g.Clrs.concat(Array.isArray(g.Trns) ? g.Trns : []);
+        if (stopsAll.some((s) => Math.abs(num(s.Mdpn, 50) - 50) > 0.01)) return null;
         const stops = [];
         for (const s of g.Clrs) {
             const type = enumValue(s.Type);
@@ -127,6 +134,11 @@
         const dashes = vstk.strokeStyleLineDashSet;
         const width = vstk.strokeStyleLineWidth;
         if (!c || !align || (Array.isArray(dashes) && dashes.length > 0)) return null;
+        // Bouts et jointures : Stroke ne les exprime pas, seuls les bouts plats et jointures à onglet
+        // (valeurs par défaut) sont fidèles.
+        const cap = enumValue(vstk.strokeStyleLineCapType);
+        const join = enumValue(vstk.strokeStyleLineJoinType);
+        if ((cap !== undefined && cap !== 'strokeStyleButtCap') || (join !== undefined && join !== 'strokeStyleMiterJoin')) return null;
         if (!width || width.unit !== '#Pxl') return null;
         if (num(vstk.strokeStyleOpacity, 100) !== 100) return null;
         const mode = enumValue(vstk.strokeStyleBlendMode);
@@ -243,6 +255,10 @@
         const unreadable = Array.isArray(blocks.unreadable) ? blocks.unreadable : [];
         if (SKIPPED_IF_UNREADABLE.some((k) => unreadable.indexOf(k) >= 0)) return null;
         if (blocks.vscgKind === 'PtFl') return null;
+        // Détourage et masque de calque : la forme recréée n'en tiendrait pas compte.
+        if (layer.clipped === true || layer.masked === true) return null;
+        // Opération booléenne de chaque sous-tracé : seul « combiner » (1) est une union fidèle.
+        if (blocks.vsms.some((r) => (r.type === 0 || r.type === 3) && r.op !== 1)) return null;
 
         const list = styles(blocks.lfx2);
         if (list === null) return null;
@@ -254,6 +270,11 @@
         const stroke = vstk && vstk.strokeEnabled === true ? readStroke(vstk) : null;
         if (vstk && vstk.strokeEnabled === true && !stroke) return null;
 
+        // Opacité du fond (iOpa) : elle n'atténue pas les styles, ce que la forme recréée ne sait
+        // pas séparer. Sans style actif, elle est simplement reportée dans fillOpacity.
+        const fillOpacity = blocks.iOpa === undefined ? 100 : blocks.iOpa / 255 * 100;
+        if (fillOpacity < 100 - EPSILON && list.length > 0) return null;
+
         const paths = readPaths(blocks, doc.width, doc.height);
         if (paths.length === 0) return null;
         return {
@@ -262,6 +283,7 @@
             opacity: layer.opacity / 255 * 100,
             blend: BLEND_MODES[layer.blend] || 'normal',
             hidden: layer.hidden === true,
+            fillOpacity,
             paths,
             fill,
             stroke,
@@ -271,14 +293,15 @@
 
     function shapes(doc) {
         const styles = SIMING.psd && SIMING.psd.styles;
-        if (typeof styles !== 'function') throw new Error('SIMING.psd.styles doit être chargé avant SIMING.psd.shapes');
+        if (typeof styles !== 'function' || typeof SIMING.psd.color !== 'function') throw new Error('styles.js doit être chargé avant SIMING.psd.shapes');
         const counts = Object.create(null);   // sans prototype : un calque peut s'appeler « constructor »
         const out = [];
         const walk = (layers) => {
             for (const layer of layers) {
-                const nth = counts[layer.name] || 0;
-                counts[layer.name] = nth + 1;
                 if (layer.kind !== 'group') {
+                    // Seuls les calques comptent : un groupe devient un précomp, que l'hôte ne cherche pas.
+                    const nth = counts[layer.name] || 0;
+                    counts[layer.name] = nth + 1;
                     const shape = shapeOf(layer, nth, doc, styles);
                     if (shape) out.push(shape);
                 }

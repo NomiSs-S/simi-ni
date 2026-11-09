@@ -234,5 +234,6 @@
 
     SIMING.psd = SIMING.psd || {};
     SIMING.psd.styles = styles;
+    SIMING.psd.color = color;        // partagé avec shapes.js : une seule conversion RGBC -> [r, g, b]
     if (typeof module !== 'undefined' && module.exports) module.exports = styles;
 })(typeof window !== 'undefined' ? window : globalThis);

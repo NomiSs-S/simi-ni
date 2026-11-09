@@ -37,7 +37,7 @@ const rectOrigin = (l, t, r, b, extra) => Object.assign({
     _class: 'null', keyOriginType: 1, keyOriginBoxCorners: corners(l, t, r, b), Trnf: IDENTITY, keyOriginIndex: 0,
 }, extra);
 /** Sous-tracé rectangulaire : nœuds en fractions du document 1000 × 500. */
-const rectKnots = (l, t, r, b) => [{ type: 0 }].concat([[l, t], [r, t], [r, b], [l, b]].map(([x, y]) => {
+const rectKnots = (l, t, r, b, op) => [{ type: 0, op: op === undefined ? 1 : op }].concat([[l, t], [r, t], [r, b], [l, b]].map(([x, y]) => {
     const k = [y / 500, x / 1000];
     return { type: 1, r: k.concat(k, k) };
 }));
@@ -45,6 +45,8 @@ const RED = { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 51 };
 const vstk = (extra) => Object.assign({
     _class: 'strokeStyle', strokeEnabled: false, fillEnabled: true, strokeStyleLineWidth: px(1),
     strokeStyleLineAlignment: { enum: 'strokeStyleLineAlignment', v: 'strokeStyleAlignCenter' },
+    strokeStyleLineCapType: { enum: 'strokeStyleLineCapType', v: 'strokeStyleButtCap' },
+    strokeStyleLineJoinType: { enum: 'strokeStyleLineJoinType', v: 'strokeStyleMiterJoin' },
     strokeStyleLineDashSet: [], strokeStyleOpacity: { unit: '#Prc', v: 100 },
     strokeStyleBlendMode: { enum: 'BlnM', v: 'Nrml' },
     strokeStyleContent: { _class: 'solidColorLayer', 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 128, 'Bl  ': 255 } },
@@ -52,7 +54,7 @@ const vstk = (extra) => Object.assign({
 function layer(name, extra) {
     return Object.assign({
         id: null, name, box: { left: 10, top: 20, right: 110, bottom: 70 }, opacity: 255, blend: 'norm', hidden: false,
-        kind: 'layer', artboard: null,
+        clipped: false, masked: false, kind: 'layer', artboard: null,
         blocks: {
             TySh: false, unreadable: [], vscgKind: 'SoCo',
             vogk: { _class: 'null', keyDescriptorList: [rectOrigin(10, 20, 110, 70)] },
@@ -71,7 +73,7 @@ const docOf = (...layers) => ({ width: 1000, height: 500, layers });
 const group = (name, ...children) => ({ id: null, name, box: { left: 0, top: 0, right: 0, bottom: 0 }, opacity: 255, blend: 'pass', hidden: false, kind: 'group', artboard: null, children, blocks: { TySh: false, unreadable: [] } });
 
 const gradient = (extra) => Object.assign({
-    _class: 'null', Angl: { unit: '#Ang', v: 90 }, Type: { enum: 'GrdT', v: 'Lnr ' },
+    _class: 'null', gradientsInterpolationMethod: { enum: 'gradientInterpolationMethodType', v: 'Smoo' }, Angl: { unit: '#Ang', v: 90 }, Type: { enum: 'GrdT', v: 'Lnr ' },
     Grad: {
         _class: 'Grdn',
         Clrs: [
@@ -176,7 +178,8 @@ module.exports = function (test) {
         const list = shapes(doc);
         assert.deepStrictEqual(list.map((s) => s.match.name + '#' + s.match.nth), ['Rectangle 1#0', 'Autre#0', 'Rectangle 1#1']);
         const noms = shapes(docOf(layer('A'), group('A', layer('A'))));
-        assert.deepStrictEqual(noms.map((s) => s.match.nth), [0, 2]);
+        // Un groupe devient un précomp côté After : seuls les calques comptent dans le rang.
+        assert.deepStrictEqual(noms.map((s) => s.match.nth), [0, 1]);
     });
 
     test('formes : rayons inégaux ou rectangle arrondi cohérent', () => {
@@ -205,7 +208,7 @@ module.exports = function (test) {
     });
 
     test('formes : tracé ouvert, tangentes relatives au sommet', () => {
-        const knots = [{ type: 3 }, { type: 4, r: [0.1, 0.1, 0.2, 0.2, 0.3, 0.3] }, { type: 5, r: [0.4, 0.5, 0.5, 0.6, 0.5, 0.6] }];
+        const knots = [{ type: 3, op: 1 }, { type: 4, r: [0.1, 0.1, 0.2, 0.2, 0.3, 0.3] }, { type: 5, r: [0.4, 0.5, 0.5, 0.6, 0.5, 0.6] }];
         const s = shapes(docOf(withBlocks('O', { vsms: knots, vogk: { keyDescriptorList: [{ keyOriginType: 8, keyOriginIndex: 0 }] } })))[0];
         const p = s.paths[0];
         assert.strictEqual(p.closed, false);
@@ -298,6 +301,70 @@ module.exports = function (test) {
         assert.strictEqual(one({ vscgKind: 'XxXx' }), 0, 'genre inconnu');
         assert.strictEqual(one({ vogk: undefined }), 0, 'sans forme d\'origine');
         assert.strictEqual(one({ vscg: undefined, vstk: vstk({ fillEnabled: true }) }), 0, 'remplissage actif sans vscg');
+    });
+
+    test('formes : opération booléenne d’un sous-tracé autre que combiner = calque laissé en PSD', () => {
+        const two = (op) => docOf(withBlocks('B', { vsms: rectKnots(10, 20, 110, 70).concat(rectKnots(200, 20, 300, 70, op)), vogk: { keyDescriptorList: [rectOrigin(10, 20, 110, 70), rectOrigin(200, 20, 300, 70, { keyOriginIndex: 1 })] } }));
+        assert.strictEqual(shapes(two(1)).length, 1);
+        assert.deepStrictEqual(shapes(two(1))[0].paths.map((p) => p.type), ['rect', 'rect']);
+        [0, 2, 3, -1, undefined].forEach((op) => assert.strictEqual(shapes(two(op === undefined ? 99 : op)).length, 0, 'op ' + op));
+        // Même le premier sous-tracé doit combiner.
+        assert.strictEqual(shapes(docOf(withBlocks('B', { vsms: rectKnots(10, 20, 110, 70, 2) }))).length, 0);
+    });
+
+    test('formes : milieu d’arrêt, décalage ou interpolation de dégradé non reproductibles = calque laissé en PSD', () => {
+        const one = (extra, edit) => {
+            const g = gradient(extra);
+            if (edit) edit(g);
+            return shapes(docOf(withBlocks('G', { vscgKind: 'GdFl', vscg: g }))).length;
+        };
+        assert.strictEqual(one({}), 1);
+        assert.strictEqual(one({}, (g) => { g.Grad.Clrs[0].Mdpn = 50; g.Grad.Trns[0].Mdpn = 50; }), 1, 'milieux à 50');
+        assert.strictEqual(one({}, (g) => { g.Grad.Clrs[0].Mdpn = 30; }), 0, 'milieu de couleur');
+        assert.strictEqual(one({}, (g) => { g.Grad.Trns[1].Mdpn = 70; }), 0, 'milieu d’opacité');
+        assert.strictEqual(one({ Ofst: { _class: 'Pnt ', Hrzn: 0, Vrtc: 0 } }), 1, 'décalage nul');
+        assert.strictEqual(one({ Ofst: { _class: 'Pnt ', Hrzn: 10, Vrtc: 0 } }), 0, 'décalage horizontal');
+        assert.strictEqual(one({ Ofst: { _class: 'Pnt ', Hrzn: 0, Vrtc: -5 } }), 0, 'décalage vertical');
+        assert.strictEqual(one({ gradientsInterpolationMethod: undefined }), 1, 'méthode absente');
+        ['Perc', 'Lnr '].forEach((v) => {
+            assert.strictEqual(one({ gradientsInterpolationMethod: { enum: 'gradientInterpolationMethodType', v } }), 0, v);
+        });
+    });
+
+    test('formes : opacité du fond (iOpa) reportée, calque laissé en PSD si des styles sont actifs', () => {
+        const lfx2 = { masterFXSwitch: true, SoFi: { _class: 'SoFi', enab: true, 'Md  ': { enum: 'BlnM', v: 'normal' }, 'Clr ': RED, Opct: { unit: '#Prc', v: 50 } } };
+        assert.strictEqual(shapes(docOf(layer('F')))[0].fillOpacity, 100);
+        const half = shapes(docOf(withBlocks('F', { iOpa: 128 })))[0];
+        assert.ok(Math.abs(half.fillOpacity - 128 / 255 * 100) < 0.001);
+        assert.strictEqual(shapes(docOf(withBlocks('F', { iOpa: 128, lfx2 }))).length, 0, 'fond translucide et styles');
+        const full = shapes(docOf(withBlocks('F', { iOpa: 255, lfx2 })));
+        assert.strictEqual(full.length, 1);
+        assert.strictEqual(full[0].fillOpacity, 100);
+    });
+
+    test('formes : calque détouré ou avec masque de calque = laissé en PSD', () => {
+        assert.strictEqual(shapes(docOf(layer('C', { clipped: true }))).length, 0);
+        assert.strictEqual(shapes(docOf(layer('M', { masked: true }))).length, 0);
+        assert.strictEqual(shapes(docOf(layer('L'))).length, 1);
+    });
+
+    test('formes : contour à bouts ou jointures arrondis ou carrés = calque laissé en PSD', () => {
+        const stroke = (extra) => shapes(docOf(withBlocks('S', { vstk: vstk(Object.assign({ strokeEnabled: true }, extra)) }))).length;
+        const cap = (v) => ({ strokeStyleLineCapType: { enum: 'strokeStyleLineCapType', v } });
+        const join = (v) => ({ strokeStyleLineJoinType: { enum: 'strokeStyleLineJoinType', v } });
+        assert.strictEqual(stroke({}), 1);
+        assert.strictEqual(stroke(cap('strokeStyleRoundCap')), 0);
+        assert.strictEqual(stroke(cap('strokeStyleSquareCap')), 0);
+        assert.strictEqual(stroke(join('strokeStyleRoundJoin')), 0);
+        assert.strictEqual(stroke(join('strokeStyleBevelJoin')), 0);
+        // Contour coupé : bout et jointure ne comptent pas.
+        assert.strictEqual(shapes(docOf(withBlocks('S', { vstk: vstk(cap('strokeStyleRoundCap')) }))).length, 1);
+    });
+
+    test('formes : la conversion de couleur vient de styles.js (SIMING.psd.color)', () => {
+        assert.strictEqual(typeof globalThis.SIMING.psd.color, 'function');
+        near(globalThis.SIMING.psd.color({ 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 51 }), [1, 0, 0.2], 0.001, 'rvb');
+        assert.strictEqual(globalThis.SIMING.psd.color({ _class: 'HSBC' }), null);
     });
 
     test('formes : styles(lfx2) null = calque absent, styles actifs recopiés', () => {

@@ -11,17 +11,19 @@
  *
  * Calque : { id, name, box: { left, top, right, bottom }, opacity (0-255), blend (clé de
  * 4 lettres), hidden, kind: 'group' | 'layer', artboard (rect ou null), children (groupes
- * seulement), blocks: { vogk, vscg, vscgKind, vstk, vsms, lfx2, TySh, unreadable } }. L'arbre suit l'ordre du panneau
+ * seulement), blocks: { vogk, vscg, vscgKind, vstk, vsms, lfx2, TySh, iOpa, unreadable }, clipped (détourage), masked (masque de
+ * calque en pixels) }. L'arbre suit l'ordre du panneau
  * Calques (le plus haut d'abord). Dans le fichier, les enregistrements vont de bas en haut :
  * un groupe = marqueur de fin (lsct 3), ses enfants, puis son en-tête (lsct 1 ou 2).
  *
- * blocks.vscgKind : clé de 4 lettres qui précède le descripteur vscg (SoCo uni, GdFl dégradé, PtFl
+ * blocks.iOpa : opacité du fond (0-255), absent s'il vaut 100 %. blocks.vscgKind : clé de 4 lettres qui précède le descripteur vscg (SoCo uni, GdFl dégradé, PtFl
  * motif). blocks.unreadable : clés des blocs dont le décodage a échoué (le bloc est alors absent).
  *
  * Descripteur : objet { _class, <clé>: valeur… } ; UntF -> { unit, v } ; enum -> { enum, v } ;
  * liste -> tableau ; texte, nombres et booléens natifs.
  * Les blocs vsms et vmsk (tracé) donnent un tableau d'enregistrements { type } pour un début
- * de sous-tracé (0 fermé, 3 ouvert) ou { type, r } pour un nœud (1, 2, 4, 5) ; r = tangente avant,
+ * de sous-tracé (0 fermé, 3 ouvert) avec son opération booléenne { type, op } (1 = combiner)
+ * ou { type, r } pour un nœud (1, 2, 4, 5) ; r = tangente avant,
  * ancre, tangente après, chacune « y puis x », en fraction de la hauteur / largeur du document.
  */
 (function (global) {
@@ -129,7 +131,10 @@
                 for (let i = 0; i < 6; i++) r.push(c.i32() / FIXED_ONE);
                 records.push({ type, r });
             } else if (type === 0 || type === 3) {
-                records.push({ type });
+                // Enregistrement de longueur : nombre de nœuds (u16), puis l'opération booléenne
+                // du sous-tracé (i16 : 1 combiner, 0 exclure, 2 soustraire, 3 intersecter, -1 inconnue).
+                c.skip(2);
+                records.push({ type, op: c.i16() });
             }
             c.pos = start + PATH_RECORD_SIZE;
         }
@@ -173,13 +178,16 @@
                 case 'lyid': info.id = c.u32(); break;
                 case 'lsct': case 'lsdk': info.divider = c.u32(); break;
                 case 'TySh': blocks.TySh = true; break;
+                case 'iOpa': blocks.iOpa = c.u8(); break;
                 case 'vogk': case 'lfx2': c.skip(8); blocks[key] = tryRead(key, () => readObject(c)); break;
                 case 'vstk': c.skip(4); blocks.vstk = tryRead('vstk', () => readObject(c)); break;
                 case 'artb': c.skip(4); info.artboard = artboardRect(tryRead('artb', () => readObject(c))); break;
                 case 'vscg':
-                    blocks.vscgKind = c.ascii(4);
-                    c.skip(4);
-                    blocks.vscg = tryRead('vscg', () => readObject(c));
+                    blocks.vscg = tryRead('vscg', () => {
+                        blocks.vscgKind = c.ascii(4);
+                        c.skip(4);
+                        return readObject(c);
+                    });
                     break;
                 case 'vsms': case 'vmsk': blocks.vsms = tryRead('vsms', () => readPath(c, stop)); break;
                 default: break;
@@ -195,11 +203,12 @@
         c.skip(4);                                // signature « 8BIM »
         const blend = c.ascii(4);
         const opacity = c.u8();
-        c.skip(1);                                // détourage
+        const clipped = c.u8() !== 0;             // détourage
         const flags = c.u8();
         c.skip(1);
         const extraEnd = c.u32() + c.pos;
-        c.skip(c.u32());                          // masque de calque
+        const maskSize = c.u32();                 // masque de calque (0 = aucun)
+        c.skip(maskSize);
         c.skip(c.u32());                          // plages de fusion
         const nameLength = c.u8();
         const pascalName = c.ascii(nameLength);
@@ -213,6 +222,8 @@
             opacity,
             blend,
             hidden: (flags & HIDDEN_FLAG) !== 0,
+            clipped,
+            masked: maskSize > 0,
             divider: info.divider,
             artboard: info.artboard,
             blocks: info.blocks,
@@ -226,7 +237,7 @@
             if (r.divider === 3) { stack.push([]); continue; }          // fin de groupe : ses enfants suivent
             const layer = {
                 id: r.id, name: r.name, box: r.box, opacity: r.opacity, blend: r.blend,
-                hidden: r.hidden, kind: 'layer', artboard: r.artboard, blocks: r.blocks,
+                hidden: r.hidden, clipped: r.clipped, masked: r.masked, kind: 'layer', artboard: r.artboard, blocks: r.blocks,
             };
             if (r.divider === 1 || r.divider === 2) {
                 layer.kind = 'group';
