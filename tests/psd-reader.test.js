@@ -1,0 +1,171 @@
+'use strict';
+/* Import PSD, lecteur (js/psd/reader.js) : en-tête, arbre des calques et groupes, descripteurs. */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { read, descriptor } = require('../extension/client/js/psd/reader.js');
+
+const FIXTURE = path.join(__dirname, 'fixtures/psd/planche-test.psd');
+
+// ---- Fabrique de tampons Photoshop (gros-boutiste) ----
+
+const u16 = (n) => Buffer.from([(n >> 8) & 255, n & 255]);
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+const i32 = (n) => { const b = Buffer.alloc(4); b.writeInt32BE(n); return b; };
+const f64 = (n) => { const b = Buffer.alloc(8); b.writeDoubleBE(n); return b; };
+const ascii = (s) => Buffer.from(s, 'latin1');
+const uni = (s) => Buffer.concat([u32(s.length + 1), Buffer.from(s + '\0', 'utf16le').swap16()]);
+const key = (k) => (k.length === 4 ? Buffer.concat([u32(0), ascii(k)]) : Buffer.concat([u32(k.length), ascii(k)]));
+const obj = (cls, items) => Buffer.concat([
+    uni(''), key(cls), u32(items.length),
+    ...items.map(([k, type, payload]) => Buffer.concat([key(k), ascii(type), payload])),
+]);
+const pad4 = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
+const block = (k, payload) => Buffer.concat([ascii('8BIM'), ascii(k), u32(payload.length), pad4(payload)]);
+
+function record(o) {
+    const nameBytes = ascii(o.name);
+    const pascal = pad4(Buffer.concat([Buffer.from([nameBytes.length]), nameBytes]));
+    const blocks = Buffer.concat(o.blocks || []);
+    const extra = Buffer.concat([u32(0), u32(0), pascal, blocks]);
+    const box = o.box || [0, 0, 0, 0];   // haut, gauche, bas, droite
+    return Buffer.concat([
+        i32(box[0]), i32(box[1]), i32(box[2]), i32(box[3]),
+        u16(1), u16(0), u32(0),               // un canal
+        ascii('8BIM'), ascii(o.blend || 'norm'), Buffer.from([o.opacity === undefined ? 255 : o.opacity, 0, o.flags || 0, 0]),
+        u32(extra.length), extra,
+    ]);
+}
+const lsct = (type) => block('lsct', u32(type));
+
+/** PSD minimal : en-tête, sections vides, puis les enregistrements (de bas en haut). */
+function makePsd(records, version) {
+    const header = Buffer.concat([ascii('8BPS'), u16(version || 1), Buffer.alloc(6), u16(3), u32(100), u32(200), u16(8), u16(3)]);
+    const info = Buffer.concat([u16(records.length), ...records]);
+    const layerInfo = Buffer.concat([u32(info.length), info]);
+    return Buffer.concat([header, u32(0), u32(0), u32(layerInfo.length), layerInfo]);
+}
+
+const names = (ls) => ls.map((l) => l.name);
+
+module.exports = function (test) {
+    test('psd : planche test, taille, arbre des calques dans l\'ordre du panneau', () => {
+        const doc = read(fs.readFileSync(FIXTURE));
+        assert.deepStrictEqual([doc.width, doc.height], [1920, 1080]);
+        assert.deepStrictEqual(names(doc.layers), ['Groupe 1', 'PourQUOI ???', 'Rectangle 1', 'Ellipse 1', 'Calque 0']);
+        assert.deepStrictEqual(names(doc.layers[0].children), ['Polygone 1', 'Rectangle 3', 'Rectangle 2']);
+        assert.deepStrictEqual(doc.layers.map((l) => l.kind), ['group', 'layer', 'layer', 'layer', 'layer']);
+        assert.ok(doc.layers[0].children.every((l) => l.kind === 'layer' && !l.children));
+    });
+
+    test('psd : planche test, boîte, forme d\'origine, texte', () => {
+        const doc = read(fs.readFileSync(FIXTURE));
+        const r1 = doc.layers[2];
+        assert.deepStrictEqual(r1.box, { left: 759, top: 272, right: 1620, bottom: 477 });
+        assert.strictEqual(r1.blocks.vogk.keyDescriptorList[0].keyOriginType, 2);
+        assert.strictEqual(r1.blocks.vscg['Clr ']['Rd  '] > 0, true);
+        assert.ok(r1.blocks.vsms.length > 4 && r1.blocks.vsms[0].type === 0);
+        assert.strictEqual(doc.layers[1].blocks.TySh, true);
+        assert.strictEqual(r1.blocks.TySh, false);
+        assert.strictEqual(doc.layers[4].blocks.vogk, undefined);
+        assert.ok(doc.layers.every((l) => l.opacity === 255 && l.blend && l.hidden === false));
+    });
+
+    test('psd : descripteur, tous les types d\'éléments', () => {
+        const nested = obj('Clrt', [['Lctn', 'long', i32(-7)]]);
+        const buf = Buffer.concat([Buffer.from('xx'), obj('Test', [
+            ['Nm  ', 'TEXT', uni('Gris é')],
+            ['Angl', 'UntF', Buffer.concat([ascii('#Ang'), f64(129.5)])],
+            ['Opct', 'doub', f64(0.25)],
+            ['Type', 'enum', Buffer.concat([key('GrdT'), key('Lnr ')])],
+            ['Dthr', 'bool', Buffer.from([1])],
+            ['Off ', 'bool', Buffer.from([0])],
+            ['Clrs', 'VlLs', Buffer.concat([u32(2), ascii('Objc'), nested, ascii('long'), i32(9)])],
+            ['Sub ', 'Objc', nested],
+            ['longueCle', 'long', i32(3)],
+        ])]);
+        const { value, end } = descriptor(buf, 2);
+        assert.strictEqual(end, buf.length);
+        assert.deepStrictEqual(value, {
+            _class: 'Test',
+            'Nm  ': 'Gris é',
+            Angl: { unit: '#Ang', v: 129.5 },
+            Opct: 0.25,
+            Type: { enum: 'GrdT', v: 'Lnr ' },
+            Dthr: true,
+            'Off ': false,
+            Clrs: [{ _class: 'Clrt', Lctn: -7 }, 9],
+            'Sub ': { _class: 'Clrt', Lctn: -7 },
+            longueCle: 3,
+        });
+    });
+
+    test('psd : descripteur, type inconnu = erreur claire', () => {
+        const buf = obj('Test', [['Zzzz', 'Wxyz', Buffer.alloc(4)]]);
+        assert.throws(() => descriptor(buf, 0), /Type de descripteur inconnu : Wxyz/);
+    });
+
+    test('psd : groupes imbriqués, calque masqué, nom Unicode, plan de travail, opacité', () => {
+        const rect = obj('classFloatRect', [['Top ', 'doub', f64(10)], ['Left', 'doub', f64(20)], ['Btom', 'doub', f64(300)], ['Rght', 'doub', f64(400)]]);
+        const artb = block('artb', Buffer.concat([u32(16), obj('artb', [['artboardRect', 'Objc', rect]])]));
+        const doc = read(makePsd([
+            record({ name: 'bas', box: [0, 0, 50, 60], opacity: 128, blend: 'mul ', blocks: [block('lyid', u32(7))] }),
+            record({ name: '</Layer group>', blocks: [lsct(3)] }),
+            record({ name: 'x', box: [1, 2, 3, 4], flags: 2, blocks: [block('luni', uni('caché é')), block('lyid', u32(9))] }),
+            record({ name: '</Layer group>', blocks: [lsct(3)] }),
+            record({ name: 'profond', box: [5, 6, 7, 8] }),
+            record({ name: 'Interne', blocks: [lsct(1)] }),
+            record({ name: 'Planche', blocks: [lsct(2), artb] }),
+            record({ name: 'haut' }),
+        ]));
+        assert.deepStrictEqual(names(doc.layers), ['haut', 'Planche', 'bas']);
+        const [haut, planche, bas] = doc.layers;
+        assert.strictEqual(haut.kind, 'layer');
+        assert.strictEqual(haut.artboard, null);
+        assert.strictEqual(planche.kind, 'group');
+        assert.deepStrictEqual(planche.artboard, { left: 20, top: 10, right: 400, bottom: 300 });
+        assert.deepStrictEqual(names(planche.children), ['Interne', 'caché é']);
+        const [interne, cache] = planche.children;
+        assert.strictEqual(interne.kind, 'group');
+        assert.deepStrictEqual(names(interne.children), ['profond']);
+        assert.deepStrictEqual(interne.children[0].box, { left: 6, top: 5, right: 8, bottom: 7 });
+        assert.strictEqual(interne.children[0].hidden, false);
+        assert.strictEqual(cache.kind, 'layer');
+        assert.strictEqual(cache.hidden, true);
+        assert.strictEqual(cache.id, 9);
+        assert.deepStrictEqual(cache.box, { left: 2, top: 1, right: 4, bottom: 3 });
+        assert.strictEqual(bas.opacity, 128);
+        assert.strictEqual(bas.blend, 'mul ');
+        assert.strictEqual(bas.id, 7);
+    });
+
+    test('psd : blocs vscg, vstk, lfx2, vsms décodés, bloc illisible = undefined', () => {
+        const color = obj('RGBC', [['Rd  ', 'doub', f64(255)], ['Grn ', 'doub', f64(0)], ['Bl  ', 'doub', f64(0)]]);
+        const path8 = Buffer.concat([u32(0), u32(0)]);
+        const node = (type, ...xy) => Buffer.concat([u16(type), ...xy.map((v) => i32(Math.round(v * (1 << 24))))]);
+        const doc = read(makePsd([record({
+            name: 'forme',
+            blocks: [
+                block('vscg', Buffer.concat([ascii('SoCo'), u32(16), obj('null', [['Clr ', 'Objc', color]])])),
+                block('vstk', Buffer.concat([u32(16), obj('strokeStyle', [['strokeStyleLineWidth', 'UntF', Buffer.concat([ascii('#Pxl'), f64(4)])]])])),
+                block('lfx2', Buffer.concat([u32(0), u32(16), obj('null', [['Scl ', 'UntF', Buffer.concat([ascii('#Prc'), f64(100)])]])])),
+                block('vsms', Buffer.concat([path8, node(0, 0, 0, 0, 0, 0, 0), node(1, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25)])),
+                block('vogk', Buffer.concat([u32(16), u32(0), ascii('Wxyz')])),   // descripteur tronqué
+            ],
+        })]));
+        const l = doc.layers[0];
+        assert.deepStrictEqual(l.blocks.vscg['Clr '], { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 0 });
+        assert.deepStrictEqual(l.blocks.vstk.strokeStyleLineWidth, { unit: '#Pxl', v: 4 });
+        assert.deepStrictEqual(l.blocks.lfx2['Scl '], { unit: '#Prc', v: 100 });
+        assert.deepStrictEqual(l.blocks.vsms, [{ type: 0 }, { type: 1, r: [0.5, 0.25, 0.5, 0.25, 0.5, 0.25] }]);
+        assert.strictEqual(l.blocks.vogk, undefined);
+    });
+
+    test('psd : fichier invalide, PSB et PSD sans calques', () => {
+        assert.throws(() => read(Buffer.from('pas un psd, du tout, vraiment pas un psd')), /n'est pas un PSD/);
+        assert.throws(() => read(makePsd([], 2)), /PSB non pris en charge/);
+        const header = makePsd([]).subarray(0, 26);
+        const vide = read(Buffer.concat([header, u32(0), u32(0), u32(0)]));
+        assert.deepStrictEqual([vide.width, vide.height, vide.layers.length], [200, 100, 0]);
+    });
+};

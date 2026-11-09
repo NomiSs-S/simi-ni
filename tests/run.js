@@ -20,6 +20,7 @@ const FILES = [
     './labels-core.test.js',
     './labels-api.test.js',
     './labels-view.test.js',
+    './psd-reader.test.js',
     './toolbox-core.test.js',
     './toolbox-api.test.js',
     './toolbox-view.test.js',
