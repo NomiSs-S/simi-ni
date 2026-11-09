@@ -121,5 +121,111 @@ module.exports = function (test) {
         assert.strictEqual(out.length, 1);
         assert.strictEqual(out[0].kind, 'outerGlow');
         assert.strictEqual(out[0].opacity, 43);
+        assert.strictEqual(out[0].blend, 'screen');
+        near(out[0].color, [1, 1, 1], 'couleur');
+        // échelle des effets (416,67 %) appliquée au flou brut de 29 px
+        assert.ok(Math.abs(out[0].size - 29 * layer.blocks.lfx2['Scl '].v / 100) < 0.001, 'taille ' + out[0].size);
+        assert.ok(Math.abs(out[0].scale - 416.6666) < 0.01, 'échelle ' + out[0].scale);
+    });
+
+    test('styles : échelle des effets (Scl) multiplie les pixels, pas les pourcentages', () => {
+        const lfx2 = {
+            'Scl ': prc(200),
+            DrSh: Object.assign(dropShadow(true), { Ckmt: px(30) }),
+            frameFXMulti: [{
+                _class: 'FrFX', enab: true, Styl: { enum: 'FStl', v: 'OutF' }, PntT: { enum: 'FrFl', v: 'SClr' },
+                'Md  ': blend('normal'), Opct: prc(100), 'Sz  ': px(4), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 },
+            }],
+            ChFX: { _class: 'ChFX', enab: true, 'Md  ': blend('multiply'), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 }, Opct: prc(50), Dstn: px(10), blur: px(5), Invr: true },
+        };
+        const [shadow, satin, stroke] = styles(lfx2);
+        assert.deepStrictEqual([shadow.distance, shadow.size, shadow.spread, shadow.scale], [4, 98, 30, 200]);
+        assert.deepStrictEqual([satin.distance, satin.size, satin.scale], [20, 10, 200]);
+        assert.deepStrictEqual([stroke.size, stroke.scale], [8, 200]);
+        // sans Scl : 100 %
+        assert.strictEqual(styles({ DrSh: dropShadow(true) })[0].scale, 100);
+    });
+
+    test('styles : lueurs, technique, étendue, bruit et source', () => {
+        const glowItem = (cls, extra) => Object.assign({
+            _class: cls, enab: true, 'Md  ': blend('normal'), 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 },
+            Opct: prc(35), GlwT: { enum: 'BETE', v: 'PrBL' }, Ckmt: px(10), blur: px(20), Nose: prc(5), ShdN: prc(7), Inpr: prc(50),
+        }, extra || {});
+        const [outer, inner, center] = styles({
+            OrGl: glowItem('OrGl'),
+            IrGl: glowItem('IrGl', { glwS: { enum: 'IGSr', v: 'SrcE' } }),
+        }).concat(styles({ IrGl: glowItem('IrGl', { glwS: { enum: 'IGSr', v: 'SrcC' } }) }));
+        assert.deepStrictEqual([outer.technique, outer.range, outer.jitter, outer.noise], ['precise', 50, 7, 5]);
+        assert.strictEqual(outer.source, undefined);
+        assert.strictEqual(inner.source, 'edge');
+        assert.strictEqual(center.source, 'center');
+        assert.strictEqual(styles({ OrGl: glowItem('OrGl', { GlwT: { enum: 'BETE', v: 'SfBL' } }) })[0].technique, 'softer');
+        // lueur dégradée : Grad présent, même avec une couleur
+        assert.strictEqual(styles({ OrGl: glowItem('OrGl', { Grad: { _class: 'Grdn' } }) }), null);
+    });
+
+    test('styles : relief, style, technique, direction, altitude', () => {
+        const bevel = (extra) => Object.assign({
+            _class: 'ebbl', enab: true,
+            hglM: blend('screen'), hglC: { _class: 'RGBC', redFloat: 1, greenFloat: 1, blueFloat: 1 }, hglO: prc(50),
+            sdwM: blend('multiply'), sdwC: { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 0 }, sdwO: prc(40),
+            bvlT: { enum: 'bvlT', v: 'PrBL' }, bvlS: { enum: 'BESl', v: 'Embs' }, uglg: false,
+            lagl: { unit: '#Ang', v: 120 }, Lald: { unit: '#Ang', v: 30 }, srgR: prc(100), blur: px(17),
+            bvlD: { enum: 'BESs', v: 'Out ' }, Sftn: px(2),
+        }, extra || {});
+        const s = styles({ 'Scl ': prc(200), ebbl: bevel() })[0];
+        assert.deepStrictEqual([s.style, s.technique, s.direction, s.altitude], ['emboss', 'chiselHard', 'down', 30]);
+        assert.deepStrictEqual([s.size, s.soften, s.depth, s.angle], [34, 4, 100, 120]);
+        assert.deepStrictEqual([s.shadowOpacity, s.shadowBlend], [40, 'multiply']);
+        const inner = styles({ ebbl: bevel({ bvlS: { enum: 'BESl', v: 'InrB' }, bvlT: { enum: 'bvlT', v: 'SfBL' }, bvlD: { enum: 'BESs', v: 'In  ' } }) })[0];
+        assert.deepStrictEqual([inner.style, inner.technique, inner.direction], ['inner', 'smooth', 'up']);
+    });
+
+    test('styles : dégradé, échelle, alignement, décalage, transparence, type', () => {
+        const grad = (extra) => Object.assign({
+            _class: 'GrFl', enab: true, 'Md  ': blend('normal'), Opct: prc(100), Angl: { unit: '#Ang', v: 92 },
+            Type: { enum: 'GrdT', v: 'Lnr ' }, Rvrs: false, Algn: true, 'Scl ': prc(150),
+            Ofst: { _class: 'Pnt ', Hrzn: prc(10), Vrtc: prc(-20) },
+            Grad: {
+                _class: 'Grdn',
+                Clrs: [
+                    { _class: 'Clrt', 'Clr ': { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 0, 'Bl  ': 0 }, Lctn: 0 },
+                    { _class: 'Clrt', 'Clr ': { _class: 'RGBC', 'Rd  ': 0, 'Grn ': 0, 'Bl  ': 255 }, Lctn: 4096 },
+                ],
+                Trns: [{ _class: 'TrnS', Opct: prc(20), Lctn: 0 }, { _class: 'TrnS', Opct: prc(100), Lctn: 2048 }],
+            },
+        }, extra || {});
+        const g = styles({ 'Scl ': prc(200), GrFl: grad() })[0];
+        assert.strictEqual(g.gradientType, 'linear');
+        assert.deepStrictEqual([g.scale, g.gradientScale, g.align], [200, 150, true]);
+        assert.deepStrictEqual(g.offset, [10, -20]);
+        assert.deepStrictEqual(g.opacityStops, [{ pos: 0, opacity: 20 }, { pos: 0.5, opacity: 100 }]);
+        assert.strictEqual(styles({ GrFl: grad({ Type: { enum: 'GrdT', v: 'Rdl ' } }) })[0].gradientType, 'radial');
+        assert.strictEqual(styles({ GrFl: grad({ Type: { enum: 'GrdT', v: 'Angl' } }) }), null);
+        // sans liste de transparence : opaque
+        const opaque = grad();
+        delete opaque.Grad.Trns;
+        assert.deepStrictEqual(styles({ GrFl: opaque })[0].opacityStops, [{ pos: 0, opacity: 100 }, { pos: 1, opacity: 100 }]);
+    });
+
+    test('styles : ombre portée, calque creusé par l\'ombre', () => {
+        assert.strictEqual(styles({ DrSh: Object.assign(dropShadow(true), { layerConceals: true }) })[0].layerConceals, true);
+        assert.strictEqual(styles({ DrSh: dropShadow(true) })[0].layerConceals, false);
+    });
+
+    test('styles : couleur non RVB (HSB, CMJN, gris) donne null, pas du noir', () => {
+        const hsb = { _class: 'HSBC', 'H   ': { unit: '#Ang', v: 10 }, Strt: 50, Brgh: 50 };
+        const cmyk = { _class: 'CMYC', Cyn: 10, Mgnt: 10, Ylw: 10, Blck: 10 };
+        const gray = { _class: 'Grsc', 'Gry ': 50 };
+        for (const c of [hsb, cmyk, gray]) {
+            assert.strictEqual(styles({ DrSh: Object.assign(dropShadow(true), { 'Clr ': c }) }), null, c._class);
+        }
+        assert.strictEqual(styles({ IrSh: Object.assign(dropShadow(true), { _class: 'IrSh', 'Clr ': hsb }) }), null);
+        assert.strictEqual(styles({ OrGl: { _class: 'OrGl', enab: true, 'Clr ': hsb } }), null);
+        assert.strictEqual(styles({ SoFi: { _class: 'SoFi', enab: true, 'Md  ': blend('normal'), 'Clr ': cmyk, Opct: prc(100) } }), null);
+        assert.strictEqual(styles({ ChFX: { _class: 'ChFX', enab: true, 'Md  ': blend('multiply'), 'Clr ': gray } }), null);
+        assert.strictEqual(styles({ ebbl: { _class: 'ebbl', enab: true, hglC: hsb } }), null);
+        // un style décoché n'est pas jugé
+        assert.deepStrictEqual(styles({ DrSh: Object.assign(dropShadow(false), { 'Clr ': hsb }) }), []);
     });
 };
