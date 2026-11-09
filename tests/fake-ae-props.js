@@ -96,18 +96,52 @@ function makeShapeContents() {
     return makeGroupState({ name: 'Contents', matchName: 'ADBE Root Vectors Group', indexed: true }, []);
 }
 const VECTOR_PARENTS = ['ADBE Root Vectors Group', 'ADBE Vectors Group'];
+/** Réglages des tests : After Effects refuse d'écrire les couleurs d'un dégradé de forme
+ *  (« ADBE Vector Grad Colors » : setValue lève) ; true = l'écriture est acceptée. */
+const options = { gradientColorsWritable: false };
 const VECTOR_ITEMS = {
     'ADBE Vector Group': () => makeGroupState({ name: 'Group 1', matchName: 'ADBE Vector Group' }, [
         makeGroupState({ name: 'Contents', matchName: 'ADBE Vectors Group', indexed: true }, []),
-        makeGroupState({ name: 'Transform', matchName: 'ADBE Vector Transform Group' }, []),
+        makeGroupState({ name: 'Transform', matchName: 'ADBE Vector Transform Group' }, [
+            makePropState({ name: 'Anchor Point', matchName: 'ADBE Vector Anchor', value: [0, 0], spatial: true }),
+            makePropState({ name: 'Position', matchName: 'ADBE Vector Position', value: [0, 0], spatial: true }),
+            makePropState({ name: 'Scale', matchName: 'ADBE Vector Scale', value: [100, 100] }),
+            makePropState({ name: 'Skew', matchName: 'ADBE Vector Skew', value: 0 }),
+            makePropState({ name: 'Skew Axis', matchName: 'ADBE Vector Skew Axis', value: 0 }),
+            makePropState({ name: 'Rotation', matchName: 'ADBE Vector Rotation', value: 0 }),
+            makePropState({ name: 'Opacity', matchName: 'ADBE Vector Group Opacity', value: 100 }),
+        ]),
     ]),
     'ADBE Vector Shape - Rect': () => makeGroupState({ name: 'Rectangle Path 1', matchName: 'ADBE Vector Shape - Rect' }, [
         makePropState({ name: 'Size', matchName: 'ADBE Vector Rect Size', value: [100, 100] }),
         makePropState({ name: 'Position', matchName: 'ADBE Vector Rect Position', value: [0, 0], spatial: true }),
         makePropState({ name: 'Roundness', matchName: 'ADBE Vector Rect Roundness', value: 0 }),
     ]),
+    'ADBE Vector Shape - Ellipse': () => makeGroupState({ name: 'Ellipse Path 1', matchName: 'ADBE Vector Shape - Ellipse' }, [
+        makePropState({ name: 'Size', matchName: 'ADBE Vector Ellipse Size', value: [100, 100] }),
+        makePropState({ name: 'Position', matchName: 'ADBE Vector Ellipse Position', value: [0, 0], spatial: true }),
+    ]),
+    // Tracé libre : sa propriété « ADBE Vector Shape » porte un objet Shape (vertices, inTangents, outTangents, closed)
+    'ADBE Vector Shape - Group': () => makeGroupState({ name: 'Path 1', matchName: 'ADBE Vector Shape - Group' }, [
+        makePropState({ name: 'Path', matchName: 'ADBE Vector Shape', value: { vertices: [], inTangents: [], outTangents: [], closed: true } }),
+    ]),
     'ADBE Vector Graphic - Fill': () => makeGroupState({ name: 'Fill 1', matchName: 'ADBE Vector Graphic - Fill' }, [
         makePropState({ name: 'Color', matchName: 'ADBE Vector Fill Color', value: [1, 0, 0, 1] }),
+        makePropState({ name: 'Opacity', matchName: 'ADBE Vector Fill Opacity', value: 100 }),
+    ]),
+    'ADBE Vector Graphic - Stroke': () => makeGroupState({ name: 'Stroke 1', matchName: 'ADBE Vector Graphic - Stroke' }, [
+        makePropState({ name: 'Color', matchName: 'ADBE Vector Stroke Color', value: [1, 1, 1, 1] }),
+        makePropState({ name: 'Opacity', matchName: 'ADBE Vector Stroke Opacity', value: 100 }),
+        makePropState({ name: 'Stroke Width', matchName: 'ADBE Vector Stroke Width', value: 2 }),
+    ]),
+    'ADBE Vector Graphic - G-Fill': () => makeGroupState({ name: 'Gradient Fill 1', matchName: 'ADBE Vector Graphic - G-Fill' }, [
+        makePropState({ name: 'Type', matchName: 'ADBE Vector Grad Type', value: 1 }),
+        makePropState({ name: 'Start Point', matchName: 'ADBE Vector Grad Start Pt', value: [0, 0], spatial: true }),
+        makePropState({ name: 'End Point', matchName: 'ADBE Vector Grad End Pt', value: [100, 0], spatial: true }),
+        // AE refuse setValue sur les couleurs d'un dégradé (valeur opaque) : voir options
+        Object.assign(makePropState({ name: 'Colors', matchName: 'ADBE Vector Grad Colors', value: [] }),
+            { freeform: true, refuseSetValue: !options.gradientColorsWritable }),
+        makePropState({ name: 'Opacity', matchName: 'ADBE Vector Fill Opacity', value: 100 }),
     ]),
 };
 
@@ -220,8 +254,9 @@ class PropertyRef {
     setValue(v) {
         if (this._ctx.layerState.locked) throw new Error('Unable to set value: layer is locked');
         this._checkSeparation();
+        if (this._state.refuseSetValue) throw new Error('Unable to set value: ' + this._state.name + ' cannot be written from a script');
         if (this._state.keys.length) throw new Error('Cannot set value: property has keyframes, use setValueAtTime');
-        if (dimsOf(v) !== dimsOf(this._state.value)) throw new Error('Wrong number of dimensions for ' + this._state.name);
+        if (!this._state.freeform && dimsOf(v) !== dimsOf(this._state.value)) throw new Error('Wrong number of dimensions for ' + this._state.name);
         this._state.value = copy(v);
     }
     setValueAtTime(t, v) {
@@ -392,7 +427,8 @@ class GroupRef {
         return s ? refFor(s, this._ctx) : null;
     }
     /** Groupe Effets : ajoute un effet par matchName. Contenus d'un calque de forme
-     *  (« ADBE Root Vectors Group », « ADBE Vectors Group ») : groupe, rectangle, fond. */
+     *  (« ADBE Root Vectors Group », « ADBE Vectors Group ») : groupe, rectangle, ellipse, tracé,
+     *  contour, fond, dégradé. */
     addProperty(matchName) {
         if (this._ctx.layerState.locked) throw new Error('Unable to add property: layer is locked');
         let item;
@@ -440,5 +476,5 @@ function selectedStates(root) {
 module.exports = {
     KeyframeInterpolationType, PropertyValueType, PropertyType, KeyframeEase,
     PropertyRef, GroupRef, refFor, makePropState, makeGroupState, makeTransform, makeEffects,
-    makeElasticController, makeSliderControl, makeShapeContents, allProps, selectedStates, visibleChildren, cloneState,
+    options, makeElasticController, makeSliderControl, makeShapeContents, allProps, selectedStates, visibleChildren, cloneState,
 };

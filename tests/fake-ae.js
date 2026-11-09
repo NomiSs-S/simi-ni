@@ -74,6 +74,10 @@ function LayerRef(state, comp) {
         enumerable: true,
     });
     Object.defineProperty(this, 'locked', { get: () => state.locked, set: (v) => { state.locked = !!v; }, enumerable: true });
+    // Visibilité (l'œil), mode de fusion, opacité (propriété de la transformation)
+    Object.defineProperty(this, 'enabled', { get: () => state.enabled !== false, set: (v) => { state.enabled = !!v; }, enumerable: true });
+    Object.defineProperty(this, 'blendingMode', { get: () => state.blendingMode, set: (v) => { editable('blendingMode'); state.blendingMode = Number(v); }, enumerable: true });
+    Object.defineProperty(this, 'opacity', { get: () => this.transform.property('ADBE Opacity'), enumerable: false });
     // Étiquette de couleur : 0 = aucune, 1 à 16 = couleurs des Préférences › Étiquettes
     Object.defineProperty(this, 'label', { get: () => state.label, set: (v) => { state.label = Number(v); }, enumerable: true });
     // Nature : calque nul / de réglage, source (FootageItem, FakeComp) ou null
@@ -105,6 +109,16 @@ LayerRef.prototype.property = function (x) {
     if (x === 2 || x === 'ADBE Effect Parade' || x === 'Effects') return new P.GroupRef(st.effects, this._ctx);
     if (typeof x === 'number') return null;
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
+};
+
+/** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par SIMING.
+ *  SUBTRACT et DIVIDE manquent exprès : selon la version d'After Effects, l'énumération ne les a pas. */
+const BlendingMode = {
+    NORMAL: 5212, DISSOLVE: 5213, DANCING_DISSOLVE: 5214, DARKEN: 5215, MULTIPLY: 5216, LINEAR_BURN: 5217,
+    COLOR_BURN: 5218, DARKER_COLOR: 5219, LIGHTEN: 5220, SCREEN: 5221, LINEAR_DODGE: 5222, COLOR_DODGE: 5223,
+    LIGHTER_COLOR: 5224, OVERLAY: 5225, SOFT_LIGHT: 5226, HARD_LIGHT: 5227, LINEAR_LIGHT: 5228, VIVID_LIGHT: 5229,
+    PIN_LIGHT: 5230, HARD_MIX: 5231, DIFFERENCE: 5232, EXCLUSION: 5233, HUE: 5234, SATURATION: 5235,
+    COLOR: 5236, LUMINOSITY: 5237,
 };
 
 /** Modes de masque (énumération MaskMode d'ExtendScript). */
@@ -155,6 +169,11 @@ LayerRef.prototype.moveBefore = function (other) {
     const arr = this._comp.layers;
     arr.splice(arr.indexOf(this._state), 1);
     arr.splice(arr.indexOf(other._state), 0, this._state);
+};
+/** Supprime le calque (refusé s'il est verrouillé). */
+LayerRef.prototype.remove = function () {
+    if (this._state.locked) throw new Error('Unable to remove: layer is locked');
+    this._comp.removeLayer(this._state);
 };
 LayerRef.prototype.moveToEnd = function () {
     const arr = this._comp.layers;
@@ -374,7 +393,7 @@ class FakeComp extends CompItem {
         return Object.assign(
             {
                 id: this.noIds ? undefined : nextId++, name, comment: '', locked: false, parent: null, label: 1,
-                kind: o.kind || 'av', threeD: !!o.threeD,
+                kind: o.kind || 'av', threeD: !!o.threeD, enabled: true, blendingMode: BlendingMode.NORMAL,
                 transform: P.makeTransform(!!o.threeD), effects: P.makeEffects(),
                 contents: o.kind === 'shape' ? P.makeShapeContents() : null,
                 rect: { top: 0, left: 0, width: 100, height: 100 },
@@ -596,8 +615,10 @@ function createSandbox() {
         TextLayer: TextLayerRef, ShapeLayer: ShapeLayerRef,
         FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource,
         KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType,
-        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode,
+        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode,
     };
+    // new Shape() : tracé de calque de forme / de masque
+    sandbox.Shape = function Shape() { this.vertices = []; this.inTangents = []; this.outTangents = []; this.closed = true; };
     sandbox.alert = (msg) => sandbox.alerts.push(String(msg));
     // system.callSystem : commandes notées, rien n'est lancé
     sandbox.system = { calls: [], callSystem(cmd) { this.calls.push(String(cmd)); return ''; } };
@@ -613,7 +634,7 @@ function createSandbox() {
 }
 
 module.exports = {
-    CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
+    BlendingMode, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
     FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource,
     KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType, PropertyType: P.PropertyType,
 };

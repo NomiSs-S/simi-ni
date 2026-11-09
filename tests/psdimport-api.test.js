@@ -1,11 +1,12 @@
 'use strict';
-/* API hôte d'Import PSD (dossier et liste des PSD), appelée comme par le pont, sur le faux AE. */
+/* API hôte d'Import PSD (dossier, liste des PSD, calques de forme), appelée comme par le pont, sur le faux AE. */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { loadHost, callHost, app } = require('./helpers');
-const { FootageItem, FileSource, FakeFile, FakeFolder } = require('./fake-ae');
+const { FootageItem, FileSource, FakeFile, FakeFolder, FakeComp, BlendingMode } = require('./fake-ae');
+const fakeProps = require('./fake-ae-props');
 
 function host() {
     const { sandbox } = loadHost();
@@ -160,5 +161,253 @@ module.exports = function (test) {
         assert.strictEqual(core.isPsdName('x.PSD'), true);
         assert.strictEqual(core.isPsdName('._x.psd'), false);
         assert.strictEqual(core.isPsdName('notes.txt'), false);
+    });
+
+    // ------------------------------------------------------------------------
+    //  replaceWithShape : calque de forme d'après le JSON
+    // ------------------------------------------------------------------------
+
+    /** Forme de la Task 2 : rectangle arrondi 859 × 203, contour de 2 px (boîte de pixels 861 × 205 en 759, 272). */
+    const shapeOf = (over) => Object.assign({
+        match: { name: 'Rectangle 1', nth: 0 },
+        box: { left: 759, top: 272, right: 1620, bottom: 477 },
+        opacity: 100, fillOpacity: 100, blend: 'normal', hidden: false,
+        paths: [{ type: 'rect', center: [1189.5, 374.5], size: [859, 203], rotation: 0, roundness: 55 }],
+        fill: { type: 'solid', color: [0.2, 0.4, 0.6] },
+        stroke: { width: 2, color: [1, 0.5, 0], align: 'center' },
+        styles: [],
+    }, over || {});
+
+    const setState = (st, matchName, v) => { st.transform.children.find((c) => c.matchName === matchName).value = v; };
+
+    /** Comp 1920 × 1080 : « Haut », le calque PSD « Rectangle 1 » (index 2, ancre [430.5, 102.5],
+     *  position [1189.5, 374.5] sauf `pos`), « Bas ». `layer` : champs d'état du calque PSD. */
+    function psdScene(opts) {
+        const o = opts || {};
+        const { sandbox } = host();
+        app.undoGroups = [];
+        const comp = new FakeComp(100, 'PSD', { width: 1920, height: 1080 });
+        comp.addLayer('Haut');
+        const st = comp.addLayer('Rectangle 1', Object.assign({ startTime: 1, inPoint: 1.5, outPoint: 6 }, o.layer || {}));
+        setState(st, 'ADBE Anchor Point', [430.5, 102.5]);
+        setState(st, 'ADBE Position', o.pos || [1189.5, 374.5]);
+        if (o.scale) setState(st, 'ADBE Scale', o.scale);
+        if (o.rotation) setState(st, 'ADBE Rotate Z', o.rotation);
+        if (o.opacity !== undefined) setState(st, 'ADBE Opacity', o.opacity);
+        comp.addLayer('Bas');
+        const core = sandbox.SIMING.getTool('psdimport')._core;
+        return { comp, st, core, run: (shape) => core.replaceWithShape(comp, comp.layer(2), shape) };
+    }
+
+    const groupOf = (layer, n) => layer.property('ADBE Root Vectors Group').property(n);
+    const itemOf = (layer, n, match) => groupOf(layer, n).property('ADBE Vectors Group').property(match);
+    const trProp = (layer, n, match) => groupOf(layer, n).property('ADBE Vector Transform Group').property(match);
+    /** Valeur copiée hors du bac à sable (les tableaux du moteur hôte ont un autre prototype). */
+    const plain = (v) => JSON.parse(JSON.stringify(v));
+    const names = (comp) => comp.layers.map((s) => s.name);
+
+    test('Import PSD : replaceWithShape recrée le rectangle arrondi en calque de forme au même index (RF1)', () => {
+        const { comp, st, run } = psdScene({ opacity: 80 });
+        st.blendingMode = BlendingMode.MULTIPLY;
+        const out = run(shapeOf({ blend: 'multiply', opacity: 80 }));
+        assert.ok(out, 'un calque de forme');
+        assert.deepStrictEqual(names(comp), ['Haut', 'Rectangle 1', 'Bas']);
+        assert.strictEqual(comp.numLayers, 3);
+        assert.ok(comp.layers.indexOf(st) < 0, 'original supprimé');
+        const layer = comp.layer(2);
+        assert.strictEqual(layer._state.kind, 'shape');
+        assert.strictEqual(out.index, 2);
+        assert.deepStrictEqual(plain(layer.property('ADBE Transform Group').property('ADBE Anchor Point').value), [0, 0]);
+        assert.deepStrictEqual(plain(layer.property('ADBE Transform Group').property('ADBE Position').value), [0, 0]);
+        assert.strictEqual(layer.property('ADBE Transform Group').property('ADBE Opacity').value, 80);
+        assert.strictEqual(layer.blendingMode, BlendingMode.MULTIPLY);
+        assert.strictEqual(layer.enabled, true);
+        assert.strictEqual(layer.locked, false);
+        assert.strictEqual(layer.startTime, 1);
+        assert.strictEqual(layer.inPoint, 1.5);
+        assert.strictEqual(layer.outPoint, 6);
+        // un groupe : tracé, contour, remplissage (dans cet ordre)
+        assert.strictEqual(layer.property('ADBE Root Vectors Group').numProperties, 1);
+        const contents = groupOf(layer, 1).property('ADBE Vectors Group');
+        assert.deepStrictEqual([1, 2, 3].map((i) => contents.property(i).matchName),
+            ['ADBE Vector Shape - Rect', 'ADBE Vector Graphic - Stroke', 'ADBE Vector Graphic - Fill']);
+        const rect = 'ADBE Vector Shape - Rect';
+        assert.deepStrictEqual(plain(itemOf(layer, 1, rect).property('ADBE Vector Rect Size').value), [859, 203]);
+        assert.deepStrictEqual(plain(itemOf(layer, 1, rect).property('ADBE Vector Rect Position').value), [1189.5, 374.5]);
+        assert.strictEqual(itemOf(layer, 1, rect).property('ADBE Vector Rect Roundness').value, 55);
+        assert.deepStrictEqual(plain(itemOf(layer, 1, 'ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color').value), [0.2, 0.4, 0.6, 1]);
+        assert.strictEqual(itemOf(layer, 1, 'ADBE Vector Graphic - Fill').property('ADBE Vector Fill Opacity').value, 100);
+        const stroke = itemOf(layer, 1, 'ADBE Vector Graphic - Stroke');
+        assert.deepStrictEqual(plain(stroke.property('ADBE Vector Stroke Color').value), [1, 0.5, 0, 1]);
+        assert.strictEqual(stroke.property('ADBE Vector Stroke Width').value, 2);
+        // pas de rotation : le groupe garde sa transformation d'origine
+        assert.strictEqual(trProp(layer, 1, 'ADBE Vector Rotation').value, 0);
+        assert.deepStrictEqual(plain(trProp(layer, 1, 'ADBE Vector Anchor').value), [0, 0]);
+        assert.deepStrictEqual(plain(trProp(layer, 1, 'ADBE Vector Position').value), [0, 0]);
+        assert.deepStrictEqual(app.undoGroups, [], 'aucun groupe d\'annulation ouvert ici : c\'est l\'appelant qui le fait');
+    });
+
+    test('Import PSD : replaceWithShape, RF3, calque PSD décalé dans la compo -> la forme suit (position du calque)', () => {
+        const { comp, run } = psdScene({ pos: [1289.5, 424.5] });   // +100, +50
+        const out = run(shapeOf());
+        assert.ok(out);
+        const layer = comp.layer(2);
+        const pos = plain(layer.property('ADBE Transform Group').property('ADBE Position').value);
+        assert.deepStrictEqual(pos, [100, 50]);
+        // position du rectangle dans la compo = position du calque + position du rectangle
+        const rectPos = plain(itemOf(layer, 1, 'ADBE Vector Shape - Rect').property('ADBE Vector Rect Position').value);
+        assert.deepStrictEqual([pos[0] + rectPos[0], pos[1] + rectPos[1]], [1289.5, 424.5]);
+    });
+
+    test('Import PSD : replaceWithShape, RF5, calque verrouillé et masqué -> forme verrouillée et masquée, original supprimé', () => {
+        const { comp, st, run } = psdScene({ layer: { locked: true, enabled: false } });
+        const out = run(shapeOf());
+        assert.ok(out);
+        assert.ok(comp.layers.indexOf(st) < 0);
+        const layer = comp.layer(2);
+        assert.strictEqual(layer.locked, true);
+        assert.strictEqual(layer.enabled, false);
+        assert.deepStrictEqual(names(comp), ['Haut', 'Rectangle 1', 'Bas']);
+    });
+
+    test('Import PSD : replaceWithShape reprend le parent du calque PSD', () => {
+        const { comp, st, run } = psdScene();
+        const boss = comp.addLayer('Parent');
+        st.parent = boss;
+        assert.ok(run(shapeOf()));
+        const idx = comp.layers.indexOf(boss) + 1;
+        const layer = comp.layer(2);
+        assert.strictEqual(layer.parent.index, idx);
+    });
+
+    test('Import PSD : replaceWithShape refuse un calque PSD mis à l\'échelle ou tourné, et le laisse intact', () => {
+        for (const o of [{ scale: [50, 50] }, { scale: [100, 80] }, { rotation: 15 }]) {
+            const { comp, st, run } = psdScene(o);
+            assert.strictEqual(run(shapeOf()), null);
+            assert.deepStrictEqual(names(comp), ['Haut', 'Rectangle 1', 'Bas']);
+            assert.strictEqual(comp.layers[1], st);
+        }
+    });
+
+    test('Import PSD : replaceWithShape, contour intérieur ou extérieur -> null (le contour d\'After est centré), calque intact', () => {
+        for (const align of ['inside', 'outside']) {
+            const { comp, st, run } = psdScene();
+            assert.strictEqual(run(shapeOf({ stroke: { width: 4, color: [0, 0, 0], align } })), null);
+            assert.strictEqual(comp.numLayers, 3);
+            assert.strictEqual(comp.layers[1], st);
+        }
+    });
+
+    test('Import PSD : replaceWithShape sans contour ni remplissage, opacité du fond sur les deux', () => {
+        const a = psdScene();
+        const bare = a.run(shapeOf({ fill: null, stroke: null }));
+        assert.ok(bare);
+        assert.strictEqual(a.comp.layer(2).property('ADBE Root Vectors Group').property(1).property('ADBE Vectors Group').numProperties, 1);
+        const b = psdScene();
+        assert.ok(b.run(shapeOf({ fillOpacity: 40 })));
+        const layer = b.comp.layer(2);
+        assert.strictEqual(itemOf(layer, 1, 'ADBE Vector Graphic - Fill').property('ADBE Vector Fill Opacity').value, 40);
+        assert.strictEqual(itemOf(layer, 1, 'ADBE Vector Graphic - Stroke').property('ADBE Vector Stroke Opacity').value, 40);
+    });
+
+    test('Import PSD : replaceWithShape, rectangle tourné -> la rotation est sur le groupe, autour du centre', () => {
+        const { comp, run } = psdScene();
+        assert.ok(run(shapeOf({ paths: [{ type: 'rect', center: [1189.5, 374.5], size: [859, 203], rotation: 30, roundness: 0 }] })));
+        const layer = comp.layer(2);
+        assert.strictEqual(trProp(layer, 1, 'ADBE Vector Rotation').value, 30);
+        assert.deepStrictEqual(plain(trProp(layer, 1, 'ADBE Vector Anchor').value), [1189.5, 374.5]);
+        assert.deepStrictEqual(plain(trProp(layer, 1, 'ADBE Vector Position').value), [1189.5, 374.5]);
+        assert.deepStrictEqual(plain(itemOf(layer, 1, 'ADBE Vector Shape - Rect').property('ADBE Vector Rect Position').value), [1189.5, 374.5]);
+    });
+
+    test('Import PSD : replaceWithShape, ellipse et tracé libre : un groupe par sous-tracé', () => {
+        const { comp, run } = psdScene();
+        const paths = [
+            { type: 'ellipse', center: [900, 300], size: [200, 100], rotation: 0 },
+            { type: 'path', vertices: [[10, 20], [110, 20], [60, 90]], inTangents: [[0, 0], [0, 0], [5, 5]], outTangents: [[1, 2], [0, 0], [0, 0]], closed: true },
+            { type: 'path', vertices: [[0, 0], [50, 50]], inTangents: [[0, 0], [0, 0]], outTangents: [[0, 0], [0, 0]], closed: false },
+        ];
+        assert.ok(run(shapeOf({ paths })));
+        const layer = comp.layer(2);
+        assert.strictEqual(layer.property('ADBE Root Vectors Group').numProperties, 3);
+        const e = itemOf(layer, 1, 'ADBE Vector Shape - Ellipse');
+        assert.deepStrictEqual(plain(e.property('ADBE Vector Ellipse Size').value), [200, 100]);
+        assert.deepStrictEqual(plain(e.property('ADBE Vector Ellipse Position').value), [900, 300]);
+        const p = plain(itemOf(layer, 2, 'ADBE Vector Shape - Group').property('ADBE Vector Shape').value);
+        assert.deepStrictEqual(p.vertices, [[10, 20], [110, 20], [60, 90]]);
+        assert.deepStrictEqual(p.inTangents, [[0, 0], [0, 0], [5, 5]]);
+        assert.deepStrictEqual(p.outTangents, [[1, 2], [0, 0], [0, 0]]);
+        assert.strictEqual(p.closed, true);
+        assert.strictEqual(itemOf(layer, 3, 'ADBE Vector Shape - Group').property('ADBE Vector Shape').value.closed, false);
+        // chaque groupe porte contour et remplissage
+        for (const n of [1, 2, 3]) {
+            assert.ok(itemOf(layer, n, 'ADBE Vector Graphic - Stroke'));
+            assert.ok(itemOf(layer, n, 'ADBE Vector Graphic - Fill'));
+        }
+    });
+
+    test('Import PSD : replaceWithShape, ellipse tournée -> rotation sur le groupe', () => {
+        const { comp, run } = psdScene();
+        assert.ok(run(shapeOf({ paths: [{ type: 'ellipse', center: [900, 300], size: [200, 100], rotation: -45 }] })));
+        assert.strictEqual(trProp(comp.layer(2), 1, 'ADBE Vector Rotation').value, -45);
+        assert.deepStrictEqual(trProp(comp.layer(2), 1, 'ADBE Vector Anchor').value, [900, 300]);
+    });
+
+    test('Import PSD : replaceWithShape, dégradé : After refuse d\'écrire les couleurs -> calque de forme défait, null, original intact', () => {
+        const { comp, st, run } = psdScene();
+        const grad = { type: 'gradient', kind: 'linear', angle: 0, stops: [{ pos: 0, color: [1, 0, 0] }, { pos: 1, color: [0, 0, 1] }], opacityStops: [{ pos: 0, opacity: 1 }, { pos: 1, opacity: 0.5 }] };
+        assert.strictEqual(run(shapeOf({ fill: grad })), null);
+        assert.strictEqual(comp.numLayers, 3, 'pas de calque de forme à demi construit');
+        assert.deepStrictEqual(names(comp), ['Haut', 'Rectangle 1', 'Bas']);
+        assert.strictEqual(comp.layers[1], st);
+    });
+
+    test('Import PSD : replaceWithShape, dégradé quand l\'écriture des couleurs marche (réglage du faux AE) : type, points, couleurs', () => {
+        fakeProps.options.gradientColorsWritable = true;
+        try {
+            const { comp, run } = psdScene();
+            const stops = [{ pos: 0, color: [1, 0, 0] }, { pos: 1, color: [0, 0, 1] }];
+            const opacityStops = [{ pos: 0, opacity: 1 }, { pos: 1, opacity: 0.5 }];
+            assert.ok(run(shapeOf({ fill: { type: 'gradient', kind: 'linear', angle: 0, stops, opacityStops } })));
+            const g = itemOf(comp.layer(2), 1, 'ADBE Vector Graphic - G-Fill');
+            assert.strictEqual(g.property('ADBE Vector Grad Type').value, 1);
+            assert.deepStrictEqual(plain(g.property('ADBE Vector Grad Start Pt').value), [759, 374.5]);
+            assert.deepStrictEqual(plain(g.property('ADBE Vector Grad End Pt').value), [1620, 374.5]);
+            assert.deepStrictEqual(plain(g.property('ADBE Vector Grad Colors').value), [0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0.5]);
+            assert.strictEqual(itemOf(comp.layer(2), 1, 'ADBE Vector Graphic - Fill'), null);
+            const r = psdScene();
+            assert.ok(r.run(shapeOf({ fill: { type: 'gradient', kind: 'radial', angle: 0, stops, opacityStops } })));
+            const rg = itemOf(r.comp.layer(2), 1, 'ADBE Vector Graphic - G-Fill');
+            assert.strictEqual(rg.property('ADBE Vector Grad Type').value, 2);
+            assert.deepStrictEqual(plain(rg.property('ADBE Vector Grad Start Pt').value), [1189.5, 374.5]);
+            const end = rg.property('ADBE Vector Grad End Pt').value;
+            assert.ok(Math.abs(end[0] - 1189.5 - Math.sqrt(861 * 861 + 205 * 205) / 2) < 1e-6 && end[1] === 374.5);
+        } finally {
+            fakeProps.options.gradientColorsWritable = false;
+        }
+    });
+
+    test('Import PSD : replaceWithShape, modes de fusion PSD -> BlendingMode ; inconnu ou absent d\'After -> null, calque intact', () => {
+        const table = { normal: 'NORMAL', multiply: 'MULTIPLY', screen: 'SCREEN', overlay: 'OVERLAY', colorDodge: 'COLOR_DODGE', linearDodge: 'LINEAR_DODGE', luminosity: 'LUMINOSITY' };
+        for (const key of Object.keys(table)) {
+            const { comp, run } = psdScene();
+            assert.ok(run(shapeOf({ blend: key })), key);
+            assert.strictEqual(comp.layer(2).blendingMode, BlendingMode[table[key]], key);
+        }
+        for (const key of ['nimporte', 'subtract']) {   // subtract : énumération absente du faux AE
+            const { comp, st, run } = psdScene();
+            assert.strictEqual(run(shapeOf({ blend: key })), null, key);
+            assert.strictEqual(comp.numLayers, 3);
+            assert.strictEqual(comp.layers[1], st);
+        }
+    });
+
+    test('Import PSD : replaceWithShape, chemin inconnu ou JSON sans boîte -> null, rien de créé', () => {
+        const a = psdScene();
+        assert.strictEqual(a.run(shapeOf({ paths: [{ type: 'star' }] })), null);
+        assert.strictEqual(a.comp.numLayers, 3);
+        const b = psdScene();
+        assert.strictEqual(b.run(shapeOf({ box: undefined })), null);
+        assert.strictEqual(b.comp.numLayers, 3);
     });
 };
