@@ -691,7 +691,8 @@
      * Importe un PSD en compo (calques rognés), range la compo et son dossier « N Calques » dans 02_ASSET,
      * puis dans l'ordre : formes, textes, libellés. Chaque compo du parcours est ouverte dans le viewer avant
      * ce qui passe par un menu (app.executeCommand agit sur la compo du viewer), et l'on vérifie qu'elle y est
-     * bien (focusComp) : sinon rien n'est lancé. Lève une erreur si le PSD n'a pas pu être importé ou traité (l'appelant le compte illisible et retire ce que l'import a créé).
+     * bien (focusComp) : sinon rien n'est lancé. Lève une erreur si le PSD n'a pas pu être importé ou traité
+     * (l'appelant le compte illisible et retire ce que l'import a créé).
      * before : les éléments du projet avant l'import (projectItemIds). tally reçoit les formes, textes, pannes de
      * forme et, si la commande de conversion en texte manque, missing ; ctx.asset garde le dossier 02_ASSET.
      */
