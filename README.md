@@ -110,10 +110,14 @@ incrustation couleur et contour. Tout ce qui ne peut pas être recréé fidèlem
 PSD**, tel qu'After Effects l'a importé, sans message : dégradés (de remplissage ou en incrustation),
 motifs, contours intérieurs ou extérieurs, contours en pointillés ou aux extrémités et jonctions
 non standard, plusieurs tracés avec un contour ou une rotation, soustraction ou intersection de
-formes, calques détourés ou masqués, remplissage à moins de 100 % avec des styles, réglage de style
-qu'After Effects ne sait pas reproduire. Les **contours de style** (courbes), l'anticrénelage et la
-texture du biseautage ne sont pas recréés (le style l'est, sans eux, sans message) : une lueur, une
-ombre ou un biseau peut différer légèrement de Photoshop.
+formes, calques détourés ou masqués (ou servant de base à un détourage), masque vectoriel inversé
+ou désactivé, remplissage à moins de 100 % avec des styles, réglage de style qu'After Effects ne
+sait pas reproduire : **contour de style** (courbe) autre que linéaire, satin dont le contour n'est
+pas linéaire, biseautage à texture ou à contour, plusieurs styles d'une même sorte (deux ombres…).
+Un rectangle ou une ellipse retouchés point par point dans Photoshop sont recréés en tracé, à
+l'identique. Si After Effects importe un calque à une autre taille que dans le PSD (styles fusionnés
+dans les pixels), la forme n'est pas posée et le statut compte une « forme en erreur ». Les PSD 16 et
+32 bits sont importés, mais leurs formes ne sont pas lues (« 0 forme »).
 
 Alt + clic donne la variante d'un geste ; Entrée rejoue la variante choisie.
 

@@ -187,10 +187,14 @@ Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la c
 - [ ] Le carré tourné à 45° est recréé en forme (rotation autour de son centre, mêmes sommets que l'original).
 - [ ] Les deux rectangles de « Rectangle 3 » (dans « Groupe 1 ») : recréés tous les deux, au bon rang parmi les homonymes, aucun ne remplace l'autre.
 - [ ] L'**ellipse en dégradé** reste un calque PSD (non recréée) ; noter si `setValue` sur `ADBE Vector Grad Colors` d'un remplissage en dégradé est vraiment impossible par script (sinon, piste : recréer les dégradés). Rectangle arrondi, polygone : recréés. Texte « PourQUOI ??? » : converti. Aucun refus voulu (dégradé…) n'apparaît dans le statut.
-- [ ] Autres refus voulus : un calque détouré ou masqué, un contour intérieur / extérieur, un remplissage à moins de 100 % avec style : calque PSD laissé tel quel, ni message ni forme en erreur.
+- [ ] **Satin** : un calque à satin, contour du satin réglé sur « Linéaire » dans Photoshop : recréé ; comparer le satin d'After à celui de Photoshop (même rendu ?). **Consigner** quel contour le satin d'After reproduit : tant que ce n'est pas vérifié, un satin au contour par défaut de Photoshop (non linéaire) reste un calque PSD.
+- [ ] **Deux ombres portées** sur un même calque (effets multiples, bloc `lmfx`) : le calque reste en PSD, sans message.
+- [ ] **Taille du métrage** : si After fusionne les styles dans les pixels du calque importé (métrage plus grand que la boîte du PSD), la forme n'est pas posée et le statut dit « 1 forme en erreur » : le noter, c'est le signe que les styles arrivent cuits.
+- [ ] **Compo active** : pendant l'import, cliquer dans un autre panneau ou verrouiller le visualiseur ; si la compo traitée n'est pas devenue la compo active, le PSD est compté « illisible » et rien n'est lancé sur une autre compo (vérifier que la compo de départ n'a pas bougé).
+- [ ] Autres refus voulus : un calque détouré ou masqué, la base d'un détourage, un rectangle dont un point a été déplacé à la main (recréé en tracé), un contour intérieur / extérieur, un remplissage à moins de 100 % avec style : calque PSD laissé tel quel, ni message ni forme en erreur.
 
 **Lot et erreurs**
 - [ ] Les 7 PSD d'un coup : statut « 7 PSD importés · … » (pluriels corrects), un seul Ctrl+Z (ou deux : consigner), durée raisonnable ; progression « Lecture des PSD… (3 / 7) » puis « Import des PSD… » visible. Réimporter `7.psd` : seconde copie (jamais de remplacement), la liste le marque « déjà importé » mais le laisse cochable.
-- [ ] Un fichier `.psd` illisible (renommer un `.txt`, ou tronquer un PSD) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible(s) » (le texte est écrit tel quel, sans accord), rien de ce PSD ne reste dans le projet.
+- [ ] Un fichier `.psd` illisible (renommer un `.txt`, ou tronquer un PSD) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible » (« 2 PSD illisibles » au pluriel), rien de ce PSD ne reste dans le projet.
 - [ ] Un calque verrouillé recréé en forme : le nouveau calque est aussi verrouillé, l'original a disparu.
 - [ ] Panneau isolé « SIMING – Boîte à outils » : la liste tient à 200 px de large, le dernier nom ne déborde pas.
