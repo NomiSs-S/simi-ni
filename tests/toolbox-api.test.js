@@ -321,7 +321,7 @@ module.exports = function (test) {
         assert.ok(/Aucun calque sélectionné/.test(call('revealSource', {}).status.text));
     });
 
-    test('API convertPsdText : calques texte d\'un PSD convertis un par un (comp entière ou sélection), autres signalés', () => {
+    test('API convertPsdText : calques texte d\'un PSD convertis un par un (comp entière ou sélection), les autres passés sous silence', () => {
         const r = rig();
         const comp = r.comp;
         const psd = (name) => footage(name + '/maquette.psd');
@@ -331,8 +331,9 @@ module.exports = function (test) {
         comp.addLayer('Image', { source: footage('image.png') });
         const { call } = host();
         const st = call('convertPsdText', {});
-        assert.strictEqual(st.status.text, '2 textes Photoshop convertis en texte modifiable · 1 ignoré(s) · Ctrl+Z pour annuler');
-        assert.deepEqual(st.report.skipped, ['Photo : pas un calque texte Photoshop']);
+        assert.strictEqual(st.status.text, '2 textes Photoshop convertis en texte modifiable · Ctrl+Z pour annuler');
+        assert.deepEqual(st.report.skipped, [], 'calques non convertis : pas cités');
+        assert.strictEqual(st.status.level, 'ok');
         assert.deepEqual(app.commands, [3799, 3799, 3799], 'un calque à la fois');
         assert.strictEqual(T1.kind, 'text');
         assert.strictEqual(T2.kind, 'text');
@@ -345,6 +346,10 @@ module.exports = function (test) {
         comp.select(T3);
         assert.strictEqual(call('convertPsdText', {}).status.text, '1 texte Photoshop converti en texte modifiable · Ctrl+Z pour annuler');
         assert.strictEqual(T4.kind, 'av');
+        // Comp entière : le verrouillé n'est pas cité
+        comp.select();
+        assert.deepEqual(call('convertPsdText', {}).report.skipped, []);
+        // Sélectionné : il l'est (geste explicite)
         comp.select(T4);
         const locked = call('convertPsdText', {});
         assert.strictEqual(locked.status.level, 'warn');

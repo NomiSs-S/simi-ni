@@ -1142,7 +1142,8 @@
 
         /** Convertit en texte modifiable les calques texte d'un Photoshop importé : ceux de la
          *  sélection, sinon toute la comp. Un calque à la fois (la commande d'AE refuse une
-         *  sélection mêlée) ; converti si un calque texte est apparu. */
+         *  sélection mêlée) ; converti si un calque texte est apparu. Les calques non convertis
+         *  (images, formes) ne sont pas cités ; un calque verrouillé l'est seulement s'il était sélectionné. */
         convertPsdText: function () {
             var comp = ae.getActiveComp();
             if (!comp) return reply(null, null, MSG_NO_COMP, 'error');
@@ -1152,7 +1153,7 @@
             var todo = [], skipped = [];
             for (i = 0; i < pool.length; i++) {
                 if (!isPsdLayer(pool[i])) continue;
-                if (pool[i].locked) skipped.push(pool[i].name + ' : calque verrouillé');
+                if (pool[i].locked) { if (fromSel) skipped.push(pool[i].name + ' : calque verrouillé'); }
                 else todo.push({ index: pool[i].index, name: pool[i].name });
             }
             if (!todo.length) {
@@ -1174,7 +1175,6 @@
                         continue;
                     }
                     if (countText(comp) > before) { rep.done++; made++; }
-                    else rep.skipped.push(todo[t].name + ' : pas un calque texte Photoshop');
                 }
                 deselectLayers(comp);
             });
