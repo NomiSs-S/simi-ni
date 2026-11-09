@@ -165,7 +165,7 @@ Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la c
 À faire sur une **copie** de `STELLANTIS_07_BF` (jamais l'original : le geste ajoute des compositions et des calques). Il faut un After Effects où l'on a le droit d'écrire dans le projet. Touche 2 : la Boîte à outils s'affiche ; le geste est dans la section Calques, aide (point d'interrogation) : fiche « Importer les PSD ».
 
 **Liste**
-- [ ] Clic sur « Importer les PSD » : la boîte est remplacée par la liste (titre, dossier, « Changer de dossier », Tout / Rien, bouton « Importer N PSD », Annuler). Dossier montré = `02_RESSOURCES/02_ASSET` trouvé depuis le `.aep` ; **7 PSD** listés dans l'ordre naturel (`1.psd`, `2.psd`, … `10.psd`). Ceux déjà dans le projet : décochés, pastille « déjà importé ». Projet jamais enregistré, ou dossier introuvable : liste vide et statut « … choisis le dossier des PSD » (info / orange), « Changer de dossier » disponible.
+- [ ] Clic sur « Importer les PSD » : la boîte est remplacée par la liste (titre, dossier, « Changer de dossier », Tout / Rien, bouton « Importer N PSD », Annuler). Dossier montré = `02_RESSOURCES/02_ASSET` trouvé depuis le `.aep` ; **7 PSD** listés dans l'ordre naturel (`1.psd`, `2.psd`, … `7.psd`). Ceux déjà dans le projet : décochés, pastille « déjà importé ». Projet jamais enregistré, ou dossier introuvable : liste vide et statut « … choisis le dossier des PSD » (info / orange), « Changer de dossier » disponible.
 - [ ] Échap, Annuler : la boîte revient, statut « Import des PSD annulé ». « Changer de dossier » : la boîte de dialogue s'ouvre sur le dossier courant (`selectDlg`) ; choisir un autre dossier le liste ; Annuler dans la boîte de dialogue ne change rien. « Importer 0 PSD » : bouton inactif.
 
 **Import de `7.psd` seul** (les autres décochés)
@@ -191,6 +191,6 @@ Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la c
 
 **Lot et erreurs**
 - [ ] Les 7 PSD d'un coup : statut « 7 PSD importés · … » (pluriels corrects), un seul Ctrl+Z (ou deux : consigner), durée raisonnable ; progression « Lecture des PSD… (3 / 7) » puis « Import des PSD… » visible. Réimporter `7.psd` : seconde copie (jamais de remplacement), la liste le marque « déjà importé » mais le laisse cochable.
-- [ ] Un fichier `.psd` illisible (renommer un `.txt`, ou tronquer un PSD) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible », rien de ce PSD ne reste dans le projet.
+- [ ] Un fichier `.psd` illisible (renommer un `.txt`, ou tronquer un PSD) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible(s) » (le texte est écrit tel quel, sans accord), rien de ce PSD ne reste dans le projet.
 - [ ] Un calque verrouillé recréé en forme : le nouveau calque est aussi verrouillé, l'original a disparu.
 - [ ] Panneau isolé « SIMING – Boîte à outils » : la liste tient à 200 px de large, le dernier nom ne déborde pas.

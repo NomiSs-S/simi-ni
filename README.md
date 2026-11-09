@@ -103,16 +103,17 @@ est cerclé de bleu et **Entrée** le rejoue.
    l'outil Libellés). Un seul Ctrl+Z défait le lot ; la ligne de statut dit combien de PSD, de
    textes et de formes (« 3 PSD importés · 12 textes · 8 formes »), et ajoute ce qui a échoué.
 
-Formes recréées : rectangles (tournés ou arrondis à rayons égaux), ellipses et autres formes
-vectorielles (en tracés), avec remplissage uni et contour centré, ainsi que les styles de calque
+Formes recréées : rectangles (tournés ou arrondis à rayons égaux ; à coins inégaux, en tracé à
+l'identique), ellipses et autres formes vectorielles (en tracés), avec remplissage uni et contour centré, ainsi que les styles de calque
 ombre portée, ombre interne, lueur externe, lueur interne, biseautage et estampage, satin,
 incrustation couleur et contour. Tout ce qui ne peut pas être recréé fidèlement **reste un calque
 PSD**, tel qu'After Effects l'a importé, sans message : dégradés (de remplissage ou en incrustation),
 motifs, contours intérieurs ou extérieurs, contours en pointillés ou aux extrémités et jonctions
 non standard, plusieurs tracés avec un contour ou une rotation, soustraction ou intersection de
 formes, calques détourés ou masqués, remplissage à moins de 100 % avec des styles, réglage de style
-qu'After Effects ne sait pas reproduire, coins inégaux. Les **contours de style** (courbes) et
-l'anticrénelage ne sont pas recréés : une lueur ou une ombre peut différer légèrement de Photoshop.
+qu'After Effects ne sait pas reproduire. Les **contours de style** (courbes), l'anticrénelage et la
+texture du biseautage ne sont pas recréés (le style l'est, sans eux, sans message) : une lueur, une
+ombre ou un biseau peut différer légèrement de Photoshop.
 
 Alt + clic donne la variante d'un geste ; Entrée rejoue la variante choisie.
 
