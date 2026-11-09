@@ -254,6 +254,6 @@
         return { width, height, layers };
     }
 
-    SIMING.psd = { read, descriptor };
+    SIMING.psd = Object.assign(SIMING.psd || {}, { read, descriptor });
     if (typeof module !== 'undefined' && module.exports) module.exports = SIMING.psd;
 })(typeof window !== 'undefined' ? window : globalThis);
