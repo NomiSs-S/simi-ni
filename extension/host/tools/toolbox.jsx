@@ -331,6 +331,47 @@
         return n;
     }
 
+    /** Calques Photoshop à convertir parmi layers : { todo: [{ index, name }] du bas vers le haut (les index
+     *  restent justes), skipped }. Un calque verrouillé n'est cité que si reportLocked (il était sélectionné). */
+    function psdTextTargets(layers, reportLocked) {
+        var todo = [], skipped = [];
+        for (var i = 0; i < layers.length; i++) {
+            if (!isPsdLayer(layers[i])) continue;
+            if (layers[i].locked) { if (reportLocked) skipped.push(layers[i].name + ' : calque verrouillé'); }
+            else todo.push({ index: layers[i].index, name: layers[i].name });
+        }
+        todo.sort(function (a, b) { return b.index - a.index; });
+        return { todo: todo, skipped: skipped };
+    }
+
+    /**
+     * Convertit en texte modifiable les calques texte d'un Photoshop importé parmi layers (calques de comp) :
+     * un calque à la fois (la commande d'AE refuse une sélection mêlée), converti si un calque texte est apparu.
+     * app.executeCommand agit sur la composition du viewer : comp doit y être ouverte (comp.openInViewer()).
+     * N'ouvre pas de groupe d'annulation (l'appelant le fait). Commande introuvable (autre langue d'AE) : rien
+     * n'est lancé. Renvoie { done, skipped }.
+     */
+    function convertTextsIn(comp, layers, reportLocked) {
+        var targets = psdTextTargets(layers, reportLocked), todo = targets.todo;
+        var rep = { done: 0, skipped: targets.skipped };
+        var id = todo.length ? commandId(CONVERT_NAMES, 0) : 0;
+        if (!id) return rep;
+        for (var t = 0; t < todo.length; t++) {
+            deselectLayers(comp);
+            comp.layer(todo[t].index).selected = true;
+            var before = countText(comp);
+            try {
+                app.executeCommand(id);
+            } catch (e) {
+                rep.skipped.push(todo[t].name + ' : ' + e.message);
+                continue;
+            }
+            if (countText(comp) > before) rep.done++;
+        }
+        deselectLayers(comp);
+        return rep;
+    }
+
     /** Fichier sur disque de la source d'un calque (métrage), ou null (texte, forme, solide, précompo). */
     function sourceFile(layer) {
         var src = layer.source;
@@ -1137,35 +1178,14 @@
             var sel = comp.selectedLayers, fromSel = sel.length > 0, pool = [], i;
             if (fromSel) pool = sel;
             else for (i = 1; i <= comp.numLayers; i++) pool.push(comp.layer(i));
-            var todo = [], skipped = [];
-            for (i = 0; i < pool.length; i++) {
-                if (!isPsdLayer(pool[i])) continue;
-                if (pool[i].locked) { if (fromSel) skipped.push(pool[i].name + ' : calque verrouillé'); }
-                else todo.push({ index: pool[i].index, name: pool[i].name });
+            var targets = psdTextTargets(pool, fromSel);
+            if (!targets.todo.length) {
+                return warn(comp, 'Aucun calque Photoshop ' + (fromSel ? 'dans la sélection' : 'dans la composition'), targets.skipped);
             }
-            if (!todo.length) {
-                return warn(comp, 'Aucun calque Photoshop ' + (fromSel ? 'dans la sélection' : 'dans la composition'), skipped);
-            }
-            todo.sort(function (a, b) { return b.index - a.index; });   // du bas vers le haut : les index restent justes
-            var id = commandId(CONVERT_NAMES, 0);
-            if (!id) return warn(comp, 'Commande « Convertir en texte modifiable » introuvable dans cette langue d\'After Effects : utilise Calque › Convertir en texte modifiable');
-            var rep = { done: 0, skipped: skipped }, made = 0;
-            ae.undo(TOOL_NAME + ' : textes Photoshop', function () {
-                for (var t = 0; t < todo.length; t++) {
-                    deselectLayers(comp);
-                    comp.layer(todo[t].index).selected = true;
-                    var before = countText(comp);
-                    try {
-                        app.executeCommand(id);
-                    } catch (e) {
-                        rep.skipped.push(todo[t].name + ' : ' + e.message);
-                        continue;
-                    }
-                    if (countText(comp) > before) { rep.done++; made++; }
-                }
-                deselectLayers(comp);
-            });
-            return result(comp, S.plural(made, 'texte Photoshop converti', 'textes Photoshop convertis') + ' en texte modifiable', rep);
+            if (!commandId(CONVERT_NAMES, 0)) return warn(comp, 'Commande « Convertir en texte modifiable » introuvable dans cette langue d\'After Effects : utilise Calque › Convertir en texte modifiable');
+            var rep;
+            ae.undo(TOOL_NAME + ' : textes Photoshop', function () { rep = convertTextsIn(comp, pool, fromSel); });
+            return result(comp, S.plural(rep.done, 'texte Photoshop converti', 'textes Photoshop convertis') + ' en texte modifiable', rep);
         }
     };
 
@@ -1192,7 +1212,8 @@
         writeKey:         writeKey,
         moveKeys:         moveKeys,
         commandId:        commandId,
-        writeAllowed:     writeAllowed
+        writeAllowed:     writeAllowed,
+        convertTextsIn:   convertTextsIn
     };
 
     S.registerTool('toolbox', api);

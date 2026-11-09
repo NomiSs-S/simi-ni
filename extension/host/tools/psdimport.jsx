@@ -16,6 +16,11 @@
  *  - pickFolder({ from? }) : dialogue de choix de dossier, départ = from ou le dossier du projet.
  *    -> { folder: string|null }
  *
+ *  - importBatch({ items: [{ path, shapes, error? }], rules }) : importe les PSD en compos (calques rognés),
+ *    les range dans 02_ASSET du panneau Projet, remplace les calques de forme, convertit les textes et pose
+ *    les libellés (un seul groupe d'annulation).
+ *    -> { imported: [{ name, compId }], status: { text, level } }
+ *
  *  Contraintes : ES3, API en données JSON, UTF-8 avec BOM.
  * ============================================================================
  */
@@ -561,6 +566,145 @@
     }
 
     // ------------------------------------------------------------------------
+    //  Import du lot
+    // ------------------------------------------------------------------------
+
+    var UNDO_NAME = 'Boîte à outils : importer les PSD';
+    var PROJECT_ASSET = '02_ASSET';
+
+    function isRootItem(item) {
+        var p = item.parentFolder;
+        return !p || p.id === app.project.rootFolder.id;
+    }
+
+    /** Dossier 02_ASSET du panneau Projet : celui de la racine, sinon le premier trouvé ailleurs, sinon créé à la racine. */
+    function projectAssetFolder() {
+        var any = null;
+        for (var i = 1; i <= app.project.numItems; i++) {
+            var it = app.project.item(i);
+            if (!(it instanceof FolderItem) || it.name !== PROJECT_ASSET) continue;
+            if (isRootItem(it)) return it;
+            if (!any) any = it;
+        }
+        return any || app.project.items.addFolder(PROJECT_ASSET);
+    }
+
+    /** Identifiants des éléments du projet (id -> true). */
+    function projectItemIds() {
+        var ids = {};
+        for (var i = 1; i <= app.project.numItems; i++) ids[app.project.item(i).id] = true;
+        return ids;
+    }
+
+    function layersOf(comp) {
+        var out = [];
+        for (var i = 1; i <= comp.numLayers; i++) out.push(comp.layer(i));
+        return out;
+    }
+
+    /** Nom d'un calque PSD d'après son métrage « <nom>/<fichier> » (After nomme ainsi le métrage d'un PSD en
+     *  calques ; coupé au DERNIER « / »), ou null : pas un métrage de ce fichier. */
+    function psdLayerName(layer, fileName) {
+        var src = null;
+        try { src = layer.source; } catch (e) { src = null; }
+        if (!src || !(src instanceof FootageItem)) return null;
+        var n = String(src.name), cut = n.lastIndexOf('/');
+        if (cut < 0 || n.substring(cut + 1).toLowerCase() !== fileName.toLowerCase()) return null;
+        return n.substring(0, cut);
+    }
+
+    /**
+     * Parcours en profondeur de la compo importée, calque 1 en premier, en descendant à sa place dans chaque
+     * précompo créée par cet import (created : id -> true). Renvoie les compos dans l'ordre du parcours :
+     * [{ comp, matches: [{ id, name, nth }] }], un calque de métrage du PSD recevant son rang parmi ceux de
+     * même nom dans tout le parcours (les précompos, ou groupes, ne comptent pas). Rangs fixés avant tout
+     * remplacement : ils ne bougent plus ensuite.
+     */
+    function walkImport(root, created, fileName) {
+        var plan = [], counts = {}, seen = {};
+        function visit(comp) {
+            seen[comp.id] = true;
+            var entry = { comp: comp, matches: [] };
+            plan.push(entry);
+            for (var i = 1; i <= comp.numLayers; i++) {
+                var layer = comp.layer(i), src = null;
+                try { src = layer.source; } catch (e) { src = null; }
+                if (src instanceof CompItem) {
+                    if (created[src.id] && !seen[src.id]) visit(src);
+                    continue;
+                }
+                var name = psdLayerName(layer, fileName);
+                if (name === null) continue;
+                var key = 'k' + name, nth = counts.hasOwnProperty(key) ? counts[key] : 0;
+                counts[key] = nth + 1;
+                entry.matches.push({ id: S.ae.layerId(layer), name: name, nth: nth });
+            }
+        }
+        visit(root);
+        return plan;
+    }
+
+    function shapeKey(name, nth) { return 'k' + nth + ':' + name; }
+
+    /**
+     * Importe un PSD en compo (calques rognés), range la compo et son dossier « N Calques » dans 02_ASSET,
+     * puis dans l'ordre : formes, textes, libellés. Chaque compo du parcours est ouverte dans le viewer avant
+     * ce qui passe par un menu (app.executeCommand agit sur la compo du viewer). Lève une erreur si le PSD
+     * n'a pas pu être importé ou traité (l'appelant le compte illisible). tally reçoit les formes, textes et
+     * pannes de forme ; ctx.asset garde le dossier 02_ASSET une fois trouvé.
+     */
+    function importOne(item, ctx, rules, tally) {
+        var before = projectItemIds(), i;
+        var file = new File(String(item.path));
+        var options = new ImportOptions(file);
+        if (!options.canImportAs(ImportAsType.COMP_CROPPED_LAYERS)) throw new Error('Import en composition impossible : ' + file.fsName);
+        options.importAs = ImportAsType.COMP_CROPPED_LAYERS;
+        var comp = app.project.importFile(options);
+        if (!(comp instanceof CompItem)) throw new Error('Le PSD n\'a pas donné de composition : ' + file.fsName);
+
+        // ce que l'import a créé : compos (le parcours ne descend que dans celles-là) et éléments de la racine à ranger
+        var created = {}, toMove = [];
+        created[comp.id] = true;
+        for (i = 1; i <= app.project.numItems; i++) {
+            var it = app.project.item(i);
+            if (before[it.id]) continue;
+            if (it instanceof CompItem) created[it.id] = true;
+            if (isRootItem(it)) toMove.push(it);
+        }
+        if (!ctx.asset) ctx.asset = projectAssetFolder();
+        for (i = 0; i < toMove.length; i++) toMove[i].parentFolder = ctx.asset;
+
+        var fileName = String(file.displayName || File.decode(file.name));
+        var plan = walkImport(comp, created, fileName);
+
+        var shapes = {}, list = (item.shapes && typeof item.shapes.length === 'number') ? item.shapes : [];
+        for (i = 0; i < list.length; i++) {
+            if (list[i] && list[i].match) shapes[shapeKey(list[i].match.name, list[i].match.nth)] = list[i];
+        }
+        var p, m;
+        for (p = 0; p < plan.length; p++) {          // formes d'abord : les index des calques ne bougent pas
+            var opened = false;
+            for (m = 0; m < plan[p].matches.length; m++) {
+                var match = plan[p].matches[m], shape = shapes[shapeKey(match.name, match.nth)];
+                if (!shape) continue;
+                var layer = S.ae.findLayerById(plan[p].comp, match.id);
+                if (!layer) continue;
+                if (!opened) { plan[p].comp.openInViewer(); opened = true; }
+                if (replaceWithShape(plan[p].comp, layer, shape)) tally.shapes++;
+                else if (lastFailure) tally.failed++;
+            }
+        }
+        var toolbox = S.getTool('toolbox'), labels = S.getTool('labels');
+        for (p = 0; p < plan.length; p++) {
+            if (plan[p].matches.length === 0 || !toolbox) continue;
+            plan[p].comp.openInViewer();
+            tally.texts += toolbox._core.convertTextsIn(plan[p].comp, layersOf(plan[p].comp), false).done;
+        }
+        for (p = 0; p < plan.length && labels; p++) labels._core.labelLayers(layersOf(plan[p].comp), rules);
+        return { name: comp.name, compId: comp.id };
+    }
+
+    // ------------------------------------------------------------------------
     //  API
     // ------------------------------------------------------------------------
 
@@ -599,6 +743,50 @@
         // Folder.selectDialog(invite) n'a pas de dossier de départ : il passe par folder.selectDlg(invite)
         var picked = start ? start.selectDlg(PICK_PROMPT) : Folder.selectDialog(PICK_PROMPT);
         return { folder: picked ? picked.fsName : null };
+    };
+
+    /**
+     * importBatch({ items: [{ path, shapes: Shape[] | null, error? }], rules }) : importe les PSD (voir importOne),
+     * dans un seul groupe d'annulation. Un item avec error, sans chemin, ou dont le traitement lève une erreur
+     * compte comme PSD illisible ; le lot continue. La compo active au départ est rouverte à la fin.
+     * -> { imported: [{ name, compId }], status }
+     */
+    api.importBatch = function (args) {
+        var items = (args && args.items && typeof args.items.length === 'number') ? args.items : [];
+        var rules = args ? args.rules : null;
+        var imported = [], tally = { shapes: 0, texts: 0, failed: 0 }, unreadable = 0, valid = [], i;
+        for (i = 0; i < items.length; i++) {
+            if (items[i] && !items[i].error && items[i].path) valid.push(items[i]);
+            else unreadable++;
+        }
+        if (valid.length > 0) {
+            var active = app.project.activeItem, activeId = (active instanceof CompItem) ? active.id : null;
+            var ctx = { asset: null };
+            try {
+                S.ae.undo(UNDO_NAME, function () {
+                    for (var k = 0; k < valid.length; k++) {
+                        var mine = { shapes: 0, texts: 0, failed: 0 };
+                        try {
+                            imported.push(importOne(valid[k], ctx, rules, mine));
+                            tally.shapes += mine.shapes;
+                            tally.texts += mine.texts;
+                            tally.failed += mine.failed;
+                        } catch (e) {
+                            unreadable++;
+                        }
+                    }
+                });
+            } finally {
+                var back = (activeId !== null) ? S.ae.findCompById(activeId) : null;
+                if (back) { try { back.openInViewer(); } catch (e2) { /* compo disparue */ } }
+            }
+        }
+        var text = S.plural(imported.length, 'PSD importé', 'PSD importés') + ' · ' +
+            S.plural(tally.texts, 'texte', 'textes') + ' · ' + S.plural(tally.shapes, 'forme', 'formes');
+        if (unreadable > 0) text += ' · ' + unreadable + ' PSD illisible(s)';
+        if (tally.failed > 0) text += ' · ' + tally.failed + ' forme(s) en erreur';
+        if (valid.length > 0) text += ' · Ctrl+Z pour annuler';
+        return { imported: imported, status: status(text, (unreadable > 0 || tally.failed > 0) ? 'warn' : 'ok') };
     };
 
     api._core = {

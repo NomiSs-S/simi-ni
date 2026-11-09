@@ -371,6 +371,12 @@ class FakeComp extends CompItem {
         fs.writeFileSync(file.fsName, pngHeader(this.width, this.height));
     }
     get numLayers() { return this.layers.length; }
+    /** Ouvre la comp dans le viewer : elle devient l'élément actif, celui sur lequel agit app.executeCommand. */
+    openInViewer() {
+        app.project.activeItem = this;
+        app.viewerOpens.push(this.id);
+        return null;
+    }
     layer(i) {
         if (i < 1 || i > this.layers.length) throw new Error('Layer index out of range: ' + i);
         return refOf(this.layers[i - 1], this);
@@ -476,11 +482,89 @@ function makePreferences() {
     };
 }
 
+/** Liste des éléments du projet : un tableau qui sait aussi `addFolder(nom)` (dossier à la racine). */
+function itemList(arr) {
+    Object.defineProperty(arr, 'addFolder', {
+        value(name) { const f = new FolderItem(String(name), null); this.push(f); return f; },
+        enumerable: false, configurable: true,
+    });
+    return arr;
+}
+
+/** Types d'import (ImportAsType) ; valeurs arbitraires, seuls les noms comptent. */
+const ImportAsType = { FOOTAGE: 3612, COMP: 3613, COMP_CROPPED_LAYERS: 3614, PROJECT: 3615 };
+
+/** new ImportOptions(file) : importAs choisit la nature de l'import ; un PSD s'importe en métrage ou en compo. */
+class ImportOptions {
+    constructor(file) {
+        this.file = file || null;
+        this.importAs = ImportAsType.FOOTAGE;
+    }
+    canImportAs(type) {
+        if (type === ImportAsType.FOOTAGE) return !!this.file;
+        if (type === ImportAsType.COMP || type === ImportAsType.COMP_CROPPED_LAYERS) return !!this.file && /\.psd$/i.test(this.file.name);
+        return false;
+    }
+}
+
+/** Recette d'import d'un PSD, par défaut : compo « <nom> » > précompo « <nom> » > Rectangle 1, PourQUOI ??? (texte), Calque 0. */
+function defaultRecipe(base) {
+    return { layers: [{ name: base, group: { layers: [{ name: 'Rectangle 1' }, { name: 'PourQUOI ???', psdText: 'PourQUOI ???' }, { name: 'Calque 0' }] } }] };
+}
+
+/**
+ * app.project.importFile(ImportOptions). En compo (COMP, COMP_CROPPED_LAYERS), fabrique d'après la recette
+ * `app.importRecipes[chemin]` (défaut : defaultRecipe) : une compo « <nom> », un dossier « <nom> Calques » qui
+ * range les métrages (« <calque>/<fichier>.psd », source = le PSD) et les précompos des groupes. Recette :
+ *  { throws: 'message' }  -> After lève cette erreur ;
+ *  { comp?: nom, layers: [calque] } avec calque = { name, group?: { layers }, psdText?, locked?, from? } :
+ *  group = précompo des calques donnés ; psdText = calque texte du PSD ; from = autre fichier pour le métrage.
+ * Les calques sont donnés du haut vers le bas. Renvoie la compo (ou un métrage en import FOOTAGE).
+ */
+function importFile(opts) {
+    if (!opts || !opts.file) throw new Error('Unable to import: no file');
+    const file = opts.file, fileName = file.name, base = fileName.replace(/\.[^.]*$/, '');
+    const recipe = app.importRecipes[file.fsName] || defaultRecipe(base);
+    if (recipe.throws) throw new Error(recipe.throws);
+    if (opts.importAs !== ImportAsType.COMP && opts.importAs !== ImportAsType.COMP_CROPPED_LAYERS) {
+        const f = new FootageItem(fileName, new FileSource(file, true));
+        app.project.items.push(f);
+        return f;
+    }
+    const calques = new FolderItem(base + ' Calques', null);
+    app.project.items.push(calques);
+    const fill = (comp, layers) => {
+        for (const spec of layers) {
+            const extra = {};
+            if (spec.psdText !== undefined) extra.psdText = spec.psdText;
+            if (spec.locked) extra.locked = true;
+            if (spec.group) {
+                const sub = new FakeComp(nextId++, spec.name, { parentFolder: calques });
+                fill(sub, spec.group.layers);
+                app.project.items.push(sub);
+                comp.addLayer(spec.name, Object.assign({ source: sub }, extra));
+            } else {
+                const from = spec.from ? new FakeFile(path.join(path.dirname(file.fsName), spec.from)) : file;
+                const footage = new FootageItem(spec.name + '/' + from.name, new FileSource(from, true), { parentFolder: calques });
+                app.project.items.push(footage);
+                comp.addLayer(spec.name, Object.assign({ source: footage }, extra));
+            }
+        }
+    };
+    const comp = new FakeComp(nextId++, recipe.comp || base);
+    fill(comp, recipe.layers);
+    app.project.items.push(comp);
+    return comp;
+}
+
 const app = {
     // project.item(i) commence à 1, comme dans ExtendScript
     project: {
         activeItem: null,
-        items: [],
+        _items: itemList([]),
+        get items() { return this._items; },
+        set items(v) { this._items = itemList(v); },
+        importFile,
         get numItems() { return this.items.length; },
         item(i) { return this.items[i - 1]; },
         /** Éléments sélectionnés dans le panneau Projet. */
@@ -493,6 +577,8 @@ const app = {
     undoDepth: 0,
     undoGroups: [],
     commands: [],          // identifiants passés à executeCommand
+    importRecipes: {},     // chemin du PSD -> recette de importFile (voir importFile)
+    viewerOpens: [],       // id des comps ouvertes par openInViewer, dans l'ordre
     menuNames: MENU_COMMANDS,
     beginUndoGroup(name) { this.undoDepth++; this.undoGroups.push(name); },
     endUndoGroup() { this.undoDepth--; },
@@ -525,6 +611,8 @@ const app = {
         this.undoDepth = 0;
         this.undoGroups = [];
         this.commands = [];
+        this.importRecipes = {};
+        this.viewerOpens = [];
         this.menuNames = MENU_COMMANDS;
         FakeFolder.selectResult = null;
         FakeFolder.selectCalls = [];
@@ -629,7 +717,7 @@ function createSandbox() {
         app, CompItem, File: FakeFile, Folder: FakeFolder, alerts: [],
         AVLayer: LayerRef, CameraLayer: CameraLayerRef, LightLayer: LightLayerRef,
         TextLayer: TextLayerRef, ShapeLayer: ShapeLayerRef,
-        FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource,
+        FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
         KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType,
         PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode,
     };
@@ -651,6 +739,6 @@ function createSandbox() {
 
 module.exports = {
     BlendingMode, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
-    FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource,
+    FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
     KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType, PropertyType: P.PropertyType,
 };

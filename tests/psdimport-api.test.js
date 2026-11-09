@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { loadHost, callHost, app } = require('./helpers');
-const { FootageItem, FileSource, FakeFile, FakeFolder, FakeComp, BlendingMode } = require('./fake-ae');
+const { FootageItem, FileSource, FakeFile, FakeFolder, FakeComp, BlendingMode, CompItem, FolderItem } = require('./fake-ae');
 
 const MENU_COMMANDS_DEFAULT = app.menuNames;   // commandes d'un After Effects en anglais (remises avant chaque scène)
 
@@ -689,5 +689,208 @@ module.exports = function (test) {
             assert.ok(s.run(shape), code);
             assert.strictEqual(s.comp.layer(2).blendingMode, BlendingMode[mode], code);
         }
+    });
+
+    // ------------------------------------------------------------------------
+    //  importBatch : import du lot (compo, formes, textes, libellés), sur le faux importFile
+    // ------------------------------------------------------------------------
+
+    const PSD_A = path.join(os.tmpdir(), 'siming-import-test', '1.psd');
+    const PSD_B = path.join(os.tmpdir(), 'siming-import-test', '2.psd');
+    const RULES = { words: [], types: { shape: 5, text: 6, precomp: 7, image: 8 } };
+    const TEXTS_ONLY = { 'Convert to Editable Text': 3799 };   // After sans les menus de styles de calque
+
+    /** Projet avec une compo « Avant » active ; `importRecipes` fabrique la compo importée de chaque chemin
+     *  (par défaut : compo « <nom> » > précompo « <nom> » > Rectangle 1, PourQUOI ???, Calque 0). */
+    function importScene() {
+        const { call } = host();
+        app.undoGroups = [];
+        app.commands = [];
+        const before = new FakeComp(50, 'Avant');
+        app.project.items.push(before);
+        app.project.activeItem = before;
+        return { call, before };
+    }
+    const itemById = (id) => app.project.items.filter((it) => it.id === id)[0];
+    const folders = (name) => app.project.items.filter((it) => it instanceof FolderItem && it.name === name);
+    const kinds = (comp) => comp.layers.map((s) => s.kind);
+    const fillOf = (layer) => plain(itemOf(layer, 1, 'ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color').value);
+
+    test('Import PSD : importBatch importe la compo, remplace la forme, convertit le texte, pose les libellés, un seul groupe d\'annulation', () => {
+        const { call, before } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · Ctrl+Z pour annuler', level: 'ok' });
+        assert.deepStrictEqual(app.undoGroups, ['Boîte à outils : importer les PSD']);
+        assert.strictEqual(app.undoDepth, 0);
+        assert.strictEqual(r.imported.length, 1);
+        assert.strictEqual(r.imported[0].name, '1');
+        const outer = itemById(r.imported[0].compId);
+        assert.ok(outer instanceof CompItem);
+        const inner = outer.layers[0].source;
+        assert.ok(inner instanceof CompItem && inner.id !== outer.id, 'la précompo du groupe');
+        assert.deepStrictEqual(inner.layers.map((s) => s.name), ['Rectangle 1', 'PourQUOI ???', 'Calque 0']);
+        assert.deepStrictEqual(kinds(inner), ['shape', 'text', 'av']);
+        assert.strictEqual(inner.layers[1].text, 'PourQUOI ???');
+        // libellés d'après les règles, sur tous les calques des compos importées
+        assert.deepStrictEqual(inner.layers.map((s) => s.label), [5, 6, 8]);
+        assert.strictEqual(outer.layers[0].label, 7);
+        // panneau Projet : dossier 02_ASSET créé à la racine, compo et dossier « 1 Calques » dedans
+        const asset = folders('02_ASSET');
+        assert.strictEqual(asset.length, 1);
+        assert.strictEqual(asset[0].parentFolder, null, 'à la racine');
+        assert.strictEqual(outer.parentFolder, asset[0]);
+        assert.strictEqual(folders('1 Calques').length, 1);
+        assert.strictEqual(folders('1 Calques')[0].parentFolder, asset[0]);
+        // la compo active d'origine est rouverte
+        assert.strictEqual(app.project.activeItem, before);
+        assert.ok(app.viewerOpens.indexOf(inner.id) >= 0, 'les textes se convertissent dans la compo ouverte dans le viewer');
+        assert.strictEqual(before.layers.length, 0, 'rien n\'a été fait dans la compo qui était active');
+    });
+
+    test('Import PSD : importBatch, sans forme (shapes null) les textes et libellés se font quand même', () => {
+        const { call } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: null }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 1 texte · 0 formes · Ctrl+Z pour annuler');
+        const inner = itemById(r.imported[0].compId).layers[0].source;
+        assert.deepStrictEqual(kinds(inner), ['av', 'text', 'av']);
+        assert.deepStrictEqual(inner.layers.map((s) => s.label), [8, 6, 8]);
+    });
+
+    test('Import PSD : importBatch, un item avec error compte comme PSD illisible, statut en avertissement', () => {
+        const { call } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_B, shapes: null, error: 'PSD illisible' }, { path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible(s) · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepStrictEqual(r.imported.map((i) => i.name), ['1']);
+        assert.deepStrictEqual(app.undoGroups, ['Boîte à outils : importer les PSD']);
+    });
+
+    test('Import PSD : importBatch, tous illisibles -> rien dans le projet, pas de groupe d\'annulation, pas de Ctrl+Z', () => {
+        const { call, before } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: null, error: 'x' }, { shapes: null }], rules: RULES });
+        assert.deepStrictEqual(r.status, { text: '0 PSD importés · 0 textes · 0 formes · 2 PSD illisible(s)', level: 'warn' });
+        assert.deepStrictEqual(r.imported, []);
+        assert.deepStrictEqual(app.undoGroups, []);
+        assert.strictEqual(folders('02_ASSET').length, 0);
+        assert.strictEqual(app.project.numItems, 1);
+        assert.strictEqual(app.project.activeItem, before);
+        assert.deepStrictEqual(call('importBatch', { items: [], rules: RULES }).status, { text: '0 PSD importés · 0 textes · 0 formes', level: 'ok' });
+    });
+
+    test('Import PSD : importBatch, une exception d\'After sur un PSD le compte illisible et le lot continue', () => {
+        const { call, before } = importScene();
+        app.importRecipes[PSD_A] = { throws: 'File format not supported' };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: null }, { path: PSD_B, shapes: [shapeOf()] }], rules: RULES });
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible(s) · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepStrictEqual(r.imported.map((i) => i.name), ['2']);
+        assert.strictEqual(app.undoDepth, 0, 'groupe d\'annulation fermé');
+        assert.strictEqual(app.project.activeItem, before);
+    });
+
+    test('Import PSD : importBatch, deux PSD s\'additionnent et partagent un seul dossier 02_ASSET', () => {
+        const { call } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }, { path: PSD_B, shapes: [shapeOf()] }], rules: RULES });
+        assert.strictEqual(r.status.text, '2 PSD importés · 2 textes · 2 formes · Ctrl+Z pour annuler');
+        assert.deepStrictEqual(r.imported.map((i) => i.name), ['1', '2']);
+        assert.strictEqual(folders('02_ASSET').length, 1);
+        assert.ok(r.imported.every((i) => itemById(i.compId).parentFolder === folders('02_ASSET')[0]));
+        assert.deepStrictEqual(app.undoGroups, ['Boîte à outils : importer les PSD']);
+    });
+
+    test('Import PSD : importBatch, rang nth dans le parcours en profondeur (précompo à sa place, autre fichier et groupes non comptés)', () => {
+        const { call } = importScene();
+        app.importRecipes[PSD_A] = { layers: [
+            { name: 'Rectangle 1' },                                                       // rang 0
+            { name: 'Groupe', group: { layers: [{ name: 'Rectangle 1' }, { name: 'Fond' }] } },   // son Rectangle 1 : rang 1
+            { name: 'Rectangle 1', from: 'autre.psd' },                                   // autre fichier : pas compté
+            { name: 'Rectangle 1' },                                                       // rang 2
+        ] };
+        const red = { type: 'solid', color: [1, 0, 0] }, green = { type: 'solid', color: [0, 1, 0] };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [
+            shapeOf({ match: { name: 'Rectangle 1', nth: 1 }, fill: green }),
+            shapeOf({ match: { name: 'Rectangle 1', nth: 2 }, fill: red }),
+        ] }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 0 textes · 2 formes · Ctrl+Z pour annuler');
+        const outer = itemById(r.imported[0].compId);
+        const inner = outer.layers[1].source;
+        assert.deepStrictEqual(kinds(outer), ['av', 'av', 'av', 'shape']);
+        assert.deepStrictEqual(kinds(inner), ['shape', 'av']);
+        assert.deepStrictEqual(fillOf(inner.layer(1)), [0, 1, 0, 1]);
+        assert.deepStrictEqual(fillOf(outer.layer(4)), [1, 0, 0, 1]);
+        assert.strictEqual(outer.layers[2].name, 'Rectangle 1', 'celui d\'un autre fichier est resté');
+    });
+
+    test('Import PSD : importBatch, le nom du métrage est coupé au DERNIER « / »', () => {
+        const { call } = importScene();
+        app.importRecipes[PSD_A] = { layers: [{ name: 'A/B' }, { name: 'A/B' }] };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf({ match: { name: 'A/B', nth: 1 } })] }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 0 textes · 1 forme · Ctrl+Z pour annuler');
+        assert.deepStrictEqual(kinds(itemById(r.imported[0].compId)), ['av', 'shape']);
+    });
+
+    test('Import PSD : importBatch, refus voulu jamais cité, panne imprévue comptée « forme(s) en erreur » (calque PSD gardé)', () => {
+        const refusal = importScene();
+        const gradient = shapeOf({ fill: { type: 'gradient' } });
+        const a = refusal.call('importBatch', { items: [{ path: PSD_A, shapes: [gradient] }], rules: RULES });
+        assert.deepStrictEqual(a.status, { text: '1 PSD importé · 1 texte · 0 formes · Ctrl+Z pour annuler', level: 'ok' });
+
+        app.reset();
+        const { call } = importScene();
+        app.menuNames = TEXTS_ONLY;      // pas de menu de styles : panne systématique de la forme à styles
+        const b = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf({ styles: [styleGlow()] })] }], rules: RULES });
+        assert.deepStrictEqual(b.status, { text: '1 PSD importé · 1 texte · 0 formes · 1 forme(s) en erreur · Ctrl+Z pour annuler', level: 'warn' });
+        const inner = itemById(b.imported[0].compId).layers[0].source;
+        assert.deepStrictEqual(kinds(inner), ['av', 'text', 'av'], 'le calque PSD reste');
+        // refus et panne mêlés, avec un PSD illisible : l'ordre des morceaux est fixe
+        app.reset();
+        const c = importScene();
+        app.menuNames = TEXTS_ONLY;
+        const m = c.call('importBatch', { items: [{ path: PSD_B, shapes: null, error: 'x' }, { path: PSD_A, shapes: [shapeOf({ styles: [styleGlow()] })] }], rules: RULES });
+        assert.strictEqual(m.status.text, '1 PSD importé · 1 texte · 0 formes · 1 PSD illisible(s) · 1 forme(s) en erreur · Ctrl+Z pour annuler');
+    });
+
+    test('Import PSD : importBatch, dossier 02_ASSET : celui de la racine d\'abord, puis n\'importe où, sinon créé à la racine', () => {
+        const rootAsset = new FolderItem('02_ASSET');
+        const divers = new FolderItem('Divers');
+        const nested = new FolderItem('02_ASSET', divers);
+        // les deux existent : celui de la racine
+        const both = importScene();
+        app.project.items.push(divers, nested, rootAsset);
+        const a = both.call('importBatch', { items: [{ path: PSD_A, shapes: null }], rules: RULES });
+        assert.strictEqual(itemById(a.imported[0].compId).parentFolder, rootAsset);
+        assert.strictEqual(folders('02_ASSET').length, 2, 'rien de créé');
+        // seulement l'imbriqué
+        app.reset();
+        const only = importScene();
+        app.project.items.push(divers, nested);
+        const b = only.call('importBatch', { items: [{ path: PSD_A, shapes: null }], rules: RULES });
+        assert.strictEqual(itemById(b.imported[0].compId).parentFolder, nested);
+        assert.strictEqual(folders('02_ASSET').length, 1, 'rien de créé');
+    });
+
+    test('Import PSD : importBatch, sans compo active au départ, ne plante pas', () => {
+        const { call } = importScene();
+        app.project.activeItem = null;
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 1 texte · 1 forme · Ctrl+Z pour annuler');
+    });
+
+    test('Import PSD : importBatch, calque verrouillé : la forme et le texte sont traités comme ailleurs', () => {
+        const { call } = importScene();
+        app.importRecipes[PSD_A] = { layers: [{ name: 'Rectangle 1', locked: true }, { name: 'Titre', psdText: 'Titre' }] };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
+        const outer = itemById(r.imported[0].compId);
+        assert.deepStrictEqual(kinds(outer), ['shape', 'text']);
+        assert.strictEqual(outer.layers[0].locked, true, 'verrou reporté sur la forme');
+        assert.strictEqual(r.status.text, '1 PSD importé · 1 texte · 1 forme · Ctrl+Z pour annuler');
+    });
+
+    test('Import PSD : importBatch, les styles de calque se posent sur la forme dans la compo importée (viewer), pas dans la compo active d\'avant', () => {
+        const { call, before } = importScene();
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf({ styles: [styleGlow()] })] }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 1 texte · 1 forme · Ctrl+Z pour annuler');
+        const inner = itemById(r.imported[0].compId).layers[0].source;
+        assert.strictEqual(lsVal(inner.layer(1), 'outerGlow', 'opacity'), 43);
+        assert.strictEqual(before.layers.length, 0);
+        assert.strictEqual(app.project.activeItem, before);
     });
 };

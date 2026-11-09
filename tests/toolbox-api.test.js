@@ -368,6 +368,30 @@ module.exports = function (test) {
         assert.strictEqual(T5.kind, 'av');
     });
 
+    test('API _core.convertTextsIn : convertit les calques PSD donnés (comp du viewer), sans groupe d\'annulation ; verrouillés cités seulement si demandé', () => {
+        const r = rig();
+        const comp = r.comp;
+        const psd = (name) => footage(name + '/maquette.psd');
+        const T1 = comp.addLayer('Titre', { source: psd('Titre'), psdText: 'Mon titre' });
+        const IM = comp.addLayer('Photo', { source: psd('Photo') });
+        const T2 = comp.addLayer('Crédit', { source: psd('Crédit'), psdText: 'Crédit', locked: true });
+        const { sandbox } = host();
+        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const pool = () => comp.layers.map((s) => comp.layer(comp.layers.indexOf(s) + 1));
+        const rep = core.convertTextsIn(comp, pool(), false);
+        assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 1, skipped: [] });
+        assert.strictEqual(T1.kind, 'text');
+        assert.strictEqual(IM.kind, 'av');
+        assert.strictEqual(T2.kind, 'av', 'verrouillé : laissé');
+        assert.deepEqual(app.undoGroups, []);
+        assert.deepEqual(comp.selectedLayers, []);
+        assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, pool(), true))), { done: 0, skipped: ['Crédit : calque verrouillé'] });
+        app.menuNames = {};
+        const n = app.commands.length;
+        assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, [comp.layer(comp.layers.indexOf(IM) + 1)], false))), { done: 0, skipped: [] });
+        assert.strictEqual(app.commands.length, n, 'commande introuvable : rien de lancé');
+    });
+
     test('API frame : PNG rendu dans le dossier temporaire, état, copie par system.callSystem, préférence d\'écriture', () => {
         const r = rig();
         r.comp.time = 2;
