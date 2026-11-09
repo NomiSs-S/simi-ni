@@ -182,7 +182,8 @@ module.exports = function (test) {
     const setState = (st, matchName, v) => { st.transform.children.find((c) => c.matchName === matchName).value = v; };
 
     /** Comp 1920 × 1080 : « Haut », le calque PSD « Rectangle 1 » (index 2, ancre [430.5, 102.5],
-     *  position [1189.5, 374.5] sauf `pos`), « Bas ». `layer` : champs d'état du calque PSD. */
+     *  position [1189.5, 374.5] sauf `pos`, métrage de `size` px, 861 × 205 par défaut = sa boîte), « Bas ».
+     *  `layer` : champs d'état du calque PSD. */
     function psdScene(opts) {
         const o = opts || {};
         const { sandbox } = host();
@@ -192,7 +193,9 @@ module.exports = function (test) {
         const comp = new FakeComp(100, 'PSD', { width: 1920, height: 1080 });
         app.project.activeItem = comp;
         comp.addLayer('Haut');
-        const st = comp.addLayer('Rectangle 1', Object.assign({ startTime: 1, inPoint: 1.5, outPoint: 6 }, o.layer || {}));
+        const size = o.size || [861, 205];
+        const source = new FootageItem('Rectangle 1/1.psd', {}, { width: size[0], height: size[1] });
+        const st = comp.addLayer('Rectangle 1', Object.assign({ startTime: 1, inPoint: 1.5, outPoint: 6, source }, o.layer || {}));
         setState(st, 'ADBE Anchor Point', [430.5, 102.5]);
         setState(st, 'ADBE Position', o.pos || [1189.5, 374.5]);
         if (o.scale) setState(st, 'ADBE Scale', o.scale);
@@ -631,7 +634,7 @@ module.exports = function (test) {
         const cases = [
             [bevelOf({ style: 'inconnu' })], [bevelOf({ technique: 'inconnu' })], [bevelOf({ direction: 'inconnu' })],
             [styleGlow({ kind: 'innerGlow', source: 'inconnu' })], [styleGlow({ technique: 'inconnu' })],
-            [styleGlow({ blend: 'nimporte' })], [styleShadow({ blend: 'Mltp' })], [bevelOf({ shadowBlend: 'nimporte' })], [bevelOf({ blend: 'subtract' })],
+            [styleGlow({ blend: 'nimporte' })], [styleShadow({ blend: 'Zzzz' })], [bevelOf({ shadowBlend: 'nimporte' })], [bevelOf({ blend: 'subtract' })],
             [{ kind: 'stroke', blend: 'normal', color: [0, 0, 0], opacity: 100, size: 3, position: 'inconnu' }],
         ];
         for (const styles of cases) {
@@ -689,6 +692,106 @@ module.exports = function (test) {
             assert.ok(s.run(shape), code);
             assert.strictEqual(s.comp.layer(2).blendingMode, BlendingMode[mode], code);
         }
+    });
+
+    // ---- Revue finale : vrais descripteurs jusqu'à l'hôte, taille du métrage, compo active, limite des angles ----
+
+    test('Import PSD : C1, lueur externe en code Photoshop (Md = Scrn) -> shapes() -> replaceWithShape pose une lueur en SCREEN', () => {
+        const reader = require('../extension/client/js/psd/reader.js');
+        require('../extension/client/js/psd/styles.js');
+        const shapesOf = require('../extension/client/js/psd/shapes.js');
+        const doc = reader.read(fs.readFileSync(path.join(__dirname, 'fixtures/psd/planche-test.psd')));
+        const layer = doc.layers.filter((l) => l.name === 'Rectangle 1')[0];
+        const linear = { _class: 'ShpC', 'Nm  ': 'Linéaire', 'Crv ': [{ _class: 'CrPt', Hrzn: 0, Vrtc: 0 }, { _class: 'CrPt', Hrzn: 255, Vrtc: 255 }] };
+        layer.blocks.lfx2 = { _class: 'null', masterFXSwitch: true, OrGl: {
+            _class: 'OrGl', enab: true, present: true, 'Md  ': { enum: 'BlnM', v: 'Scrn' },
+            'Clr ': { _class: 'RGBC', 'Rd  ': 255, 'Grn ': 255, 'Bl  ': 255 }, Opct: { unit: '#Prc', v: 43 },
+            GlwT: { enum: 'BETE', v: 'SfBL' }, Ckmt: { unit: '#Pxl', v: 0 }, blur: { unit: '#Pxl', v: 29 }, TrnS: linear,
+        } };
+        const shape = shapesOf(doc).filter((s) => s.match.name === 'Rectangle 1')[0];
+        assert.ok(shape, 'forme lue');
+        const { comp, core, run } = psdScene();
+        assert.ok(run(shape), 'forme recréée');
+        assert.strictEqual(core.lastFailure(), null);
+        assert.strictEqual(lsVal(comp.layer(2), 'outerGlow', 'mode2'), BlendingMode.SCREEN);
+        assert.strictEqual(lsVal(comp.layer(2), 'outerGlow', 'opacity'), 43);
+    });
+
+    test('Import PSD : C1, « Rectangle » de 7.psd (lueur en Écran) passe les contrôles de l\'hôte (sauté si le fichier manque)', () => {
+        const REAL = 'E:/SIMON_PRO/STELLANTIS/STELLANTIS_07_BF/02_RESSOURCES/02_ASSET/7.psd';
+        if (!fs.existsSync(REAL)) return;
+        const reader = require('../extension/client/js/psd/reader.js');
+        require('../extension/client/js/psd/styles.js');
+        const shapesOf = require('../extension/client/js/psd/shapes.js');
+        const shape = shapesOf(reader.read(fs.readFileSync(REAL))).filter((s) => s.match.name === 'Rectangle ')[0];
+        assert.ok(shape, 'forme lue');
+        assert.deepStrictEqual(shape.styles.map((st) => [st.kind, st.blend]), [['outerGlow', 'screen']]);
+        const { comp, core, run } = psdScene({ size: [shape.box.right - shape.box.left, shape.box.bottom - shape.box.top] });
+        assert.ok(run(shape), 'non refusé');
+        assert.strictEqual(core.lastFailure(), null);
+        assert.strictEqual(lsVal(comp.layer(2), 'outerGlow', 'mode2'), BlendingMode.SCREEN);
+    });
+
+    test('Import PSD : I4, métrage d\'une autre taille que la boîte du PSD -> panne visible, calque PSD gardé ; 1 px toléré', () => {
+        for (const size of [[900, 205], [861, 240], [863, 205]]) {
+            const { comp, st, core, run } = psdScene({ size });
+            assert.strictEqual(run(shapeOf()), null, JSON.stringify(size));
+            const f = core.lastFailure();
+            assert.ok(f && f.name === 'Mismatch' && /boîte/.test(f.message), JSON.stringify(f));
+            assert.strictEqual(comp.numLayers, 3, 'rien de créé');
+            assert.strictEqual(comp.layers[1], st);
+        }
+        for (const size of [[862, 204], [860, 206]]) {
+            const { core, run } = psdScene({ size });
+            assert.ok(run(shapeOf()), 'anticrénelage : ' + JSON.stringify(size));
+            assert.strictEqual(core.lastFailure(), null);
+        }
+        // pas un métrage (source absente) : panne aussi
+        const { core, run } = psdScene({ layer: { source: null } });
+        assert.strictEqual(run(shapeOf()), null);
+        assert.strictEqual(core.lastFailure().name, 'Mismatch');
+    });
+
+    test('Import PSD : I4, importBatch, métrage plus grand que la boîte (styles fusionnés par After) -> « forme en erreur »', () => {
+        const { call } = importScene();
+        app.importRecipes[PSD_A] = { layers: [{ name: 'Rectangle 1', size: [1021, 365] }] };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
+        assert.strictEqual(r.status.text, '1 PSD importé · 0 textes · 0 formes · 1 forme en erreur · Ctrl+Z pour annuler');
+        assert.deepStrictEqual(kinds(itemById(r.imported[0].compId)), ['av'], 'le calque PSD reste');
+    });
+
+    test('Import PSD : I5, compo restée hors du viewer -> PSD illisible, rien lancé, la compo active d\'avant intacte', () => {
+        const real = FakeComp.prototype.openInViewer;
+        FakeComp.prototype.openInViewer = function () { app.viewerOpens.push(this.id); return null; };   // le viewer ne change pas
+        try {
+            const { call, before } = importScene();
+            before.addLayer('Animé', { psdText: 'Animé' });
+            before.select(before.layers[0]);
+            const r = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf({ styles: [styleGlow()] })] }], rules: RULES });
+            assert.deepStrictEqual(r.status, { text: '0 PSD importés · 0 textes · 0 formes · 1 PSD illisible · Ctrl+Z pour annuler', level: 'warn' });
+            assert.deepStrictEqual(app.commands, [], 'aucune commande de menu');
+            assert.deepStrictEqual(kinds(before), ['av'], 'compo d\'avant intacte');
+            assert.deepStrictEqual(app.project.items.map((it) => it.name), ['Avant'], 'import retiré');
+        } finally {
+            FakeComp.prototype.openInViewer = real;
+        }
+    });
+
+    test('Import PSD : I5, applyStyles refuse de lancer un menu si la compo active n\'est pas celle du calque', () => {
+        const { comp, st, core, run } = psdScene();
+        const other = new FakeComp(77, 'Autre');
+        app.project.activeItem = other;
+        assert.strictEqual(run(shapeOf({ styles: [styleGlow()] })), null);
+        assert.ok(core.lastFailure(), 'panne visible');
+        assert.deepStrictEqual(app.commands, []);
+        assert.strictEqual(comp.layers[1], st);
+        assert.strictEqual(comp.numLayers, 3);
+    });
+
+    test('Import PSD : M6, limite des angles du contour reprise du PSD', () => {
+        const { comp, run } = psdScene();
+        assert.ok(run(shapeOf({ stroke: { width: 2, color: [1, 0.5, 0], align: 'center', miterLimit: 4 } })));
+        assert.strictEqual(itemOf(comp.layer(2), 1, 'ADBE Vector Graphic - Stroke').property('ADBE Vector Stroke Miter Limit').value, 4);
     });
 
     // ------------------------------------------------------------------------
@@ -759,7 +862,7 @@ module.exports = function (test) {
     test('Import PSD : importBatch, un item avec error compte comme PSD illisible, statut en avertissement', () => {
         const { call } = importScene();
         const r = call('importBatch', { items: [{ path: PSD_B, shapes: null, error: 'PSD illisible' }, { path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
-        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible(s) · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible · Ctrl+Z pour annuler', level: 'warn' });
         assert.deepStrictEqual(r.imported.map((i) => i.name), ['1']);
         assert.deepStrictEqual(app.undoGroups, ['Boîte à outils : importer les PSD']);
     });
@@ -767,7 +870,7 @@ module.exports = function (test) {
     test('Import PSD : importBatch, tous illisibles -> rien dans le projet, pas de groupe d\'annulation, pas de Ctrl+Z', () => {
         const { call, before } = importScene();
         const r = call('importBatch', { items: [{ path: PSD_A, shapes: null, error: 'x' }, { shapes: null }], rules: RULES });
-        assert.deepStrictEqual(r.status, { text: '0 PSD importés · 0 textes · 0 formes · 2 PSD illisible(s)', level: 'warn' });
+        assert.deepStrictEqual(r.status, { text: '0 PSD importés · 0 textes · 0 formes · 2 PSD illisibles', level: 'warn' });
         assert.deepStrictEqual(r.imported, []);
         assert.deepStrictEqual(app.undoGroups, []);
         assert.strictEqual(folders('02_ASSET').length, 0);
@@ -780,7 +883,7 @@ module.exports = function (test) {
         const { call, before } = importScene();
         app.importRecipes[PSD_A] = { throws: 'File format not supported' };
         const r = call('importBatch', { items: [{ path: PSD_A, shapes: null }, { path: PSD_B, shapes: [shapeOf()] }], rules: RULES });
-        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible(s) · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible · Ctrl+Z pour annuler', level: 'warn' });
         assert.deepStrictEqual(r.imported.map((i) => i.name), ['2']);
         assert.strictEqual(app.undoDepth, 0, 'groupe d\'annulation fermé');
         assert.strictEqual(app.project.activeItem, before);
@@ -845,7 +948,7 @@ module.exports = function (test) {
         const c = importScene();
         app.menuNames = TEXTS_ONLY;
         const m = c.call('importBatch', { items: [{ path: PSD_B, shapes: null, error: 'x' }, { path: PSD_A, shapes: [shapeOf({ styles: [styleGlow()] })] }], rules: RULES });
-        assert.strictEqual(m.status.text, '1 PSD importé · 1 texte · 0 formes · 1 PSD illisible(s) · 1 forme en erreur · Ctrl+Z pour annuler');
+        assert.strictEqual(m.status.text, '1 PSD importé · 1 texte · 0 formes · 1 PSD illisible · 1 forme en erreur · Ctrl+Z pour annuler');
     });
 
     test('Import PSD : importBatch, dossier 02_ASSET : celui de la racine d\'abord, puis n\'importe où, sinon créé à la racine', () => {
@@ -901,7 +1004,7 @@ module.exports = function (test) {
         assert.deepStrictEqual(one.status, { text: '1 PSD importé · 0 textes · 1 forme · textes non convertis (commande introuvable dans cette langue d\'After Effects) · Ctrl+Z pour annuler', level: 'warn' });
         assert.deepStrictEqual(kinds(itemById(one.imported[0].compId).layers[0].source), ['shape', 'av', 'av']);
         const two = call('importBatch', { items: [{ path: PSD_A, shapes: null }, { path: PSD_B, shapes: null, error: 'x' }, { path: PSD_B, shapes: null }], rules: RULES });
-        assert.strictEqual(two.status.text, '2 PSD importés · 0 textes · 0 formes · 1 PSD illisible(s) · textes non convertis (commande introuvable dans cette langue d\'After Effects) · Ctrl+Z pour annuler');
+        assert.strictEqual(two.status.text, '2 PSD importés · 0 textes · 0 formes · 1 PSD illisible · textes non convertis (commande introuvable dans cette langue d\'After Effects) · Ctrl+Z pour annuler');
         // rien à convertir (aucun calque de métrage PSD) : pas de manque signalé
         app.importRecipes[PSD_B] = { layers: [{ name: 'Vide', group: { layers: [] } }] };
         const none = call('importBatch', { items: [{ path: PSD_B, shapes: null }], rules: RULES });
@@ -928,7 +1031,7 @@ module.exports = function (test) {
             // seul PSD : le projet retrouve son état d'avant
             const { call, before } = importScene();
             const alone = call('importBatch', { items: [{ path: PSD_A, shapes: [shapeOf()] }], rules: RULES });
-            assert.deepStrictEqual(alone.status, { text: '0 PSD importés · 0 textes · 0 formes · 1 PSD illisible(s) · Ctrl+Z pour annuler', level: 'warn' });
+            assert.deepStrictEqual(alone.status, { text: '0 PSD importés · 0 textes · 0 formes · 1 PSD illisible · Ctrl+Z pour annuler', level: 'warn' });
             assert.deepStrictEqual(alone.imported, []);
             assert.deepStrictEqual(app.project.items.map((it) => it.name), ['Avant']);
             assert.strictEqual(app.project.activeItem, before);
@@ -937,7 +1040,7 @@ module.exports = function (test) {
             app.reset();
             const s = importScene();
             const both = s.call('importBatch', { items: [{ path: PSD_A, shapes: null }, { path: PSD_B, shapes: [shapeOf()] }], rules: RULES });
-            assert.strictEqual(both.status.text, '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible(s) · Ctrl+Z pour annuler');
+            assert.strictEqual(both.status.text, '1 PSD importé · 1 texte · 1 forme · 1 PSD illisible · Ctrl+Z pour annuler');
             assert.deepStrictEqual(app.project.items.map((it) => it.name).sort(), ['02_ASSET', '2', '2', '2 Calques', 'Avant', 'Calque 0/2.psd', 'PourQUOI ???/2.psd', 'Rectangle 1/2.psd']);
             assert.strictEqual(folders('02_ASSET').length, 1);
             assert.strictEqual(itemById(both.imported[0].compId).parentFolder, folders('02_ASSET')[0]);

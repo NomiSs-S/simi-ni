@@ -49,13 +49,14 @@
     // le calque est refusé en amont (stylesAreBuildable), jamais approché avec les réglages par défaut d'After.
     // La lumière globale n'est jamais utilisée : l'angle (et l'altitude) du style, déjà résolus par shapes.js
     // d'après le document, sont écrits en local et « utiliser l'angle global » est coupé.
-    // Un champ absent du style (layerConceals hors ombre portée…) est sauté. Un mode de fusion inconnu
-    // d'After est sauté. Les valeurs en pixels sont déjà mises à l'échelle (champ `scale`), rien à refaire.
+    // Un champ absent du style (layerConceals hors ombre portée…) est sauté. Les valeurs en pixels sont déjà
+    // mises à l'échelle (champ `scale`), rien à refaire.
     //
-    // NON REPRIS, faute de correspondance sûre : contours (Contour, anticrénelage) de toutes les sortes ;
-    // bevelEmboss : texture ;
-    // gradientOverlay : refusé en amont (voir shapeIsBuildable) ; angle et altitude globaux (le réglage
-    // partagé du calque n'est pas modifié : l'angle est écrit en local).
+    // Contours (courbes) des styles : After n'en a pas ; styles.js refuse en amont tout contour non linéaire,
+    // le satin sans contour linéaire, le biseau à texture ou à contour (le calque reste en PSD). Avec un
+    // contour linéaire, l'anticrénelage est sans effet. gradientOverlay : refusé en amont (voir
+    // shapeIsBuildable). Angle et altitude globaux : le réglage partagé du calque n'est pas modifié, l'angle
+    // est écrit en local.
     var GLOW_TECHNIQUES = { softer: 1, precise: 2 };
     var GLOW_SOURCES = { center: 1, edge: 2 };
     var BEVEL_STYLES = { outer: 1, inner: 2, emboss: 3, pillow: 4, strokeEmboss: 5 };
@@ -275,6 +276,7 @@
     // ------------------------------------------------------------------------
 
     var SCALE_TOLERANCE = 0.01;        // % : un calque PSD est à 100 % (tolérance de lecture)
+    var SIZE_TOLERANCE = 1;            // px : métrage du calque PSD et boîte du JSON (anticrénelage)
     var ROTATION_TOLERANCE = 0.01;     // degrés
 
     // Mode de fusion PSD -> nom dans l'énumération BlendingMode d'After Effects.
@@ -399,14 +401,14 @@
         }
     }
 
-    var PS_MITER_LIMIT = 100;   // limite des angles par défaut de Photoshop (After : 4)
+    var PS_MITER_LIMIT = 100;   // limite des angles par défaut de Photoshop (After : 4), si le JSON n'en donne pas
 
     function addStroke(layer, n, stroke, opacity) {
         var item = addItem(layer, n, 'ADBE Vector Graphic - Stroke');
         item.property('ADBE Vector Stroke Color').setValue([stroke.color[0], stroke.color[1], stroke.color[2], 1]);
         item.property('ADBE Vector Stroke Width').setValue(stroke.width);
         item.property('ADBE Vector Stroke Opacity').setValue(opacity);
-        item.property('ADBE Vector Stroke Miter Limit').setValue(PS_MITER_LIMIT);
+        item.property('ADBE Vector Stroke Miter Limit').setValue(isFiniteNumber(stroke.miterLimit) ? stroke.miterLimit : PS_MITER_LIMIT);
     }
 
     function addFill(layer, n, fill, opacity) {
@@ -418,6 +420,18 @@
     // ------------------------------------------------------------------------
     //  Styles de calque : ajout par le menu, puis valeurs par matchName
     // ------------------------------------------------------------------------
+
+    /** La compo est-elle l'élément actif (celle du visualiseur, sur laquelle agit app.executeCommand) ? */
+    function isActiveComp(comp) {
+        var active = app.project.activeItem;
+        return (active instanceof CompItem) && active.id === comp.id;
+    }
+
+    /** Ouvre la compo dans le visualiseur et vérifie qu'elle y est : sinon erreur, rien n'est lancé. */
+    function focusComp(comp) {
+        comp.openInViewer();
+        if (!isActiveComp(comp)) throw new Error('Compo non active dans le visualiseur : ' + comp.name);
+    }
 
     /** Groupe du style sur le calque (sous « ADBE Layer Styles »), ou null s'il n'y est pas. */
     function styleGroup(layer, group) {
@@ -458,6 +472,8 @@
      */
     function applyStyles(comp, layer, styles) {
         var done = 0, seen = {}, i;
+        // app.executeCommand agit sur la compo active : jamais sur une autre que celle du calque
+        if (!isActiveComp(comp)) throw new Error('Compo non active dans le visualiseur : ' + comp.name);
         var kept = comp.selectedLayers, keptIndexes = [];
         for (i = 0; i < kept.length; i++) keptIndexes.push(kept[i].index);
         try {
@@ -471,6 +487,7 @@
                 if (!id) continue;
                 deselectLayers(comp);
                 layer.selected = true;
+                if (!isActiveComp(comp)) throw new Error('Compo non active dans le visualiseur : ' + comp.name);
                 app.executeCommand(id);
                 var group = styleGroup(layer, def.group);
                 if (!group) continue;
@@ -501,8 +518,10 @@
      *  - un refus voulu, silencieux (calque PSD mis à l'échelle ou tourné, JSON non reproductible :
      *    dégradé (fond ou incrustation), style en double ou inconnu, contour non centré, mode de fusion inconnu,
      *    boîte illisible…) : lastFailure() = null ;
-     *  - une panne imprévue en cours de construction : le calque de forme à demi fait est retiré, le
-     *    calque PSD reste, et lastFailure() = { name, message } (remis à zéro à chaque appel).
+     *  - une panne : le métrage du calque PSD n'a pas la taille de shape.box (à 1 px près : After a pu fusionner
+     *    les styles dans les pixels, ou le JSON est celui d'un autre calque), ou une panne imprévue en cours de
+     *    construction (le calque de forme à demi fait est retiré) ; le calque PSD reste, et
+     *    lastFailure() = { name, message } (remis à zéro à chaque appel).
      *    Les styles de calque (shape.styles) sont posés ici, par le menu : commande introuvable = panne.
      * N'ouvre pas de groupe d'annulation : c'est l'appelant qui le fait.
      */
@@ -513,6 +532,15 @@
         var scale = tr.property('ADBE Scale').value;
         if (Math.abs(scale[0] - 100) > SCALE_TOLERANCE || Math.abs(scale[1] - 100) > SCALE_TOLERANCE) return null;
         if (Math.abs(tr.property('ADBE Rotate Z').value) > ROTATION_TOLERANCE) return null;
+        var src = null;
+        try { src = layer.source; } catch (e0) { src = null; }
+        var boxW = shape.box.right - shape.box.left, boxH = shape.box.bottom - shape.box.top;
+        if (!(src instanceof FootageItem) || !isFiniteNumber(src.width) || !isFiniteNumber(src.height) ||
+                Math.abs(src.width - boxW) > SIZE_TOLERANCE || Math.abs(src.height - boxH) > SIZE_TOLERANCE) {
+            lastFailure = { name: 'Mismatch', message: 'boîte du calque After différente de celle du PSD (' +
+                (src && isFiniteNumber(src.width) ? src.width + ' × ' + src.height : 'pas un métrage') + ' pour ' + boxW + ' × ' + boxH + ')' };
+            return null;
+        }
         var pos = tr.property('ADBE Position').value, anchor = tr.property('ADBE Anchor Point').value;
         var dx = pos[0] - anchor[0] - shape.box.left, dy = pos[1] - anchor[1] - shape.box.top;
         var opacity = tr.property('ADBE Opacity').value;
@@ -662,8 +690,8 @@
     /**
      * Importe un PSD en compo (calques rognés), range la compo et son dossier « N Calques » dans 02_ASSET,
      * puis dans l'ordre : formes, textes, libellés. Chaque compo du parcours est ouverte dans le viewer avant
-     * ce qui passe par un menu (app.executeCommand agit sur la compo du viewer). Lève une erreur si le PSD
-     * n'a pas pu être importé ou traité (l'appelant le compte illisible et retire ce que l'import a créé).
+     * ce qui passe par un menu (app.executeCommand agit sur la compo du viewer), et l'on vérifie qu'elle y est
+     * bien (focusComp) : sinon rien n'est lancé. Lève une erreur si le PSD n'a pas pu être importé ou traité (l'appelant le compte illisible et retire ce que l'import a créé).
      * before : les éléments du projet avant l'import (projectItemIds). tally reçoit les formes, textes, pannes de
      * forme et, si la commande de conversion en texte manque, missing ; ctx.asset garde le dossier 02_ASSET.
      */
@@ -703,7 +731,7 @@
                 if (!shape) continue;
                 var layer = S.ae.findLayerById(plan[p].comp, match.id);
                 if (!layer) continue;
-                if (!opened) { plan[p].comp.openInViewer(); opened = true; }
+                if (!opened) { focusComp(plan[p].comp); opened = true; }
                 if (replaceWithShape(plan[p].comp, layer, shape)) tally.shapes++;
                 else if (lastFailure) tally.failed++;
             }
@@ -711,7 +739,7 @@
         var toolbox = S.getTool('toolbox'), labels = S.getTool('labels');
         for (p = 0; p < plan.length; p++) {
             if (plan[p].matches.length === 0 || !toolbox) continue;
-            plan[p].comp.openInViewer();
+            focusComp(plan[p].comp);
             var converted = toolbox._core.convertTextsIn(plan[p].comp, layersOf(plan[p].comp), false);
             tally.texts += converted.done;
             if (converted.missing) tally.missing = true;
@@ -803,7 +831,7 @@
         }
         var text = S.plural(imported.length, 'PSD importé', 'PSD importés') + ' · ' +
             S.plural(tally.texts, 'texte', 'textes') + ' · ' + S.plural(tally.shapes, 'forme', 'formes');
-        if (unreadable > 0) text += ' · ' + unreadable + ' PSD illisible(s)';
+        if (unreadable > 0) text += ' · ' + S.plural(unreadable, 'PSD illisible', 'PSD illisibles');
         if (tally.failed > 0) text += ' · ' + S.plural(tally.failed, 'forme en erreur', 'formes en erreur');
         if (tally.missing) text += ' · textes non convertis (commande introuvable dans cette langue d\'After Effects)';
         if (valid.length > 0) text += ' · Ctrl+Z pour annuler';

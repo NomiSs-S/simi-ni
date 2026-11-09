@@ -281,7 +281,7 @@ class FolderItem {
     remove() { removeItem(this); }
 }
 
-/** Métrage : mainSource (SolidSource | FileSource | PlaceholderSource), hasVideo, hasAudio. */
+/** Métrage : mainSource (SolidSource | FileSource | PlaceholderSource), hasVideo, hasAudio, width / height (opts). */
 class FootageItem {
     constructor(name, mainSource, opts) {
         const o = opts || {};
@@ -293,6 +293,8 @@ class FootageItem {
         this.parentFolder = o.parentFolder || null;
         this.label = 0;
         this.selected = false;   // panneau Projet
+        if (o.width !== undefined) this.width = o.width;     // taille en pixels (calque d'un PSD : sa boîte)
+        if (o.height !== undefined) this.height = o.height;
     }
     remove() { removeItem(this); }
 }
@@ -520,6 +522,9 @@ class ImportOptions {
     }
 }
 
+/** Taille par défaut d'un métrage de calque PSD importé : la boîte 861 × 205 de « Rectangle 1 » (planche test). */
+const FOOTAGE_SIZE = [861, 205];
+
 /** Recette d'import d'un PSD, par défaut : compo « <nom> » > précompo « <nom> » > Rectangle 1, PourQUOI ??? (texte), Calque 0. */
 function defaultRecipe(base) {
     return { layers: [{ name: base, group: { layers: [{ name: 'Rectangle 1' }, { name: 'PourQUOI ???', psdText: 'PourQUOI ???' }, { name: 'Calque 0' }] } }] };
@@ -530,8 +535,9 @@ function defaultRecipe(base) {
  * `app.importRecipes[chemin]` (défaut : defaultRecipe) : une compo « <nom> », un dossier « <nom> Calques » qui
  * range les métrages (« <calque>/<fichier>.psd », source = le PSD) et les précompos des groupes. Recette :
  *  { throws: 'message' }  -> After lève cette erreur ;
- *  { comp?: nom, layers: [calque] } avec calque = { name, group?: { layers }, psdText?, locked?, from? } :
- *  group = précompo des calques donnés ; psdText = calque texte du PSD ; from = autre fichier pour le métrage.
+ *  { comp?: nom, layers: [calque] } avec calque = { name, group?: { layers }, psdText?, locked?, from?, size? } :
+ *  group = précompo des calques donnés ; psdText = calque texte du PSD ; from = autre fichier pour le métrage ;
+ *  size = [largeur, hauteur] du métrage (défaut FOOTAGE_SIZE : la boîte 861 × 205 de « Rectangle 1 » des tests).
  * Les calques sont donnés du haut vers le bas. Renvoie la compo (ou un métrage en import FOOTAGE).
  */
 function importFile(opts) {
@@ -558,7 +564,8 @@ function importFile(opts) {
                 comp.addLayer(spec.name, Object.assign({ source: sub }, extra));
             } else {
                 const from = spec.from ? new FakeFile(path.join(path.dirname(file.fsName), spec.from)) : file;
-                const footage = new FootageItem(spec.name + '/' + from.name, new FileSource(from, true), { parentFolder: calques });
+                const size = spec.size || FOOTAGE_SIZE;
+                const footage = new FootageItem(spec.name + '/' + from.name, new FileSource(from, true), { parentFolder: calques, width: size[0], height: size[1] });
                 app.project.items.push(footage);
                 comp.addLayer(spec.name, Object.assign({ source: footage }, extra));
             }
