@@ -141,7 +141,7 @@ const LAYER_STYLE_DEFS = {
     innerShadow:  { menu: 'Inner Shadow',         id: 9102, props: ['mode2', 'color', 'opacity', 'useGlobalAngle', 'localLightingAngle', 'distance', 'chokeMatte', 'blur', 'noise'] },
     outerGlow:    { menu: 'Outer Glow',           id: 9103, props: ['mode2', 'color', 'opacity', 'noise', 'glowTechnique', 'chokeMatte', 'blur', 'inputRange', 'shadingNoise'] },
     innerGlow:    { menu: 'Inner Glow',           id: 9104, props: ['mode2', 'color', 'opacity', 'noise', 'glowTechnique', 'innerGlowSource', 'chokeMatte', 'blur', 'inputRange', 'shadingNoise'] },
-    bevelEmboss:  { menu: 'Bevel and Emboss',     id: 9105, props: ['highlightMode', 'highlightColor', 'highlightOpacity', 'shadowMode', 'shadowColor', 'shadowOpacity', 'useGlobalAngle', 'localLightingAngle', 'localLightingAltitude', 'strengthRatio', 'blur', 'softness'] },
+    bevelEmboss:  { menu: 'Bevel and Emboss',     id: 9105, props: ['bevelStyle', 'bevelTechnique', 'bevelDirection', 'highlightMode', 'highlightColor', 'highlightOpacity', 'shadowMode', 'shadowColor', 'shadowOpacity', 'useGlobalAngle', 'localLightingAngle', 'localLightingAltitude', 'strengthRatio', 'blur', 'softness'] },
     chromeFX:     { menu: 'Satin',                id: 9106, props: ['mode2', 'color', 'opacity', 'localLightingAngle', 'distance', 'blur', 'invert'] },
     solidFill:    { menu: 'Color Overlay',        id: 9107, props: ['mode2', 'color', 'opacity'] },
     gradientFill: { menu: 'Gradient Overlay',     id: 9108, props: ['mode2', 'opacity'] },

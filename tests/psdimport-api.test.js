@@ -511,7 +511,7 @@ module.exports = function (test) {
         assert.strictEqual(v('mode2'), BlendingMode.MULTIPLY);
         assert.deepStrictEqual(v('color'), [0, 0.5, 1, 1]);
         assert.strictEqual(v('opacity'), 60);
-        assert.strictEqual(v('useGlobalAngle'), 1);
+        assert.strictEqual(v('useGlobalAngle'), 0, 'angle toujours local');
         assert.strictEqual(v('localLightingAngle'), 120);
         assert.strictEqual(v('distance'), 6);
         assert.strictEqual(v('chokeMatte'), 20);
@@ -602,6 +602,92 @@ module.exports = function (test) {
             assert.deepStrictEqual(app.commands, [], 'rien n\'a été lancé');
             assert.strictEqual(comp.numLayers, 3);
             assert.strictEqual(comp.layers[1], st);
+        }
+    });
+    // ---- Tour de correction 1 : champs de style refusés ou reportés, lumière globale, blend de la forme ----
+
+    const bevelOf = (over) => Object.assign({ kind: 'bevelEmboss', scale: 100, blend: 'screen', color: [1, 1, 1], opacity: 75, shadowBlend: 'multiply',
+        shadowColor: [0, 0, 0], shadowOpacity: 50, style: 'inner', technique: 'smooth', direction: 'up', angle: 120, altitude: 30,
+        useGlobalLight: false, size: 5, depth: 100, soften: 0 }, over || {});
+
+    test('Import PSD : applyStyles, biseautage hors défauts (extérieur, ciseau dur, vers le bas) et lueur interne depuis le centre -> reportés', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        const styles = [bevelOf({ style: 'strokeEmboss', technique: 'chiselHard', direction: 'down' }), styleGlow({ kind: 'innerGlow', source: 'center' })];
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, styles), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'bevelStyle'), 5);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'bevelTechnique'), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'bevelDirection'), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'innerGlow', 'innerGlowSource'), 1);
+        // valeurs par défaut de Photoshop
+        const b = styleScene();
+        assert.strictEqual(b.core.applyStyles(b.comp, b.shapeLayer, [bevelOf({ style: 'outer' }), styleGlow({ kind: 'innerGlow', source: 'edge' })]), 2);
+        assert.strictEqual(lsVal(b.shapeLayer, 'bevelEmboss', 'bevelStyle'), 1);
+        assert.strictEqual(lsVal(b.shapeLayer, 'bevelEmboss', 'bevelTechnique'), 1);
+        assert.strictEqual(lsVal(b.shapeLayer, 'bevelEmboss', 'bevelDirection'), 1);
+        assert.strictEqual(lsVal(b.shapeLayer, 'innerGlow', 'innerGlowSource'), 2);
+    });
+
+    test('Import PSD : replaceWithShape, valeur de style sans équivalent (biseautage, lueur, mode de fusion inconnu) -> refus silencieux', () => {
+        const cases = [
+            [bevelOf({ style: 'inconnu' })], [bevelOf({ technique: 'inconnu' })], [bevelOf({ direction: 'inconnu' })],
+            [styleGlow({ kind: 'innerGlow', source: 'inconnu' })], [styleGlow({ technique: 'inconnu' })],
+            [styleGlow({ blend: 'nimporte' })], [styleShadow({ blend: 'Mltp' })], [bevelOf({ shadowBlend: 'nimporte' })], [bevelOf({ blend: 'subtract' })],
+            [{ kind: 'stroke', blend: 'normal', color: [0, 0, 0], opacity: 100, size: 3, position: 'inconnu' }],
+        ];
+        for (const styles of cases) {
+            const { comp, st, core, run } = psdScene();
+            assert.strictEqual(run(shapeOf({ styles })), null, JSON.stringify(styles[0]));
+            assert.strictEqual(core.lastFailure(), null, 'refus, pas panne');
+            assert.deepStrictEqual(app.commands, [], 'rien n\'a été lancé');
+            assert.strictEqual(comp.numLayers, 3);
+            assert.strictEqual(comp.layers[1], st);
+        }
+        // un mode connu d'After (« subtract » n'existe pas dans ce faux After, « overlay » si) reste accepté
+        const ok = psdScene();
+        assert.ok(ok.run(shapeOf({ styles: [styleGlow({ blend: 'overlay' })] })));
+    });
+
+    test('Import PSD : lumière globale, l\'angle est toujours écrit en local, « utiliser l\'angle global » coupé', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        const styles = [styleShadow({ useGlobalLight: true, angle: 90 }), bevelOf({ useGlobalLight: true, angle: 90, altitude: 20 })];
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, styles), 2);
+        assert.strictEqual(lsVal(shapeLayer, 'dropShadow', 'useGlobalAngle'), 0);
+        assert.strictEqual(lsVal(shapeLayer, 'dropShadow', 'localLightingAngle'), 90);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'useGlobalAngle'), 0);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'localLightingAngle'), 90);
+        assert.strictEqual(lsVal(shapeLayer, 'bevelEmboss', 'localLightingAltitude'), 20);
+    });
+
+    test('Import PSD : applyStyles ignore les entrées nulles et rend la sélection de l\'utilisateur', () => {
+        const { comp, core, shapeLayer } = styleScene();
+        comp.layer(3).selected = true;
+        comp.layer(4).selected = true;
+        const before = comp.selectedLayers.map((l) => l.index).sort();
+        assert.strictEqual(core.applyStyles(comp, shapeLayer, [null, undefined, styleGlow(), null]), 1);
+        assert.deepStrictEqual(comp.selectedLayers.map((l) => l.index).sort(), before);
+        assert.strictEqual(comp.selectedLayers.some((l) => l.index === 1), false, 'le calque de forme n\'est pas resté sélectionné');
+    });
+
+    test('Import PSD : replaceWithShape sur le vrai PSD (Rectangle 1) n\'est pas refusé pour son mode de fusion ; mul / scrn -> MULTIPLY / SCREEN', () => {
+        const reader = require('../extension/client/js/psd/reader.js');
+        require('../extension/client/js/psd/styles.js');
+        const shapesOf = require('../extension/client/js/psd/shapes.js');
+        const bytes = fs.readFileSync(path.join(__dirname, 'fixtures/psd/planche-test.psd'));
+        const rect1 = (doc) => shapesOf(doc).filter((s) => s.match.name === 'Rectangle 1' && s.match.nth === 0)[0];
+        const real = rect1(reader.read(bytes));
+        assert.ok(real, 'forme lue');
+        assert.strictEqual(real.blend, 'normal');
+        const a = psdScene();
+        assert.ok(a.run(real), 'le vrai Rectangle 1 est recréé');
+        assert.strictEqual(a.comp.layer(2).blendingMode, BlendingMode.NORMAL);
+        for (const [code, mode] of [['mul ', 'MULTIPLY'], ['scrn', 'SCREEN'], ['over', 'OVERLAY'], ['div ', 'COLOR_DODGE'], ['lddg', 'LINEAR_DODGE']]) {
+            const doc = reader.read(bytes);
+            const layer = doc.layers.filter((l) => l.name === 'Rectangle 1')[0];
+            layer.blend = code;
+            const shape = rect1(doc);
+            const s = psdScene();
+            assert.ok(s.run(shape), code);
+            assert.strictEqual(s.comp.layer(2).blendingMode, BlendingMode[mode], code);
         }
     });
 };

@@ -294,27 +294,14 @@
         }
     }
 
-    /** Identifiant d'une commande de menu d'après son nom (anglais, français), sinon fallback. */
-    function commandId(names, fallback) {
-        for (var i = 0; i < names.length; i++) {
-            try {
-                var id = app.findMenuCommandId(names[i]);
-                if (id > 0) return id;
-            } catch (e) { /* nom suivant */ }
-        }
-        return fallback || 0;
-    }
+    var commandId = ae.commandId;          // partagés dans SIMING.ae (siming.jsx)
+    var deselectLayers = ae.deselectLayers;
 
     // Noms de menus : anglais, français (libellé complet ou du sous-menu). Aucun identifiant numérique
     // de repli : non vérifié, il lancerait n'importe quelle commande.
     var REVEAL_NAMES  = ['Reveal Layer Source in Project', 'Layer Source in Project',
                          'Afficher la source du calque dans le projet', 'Source du calque dans le projet'];
     var CONVERT_NAMES = ['Convert to Editable Text', 'Convertir en texte modifiable', 'Convertir en texte éditable'];
-
-    function deselectLayers(comp) {
-        var sel = comp.selectedLayers;
-        for (var i = 0; i < sel.length; i++) sel[i].selected = false;
-    }
 
     function isPsdLayer(layer) {
         if (layer instanceof TextLayer) return false;

@@ -3,8 +3,11 @@
  * groupes, et décode les blocs utiles à l'import (formes, remplissages, contours, styles,
  * plans de travail). Ni navigateur ni Node : testé tel quel, sans After Effects.
  *
- *   SIMING.psd.read(buffer)             -> { width, height, layers }
+ *   SIMING.psd.read(buffer)             -> { width, height, globalAngle, globalAltitude, layers }
  *   SIMING.psd.descriptor(buffer, off)  -> { value, end }   descripteur Photoshop en JSON
+ *
+ * globalAngle, globalAltitude : angle et altitude de la lumière globale des styles de calque, en degrés
+ * (ressources d'image 1037 et 1049 ; 120 et 30, valeurs par défaut de Photoshop, si absentes).
  *
  * buffer : ArrayBuffer, Uint8Array ou Buffer Node. Seul le PSD (version 1) est lu : un PSB lève
  * une erreur.
@@ -34,6 +37,10 @@
     const PATH_RECORD_SIZE = 26;
     const FIXED_ONE = 1 << 24;       // virgule fixe 8.24 des tracés
     const BLOCK_SIGNATURES = { '8BIM': true, '8B64': true };
+    const DEFAULT_GLOBAL_ANGLE = 120;     // degrés, lumière globale par défaut de Photoshop
+    const DEFAULT_GLOBAL_ALTITUDE = 30;
+    const RES_GLOBAL_ANGLE = 1037;        // ressources d'image : entier de 4 octets, en degrés
+    const RES_GLOBAL_ALTITUDE = 1049;
     const HIDDEN_FLAG = 0x02;        // bit « calque invisible » des drapeaux d'un enregistrement
 
     /** Curseur de lecture : chaque lecteur avance de la taille lue. */
@@ -253,6 +260,30 @@
         return stack[0].reverse();
     }
 
+    /**
+     * Angle et altitude globaux dans la section des ressources d'image (de c.pos à `end`) : suite de
+     * « 8BIM, identifiant (2), nom Pascal rempli à un nombre pair, taille (4), données remplies à un
+     * nombre pair ». Une section abîmée donne ce qu'on a pu lire, le reste prend la valeur par défaut.
+     */
+    function readGlobalLight(c, end) {
+        const light = { globalAngle: DEFAULT_GLOBAL_ANGLE, globalAltitude: DEFAULT_GLOBAL_ALTITUDE };
+        try {
+            while (c.pos + 12 <= end) {
+                if (c.ascii(4) !== '8BIM') break;
+                const id = c.u16();
+                const nameLength = c.u8();
+                c.skip(nameLength + ((nameLength + 1) % 2));   // nom + octet de remplissage
+                const size = c.u32();
+                const next = c.pos + size + (size % 2);
+                if (next > end) break;
+                if (size === 4 && id === RES_GLOBAL_ANGLE) light.globalAngle = c.i32();
+                if (size === 4 && id === RES_GLOBAL_ALTITUDE) light.globalAltitude = c.i32();
+                c.pos = next;
+            }
+        } catch (e) { /* section abîmée : valeurs par défaut pour la suite */ }
+        return light;
+    }
+
     function read(buffer) {
         const c = makeCursor(buffer, 0);
         if (c.size < HEADER_SIZE || c.ascii(4) !== '8BPS') throw new Error('Ce fichier n\'est pas un PSD');
@@ -264,16 +295,19 @@
         const width = c.u32();
         c.pos = HEADER_SIZE;
         c.skip(c.u32());                          // mode couleur
-        c.skip(c.u32());                          // ressources d'image
+        const resourcesLength = c.u32();          // ressources d'image
+        const resourcesEnd = c.pos + resourcesLength;
+        const light = readGlobalLight(c, resourcesEnd);
+        c.pos = resourcesEnd;
         const sectionLength = c.u32();            // calques et masques
         const layers = [];
         if (sectionLength > 0 && c.u32() > 0) {
             const count = Math.abs(c.i16());      // négatif : le premier canal alpha est la transparence
             const records = [];
             for (let i = 0; i < count; i++) records.push(readRecord(c));
-            return { width, height, layers: buildTree(records) };
+            return Object.assign({ width, height }, light, { layers: buildTree(records) });
         }
-        return { width, height, layers };
+        return Object.assign({ width, height }, light, { layers });
     }
 
     SIMING.psd = Object.assign(SIMING.psd || {}, { read, descriptor });

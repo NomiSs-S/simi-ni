@@ -31,7 +31,8 @@
  *               { type: 'gradient', kind: 'linear' | 'radial', angle, stops [{ pos, color }],
  *                 opacityStops [{ pos, opacity (0-1) }] }   pos de 0 à 1, dans l'ordre croissant
  *   Stroke      { width, color, align: 'center' | 'inside' | 'outside' } ; null si coupé
- *   styles      voir SIMING.psd.styles
+ *   styles      voir SIMING.psd.styles ; un style en lumière globale (useGlobalLight) reçoit l'angle (et le
+ *               biseautage l'altitude) du document : doc.globalAngle, doc.globalAltitude
  *
  * Rectangle et ellipse : on ne croit la « forme d'origine » (vogk) que si la boîte de ses coins
  * (déjà transformés par Photoshop) coïncide, à 0,5 px, avec la boîte des nœuds du tracé réel (vsms),
@@ -246,6 +247,17 @@
 
     // ---- Calque ----
 
+    /** Styles en lumière globale : angle (et altitude du biseautage) pris dans le document, quand il les donne. */
+    function resolveGlobalLight(list, doc) {
+        const hasAngle = typeof doc.globalAngle === 'number', hasAltitude = typeof doc.globalAltitude === 'number';
+        for (const style of list) {
+            if (style.useGlobalLight !== true) continue;
+            if (hasAngle) style.angle = doc.globalAngle;
+            if (hasAltitude && style.kind === 'bevelEmboss') style.altitude = doc.globalAltitude;
+        }
+        return list;
+    }
+
     const SKIPPED_IF_UNREADABLE = ['vogk', 'vsms', 'vscg', 'vstk', 'lfx2'];
 
     /** Forme d'un calque ; null si le calque n'est pas une forme, ou pas reproductible. */
@@ -287,7 +299,7 @@
             paths,
             fill,
             stroke,
-            styles: list,
+            styles: resolveGlobalLight(list, doc),
         };
     }
 

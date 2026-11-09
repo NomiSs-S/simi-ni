@@ -40,12 +40,16 @@ function record(o) {
 const lsct = (type) => block('lsct', u32(type));
 
 /** PSD minimal : en-tête, sections vides, puis les enregistrements (de bas en haut). */
-function makePsd(records, version) {
+function makePsd(records, version, resources) {
     const header = Buffer.concat([ascii('8BPS'), u16(version || 1), Buffer.alloc(6), u16(3), u32(100), u32(200), u16(8), u16(3)]);
     const info = Buffer.concat([u16(records.length), ...records]);
     const layerInfo = Buffer.concat([u32(info.length), info]);
-    return Buffer.concat([header, u32(0), u32(0), u32(layerInfo.length), layerInfo]);
+    const res = resources || Buffer.alloc(0);
+    return Buffer.concat([header, u32(0), u32(res.length), res, u32(layerInfo.length), layerInfo]);
 }
+
+/** Ressource d'image : 8BIM, identifiant, nom vide (2 octets), taille, données (remplies à un nombre pair). */
+const resource = (id, data) => Buffer.concat([ascii('8BIM'), u16(id), Buffer.from([0, 0]), u32(data.length), data, Buffer.alloc(data.length % 2)]);
 
 const names = (ls) => ls.map((l) => l.name);
 
@@ -221,5 +225,24 @@ module.exports = function (test) {
         const header = makePsd([]).subarray(0, 26);
         const vide = read(Buffer.concat([header, u32(0), u32(0), u32(0)]));
         assert.deepStrictEqual([vide.width, vide.height, vide.layers.length], [200, 100, 0]);
+    });
+
+    test('psd : planche test, angle et altitude globaux des styles (ressources 1037 et 1049)', () => {
+        const doc = read(fs.readFileSync(FIXTURE));
+        assert.strictEqual(doc.globalAngle, 90);
+        assert.strictEqual(doc.globalAltitude, 30);
+    });
+
+    test('psd : angle et altitude globaux lus parmi d autres ressources (remplissage pair), défauts 120 et 30 sans eux', () => {
+        const res = Buffer.concat([resource(1005, Buffer.from([1, 2, 3])), resource(1037, i32(45)), resource(1049, i32(60))]);
+        const doc = read(makePsd([], 1, res));
+        assert.deepStrictEqual([doc.globalAngle, doc.globalAltitude], [45, 60]);
+        const seul = read(makePsd([], 1, resource(1037, i32(-30))));
+        assert.deepStrictEqual([seul.globalAngle, seul.globalAltitude], [-30, 30]);
+        const none = read(makePsd([record({ name: 'A' })]));
+        assert.deepStrictEqual([none.globalAngle, none.globalAltitude], [120, 30]);
+        // ressource tronquée : défauts, pas d'erreur
+        const abimee = read(makePsd([], 1, Buffer.concat([ascii('8BIM'), u16(1037), Buffer.from([0, 0]), u32(4), Buffer.from([0, 0])])));
+        assert.deepStrictEqual([abimee.globalAngle, abimee.globalAltitude], [120, 30]);
     });
 };

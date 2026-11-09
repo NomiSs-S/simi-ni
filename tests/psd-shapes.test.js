@@ -383,4 +383,26 @@ module.exports = function (test) {
         assert.deepStrictEqual(shapes(docOf()), []);
         assert.deepStrictEqual(shapes(docOf(group('G'))), []);
     });
+
+    test('formes : lumière globale, angle et altitude du document remplacent ceux du style', () => {
+        const ang = (v) => ({ unit: '#Ang', v });
+        const base = { enab: true, 'Md  ': { enum: 'BlnM', v: 'multiply' }, 'Clr ': RED, Opct: { unit: '#Prc', v: 50 } };
+        const lfx2 = {
+            masterFXSwitch: true,
+            DrSh: Object.assign({ _class: 'DrSh', uglg: true, lagl: ang(120) }, base),
+            IrSh: Object.assign({ _class: 'IrSh', uglg: false, lagl: ang(45) }, base),
+            ebbl: Object.assign({ _class: 'ebbl', uglg: true, lagl: ang(120), Lald: ang(30), hglC: RED, sdwC: RED }, { enab: true }),
+        };
+        const doc = docOf(withBlocks('G', { lfx2 }));
+        const plain = shapes(doc)[0].styles;
+        assert.deepStrictEqual(plain.map((x) => x.angle), [120, 45, 120], 'document sans angle global : valeurs du style');
+        doc.globalAngle = 90;
+        doc.globalAltitude = 20;
+        const s = shapes(doc)[0].styles;
+        assert.strictEqual(s[0].angle, 90, 'ombre portée en lumière globale');
+        assert.strictEqual(s[1].angle, 45, 'ombre interne en lumière locale : inchangée');
+        assert.strictEqual(s[2].angle, 90);
+        assert.strictEqual(s[2].altitude, 20);
+        assert.strictEqual(s[2].kind, 'bevelEmboss');
+    });
 };

@@ -22,6 +22,8 @@
 (function () {
 
     var S = $.global.SIMING;
+    var commandId = S.ae.commandId;          // partagés dans SIMING.ae (siming.jsx)
+    var deselectLayers = S.ae.deselectLayers;
 
     var ASSET_PATH = '02_RESSOURCES/02_ASSET';
     var MAX_PARENTS = 3;
@@ -37,15 +39,23 @@
     // de repli), group (matchName du groupe sous « ADBE Layer Styles ») et props, une ligne par propriété :
     //   p = matchName de la propriété, f = champ du style JSON (extension/client/js/psd/styles.js),
     //   t = nature de la valeur : 'blend' (mode de fusion), 'color' ([r, g, b, 1]), 'number', 'bool' (1 / 0),
-    //   'map' (m = table mot -> valeur).
+    //   'map' (m = table mot -> valeur), 'const' (v = valeur fixe, sans champ).
+    // Tout champ présent doit avoir un équivalent (mode de fusion connu d'After, mot dans la table 'map') : sinon
+    // le calque est refusé en amont (stylesAreBuildable), jamais approché avec les réglages par défaut d'After.
+    // La lumière globale n'est jamais utilisée : l'angle (et l'altitude) du style, déjà résolus par shapes.js
+    // d'après le document, sont écrits en local et « utiliser l'angle global » est coupé.
     // Un champ absent du style (layerConceals hors ombre portée…) est sauté. Un mode de fusion inconnu
     // d'After est sauté. Les valeurs en pixels sont déjà mises à l'échelle (champ `scale`), rien à refaire.
     //
     // NON REPRIS, faute de correspondance sûre : contours (Contour, anticrénelage) de toutes les sortes ;
-    // bevelEmboss : style, technique, direction, texture ; innerGlow : source (centre / bord) ;
+    // bevelEmboss : texture ;
     // gradientOverlay : refusé en amont (voir shapeIsBuildable) ; angle et altitude globaux (le réglage
-    // partagé du calque n'est pas modifié : seul l'angle local l'est, avec « utiliser l'angle global »).
+    // partagé du calque n'est pas modifié : l'angle est écrit en local).
     var GLOW_TECHNIQUES = { softer: 1, precise: 2 };
+    var GLOW_SOURCES = { center: 1, edge: 2 };
+    var BEVEL_STYLES = { outer: 1, inner: 2, emboss: 3, pillow: 4, strokeEmboss: 5 };
+    var BEVEL_TECHNIQUES = { smooth: 1, chiselHard: 2, chiselSoft: 3 };
+    var BEVEL_DIRECTIONS = { up: 1, down: 2 };
     var STROKE_POSITIONS = { outside: 1, inside: 2, center: 3 };
 
     var STYLE_TABLE = {
@@ -55,7 +65,7 @@
                 { p: 'dropShadow/mode2', f: 'blend', t: 'blend' },
                 { p: 'dropShadow/color', f: 'color', t: 'color' },
                 { p: 'dropShadow/opacity', f: 'opacity', t: 'number' },
-                { p: 'dropShadow/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'dropShadow/useGlobalAngle', t: 'const', v: 0 },
                 { p: 'dropShadow/localLightingAngle', f: 'angle', t: 'number' },
                 { p: 'dropShadow/distance', f: 'distance', t: 'number' },
                 { p: 'dropShadow/chokeMatte', f: 'spread', t: 'number' },
@@ -70,7 +80,7 @@
                 { p: 'innerShadow/mode2', f: 'blend', t: 'blend' },
                 { p: 'innerShadow/color', f: 'color', t: 'color' },
                 { p: 'innerShadow/opacity', f: 'opacity', t: 'number' },
-                { p: 'innerShadow/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'innerShadow/useGlobalAngle', t: 'const', v: 0 },
                 { p: 'innerShadow/localLightingAngle', f: 'angle', t: 'number' },
                 { p: 'innerShadow/distance', f: 'distance', t: 'number' },
                 { p: 'innerShadow/chokeMatte', f: 'spread', t: 'number' },
@@ -100,6 +110,7 @@
                 { p: 'innerGlow/opacity', f: 'opacity', t: 'number' },
                 { p: 'innerGlow/noise', f: 'noise', t: 'number' },
                 { p: 'innerGlow/glowTechnique', f: 'technique', t: 'map', m: GLOW_TECHNIQUES },
+                { p: 'innerGlow/innerGlowSource', f: 'source', t: 'map', m: GLOW_SOURCES },
                 { p: 'innerGlow/chokeMatte', f: 'spread', t: 'number' },
                 { p: 'innerGlow/blur', f: 'size', t: 'number' },
                 { p: 'innerGlow/inputRange', f: 'range', t: 'number' },
@@ -109,13 +120,16 @@
         bevelEmboss: {
             menu: ['Bevel and Emboss', 'Biseautage et estampage'], group: 'bevelEmboss',
             props: [
+                { p: 'bevelEmboss/bevelStyle', f: 'style', t: 'map', m: BEVEL_STYLES },
+                { p: 'bevelEmboss/bevelTechnique', f: 'technique', t: 'map', m: BEVEL_TECHNIQUES },
+                { p: 'bevelEmboss/bevelDirection', f: 'direction', t: 'map', m: BEVEL_DIRECTIONS },
                 { p: 'bevelEmboss/highlightMode', f: 'blend', t: 'blend' },
                 { p: 'bevelEmboss/highlightColor', f: 'color', t: 'color' },
                 { p: 'bevelEmboss/highlightOpacity', f: 'opacity', t: 'number' },
                 { p: 'bevelEmboss/shadowMode', f: 'shadowBlend', t: 'blend' },
                 { p: 'bevelEmboss/shadowColor', f: 'shadowColor', t: 'color' },
                 { p: 'bevelEmboss/shadowOpacity', f: 'shadowOpacity', t: 'number' },
-                { p: 'bevelEmboss/useGlobalAngle', f: 'useGlobalLight', t: 'bool' },
+                { p: 'bevelEmboss/useGlobalAngle', t: 'const', v: 0 },
                 { p: 'bevelEmboss/localLightingAngle', f: 'angle', t: 'number' },
                 { p: 'bevelEmboss/localLightingAltitude', f: 'altitude', t: 'number' },
                 { p: 'bevelEmboss/strengthRatio', f: 'depth', t: 'number' },
@@ -291,6 +305,19 @@
 
     function isFiniteNumber(n) { return typeof n === 'number' && isFinite(n); }
 
+    /** Chaque champ présent a-t-il un équivalent After (mode de fusion connu, mot de la table) ? */
+    function styleIsMappable(style, def) {
+        for (var i = 0; i < def.props.length; i++) {
+            var entry = def.props[i];
+            if (entry.t === 'const') continue;
+            var v = style[entry.f];
+            if (v === undefined || v === null) continue;
+            if (entry.t === 'blend' && blendModeOf(v) === null) return false;
+            if (entry.t === 'map' && !entry.m.hasOwnProperty(v)) return false;
+        }
+        return true;
+    }
+
     /** Styles reproductibles : sortes connues, au plus un style de chaque sorte (After n'en a qu'un), et pas
      *  d'incrustation en dégradé (comme un fond en dégradé : les couleurs d'un dégradé ne semblent pas
      *  écrivables par script, à vérifier dans After). */
@@ -301,6 +328,7 @@
             var kind = styles[i] && styles[i].kind;
             if (!STYLE_TABLE.hasOwnProperty(kind) || seen[kind]) return false;
             seen[kind] = true;
+            if (!styleIsMappable(styles[i], STYLE_TABLE[kind])) return false;
         }
         return true;
     }
@@ -386,22 +414,6 @@
     //  Styles de calque : ajout par le menu, puis valeurs par matchName
     // ------------------------------------------------------------------------
 
-    /** Identifiant d'une commande de menu d'après son nom (anglais, français), 0 si introuvable. */
-    function commandId(names) {
-        for (var i = 0; i < names.length; i++) {
-            try {
-                var id = app.findMenuCommandId(names[i]);
-                if (id > 0) return id;
-            } catch (e) { /* nom suivant */ }
-        }
-        return 0;
-    }
-
-    function deselectLayers(comp) {
-        var sel = comp.selectedLayers;
-        for (var i = 0; i < sel.length; i++) sel[i].selected = false;
-    }
-
     /** Groupe du style sur le calque (sous « ADBE Layer Styles »), ou null s'il n'y est pas. */
     function styleGroup(layer, group) {
         var root = layer.property('ADBE Layer Styles');
@@ -410,9 +422,10 @@
 
     /** Valeur After Effects d'un champ du style, ou undefined (champ absent, mode inconnu : sauté). */
     function styleValue(entry, style) {
+        if (entry.t === 'const') return entry.v;
         var v = style[entry.f];
         if (v === undefined || v === null) return undefined;
-        if (entry.t === 'blend') { var mode = blendModeOf(v); return (mode === null) ? undefined : mode; }
+        if (entry.t === 'blend') { var mode = blendModeOf(v); return (mode === null) ? undefined : mode; }   // inconnu : déjà refusé en amont
         if (entry.t === 'color') return [v[0], v[1], v[2], 1];
         if (entry.t === 'bool') return v ? 1 : 0;
         if (entry.t === 'map') return entry.m.hasOwnProperty(v) ? entry.m[v] : undefined;
@@ -433,15 +446,20 @@
     /**
      * Ajoute les styles au calque (par la commande de menu de chacun, sur le calque seul sélectionné)
      * puis règle leurs propriétés. Renvoie le nombre de styles posés. Un style dont la commande est
-     * introuvable (autre langue d'After Effects), de sorte inconnue, ou déjà posé (After n'en a qu'un
-     * de chaque sorte) est sauté sans message : à l'appelant de comparer au nombre attendu. Une
-     * propriété introuvable ou une écriture refusée lève une erreur. La sélection est vidée à la fin.
+     * introuvable (autre langue d'After Effects), de sorte inconnue, nul, ou déjà posé (After n'en a
+     * qu'un de chaque sorte) est sauté sans message : à l'appelant de comparer au nombre attendu. Une
+     * propriété introuvable ou une écriture refusée lève une erreur. La sélection de l'utilisateur est
+     * rétablie à la fin (le calque de forme n'y reste que s'il y était).
      */
     function applyStyles(comp, layer, styles) {
-        var done = 0, seen = {};
+        var done = 0, seen = {}, i;
+        var kept = comp.selectedLayers, keptIndexes = [];
+        for (i = 0; i < kept.length; i++) keptIndexes.push(kept[i].index);
         try {
-            for (var i = 0; i < styles.length; i++) {
-                var style = styles[i], def = STYLE_TABLE.hasOwnProperty(style.kind) ? STYLE_TABLE[style.kind] : null;
+            for (i = 0; i < styles.length; i++) {
+                var style = styles[i];
+                if (!style) continue;
+                var def = STYLE_TABLE.hasOwnProperty(style.kind) ? STYLE_TABLE[style.kind] : null;
                 if (!def || seen[style.kind]) continue;
                 seen[style.kind] = true;
                 var id = commandId(def.menu);
@@ -456,6 +474,9 @@
             }
         } finally {
             deselectLayers(comp);
+            for (i = 0; i < keptIndexes.length; i++) {
+                try { comp.layer(keptIndexes[i]).selected = true; } catch (e) { /* calque disparu */ }
+            }
         }
         return done;
     }
