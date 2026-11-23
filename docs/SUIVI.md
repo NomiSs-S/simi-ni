@@ -472,6 +472,33 @@ Demande de Simon : un historique de conversation, puis publier pour les collègu
 
 Release GitHub v1.6.0 (zxp signé, installeurs Windows et macOS) : onglet Claude (discussion, questions, Observer, historique) et curseurs au clic sur Mac. Pas encore essayée dans After Effects : retours des collègues attendus, liste dans `TESTS-MANUELS.md` › Onglet Claude.
 
+### 2026-11-23 : outil Animations, les bases (branche `animations`, non publié)
+
+Spec : `docs/superpowers/specs/2026-11-23-animations-design.md` ; plan : `docs/superpowers/plans/2026-11-23-animations-bases.md`. Décision de Simon : Claude pose les bases, il peaufine dans une session à part. Rien n'est poussé, la version reste 1.6.0 (l'outil porte 0.1.0).
+
+**Ce qui est fait**
+
+- Outil hôte `animations.jsx` : neuf recettes (`fade`, `grow`, `bounce`, `bounceUp`, `bounceDown`, `bounceTight`, `bounceSpin`, `popElastic`, `popSoft`) sur trois moteurs (Révélé, Rebond, Pop), en entrée et en sortie. Sur le calque : un animateur de texte ou l'expression d'échelle, un effet de réglages, un marqueur de calque reconnu par ses paramètres (`simingAnim`, `simingRecipe`). API `init`, `apply`, `remove`.
+- Trois pseudo-effets (`SimingReveal.ffx`, `SimingBounce.ffx`, `SimingPop.ffx`) fabriqués par `tools/make-ffx.js` à partir de la structure de `ElasticController.ffx`. Le script refait le fichier Elastic à l'octet près (test).
+- Vue `animations.js` : sens Entrée / Sortie, neuf boutons, champ Durée, Retirer, Entrée rejoue. Cinquième outil du rail, avant Claude. Deux gestes pour Claude Code : `animations / apply` et `animations / remove`.
+- `node tests/run.js` : 552 réussis. Les expressions sont exécutées par les tests, dans un bac à sable qui imite After.
+
+**Essai dans After Effects 26.2.1** (projet d'essai créé par script, jamais enregistré)
+
+- After accepte les trois `.ffx` fabriqués : bons noms, valeurs et bornes ; l'effet se renomme ; une expression lit un curseur par son rang.
+- Les neuf recettes se posent en entrée et en sortie, bougent, se retirent proprement ; aucune expression en erreur, y compris après avoir retiré l'effet ou supprimé le marqueur à la main.
+- Reposer une animation garde le marqueur à sa place. Le Pop multiplie une échelle déjà animée sans toucher à ses keyframes, et tient en 3D.
+- Le preset d'origine du fondu (NBO), mesuré sur une copie d'un vrai projet : écart nul avec un décalage de −100 à 100, linéaire, du point d'entrée au marqueur.
+
+**Ce qui est approché, à reprendre au peaufinage**
+
+- **Constantes des rebonds provisoires** (marquées `PROVISOIRE` dans `animations.jsx`) : forme, fréquence, amortissement des moteurs Rebond et Pop, chevauchement des lettres (« Delai »). À ajuster sur des courbes mesurées des originaux (CIP, W4O, PZB, 8PR, 4WS, WZI, NWX), critère de la spec.
+- Lissage du sélecteur pour « Lettres qui grossissent » en sortie et en ordre inversé : repris de ce qu'on voit dans les projets (bas −100 en sortie, signe inversé avec la case), pas mesuré.
+- « Ordre inverse » est un curseur 0 / 1 : le format d'une case à cocher dans un `.ffx` n'est pas connu. Les noms des curseurs sont en ASCII (« Delai », « Echelle de depart ») : l'encodage des noms accentués dans un `.ffx` n'a pas été essayé.
+- La vue n'a été vue ni dans le panneau ni dans un navigateur : seuls ses tests jsdom passent. Icône provisoire (`ressort`), disposition à juger en panneau étroit.
+- Le faux After Effects des tests ne connaît ni les animateurs de texte ni les marqueurs de calque : la pose n'est couverte que par l'essai réel, à refaire à la main ou à automatiser.
+- Pas encore fait : README, `TESTS-MANUELS.md`, manifeste régénéré (panneau isolé de l'outil), version, publication.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
