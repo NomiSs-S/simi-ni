@@ -47,6 +47,7 @@ const FILES = [
     './make-ffx.test.js',
     './animations-core.test.js',
     './animations-api.test.js',
+    './animations-view.test.js',
 ];
 
 const queue = [];
