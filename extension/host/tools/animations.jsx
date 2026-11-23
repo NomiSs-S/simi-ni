@@ -214,9 +214,278 @@
     function warn(text) { return { report: null, status: status(text, 'warn') }; }
     function error(text) { return { report: null, status: status(text, 'error') }; }
 
+    function result(summary, rep) {
+        var text = summary;
+        if (rep.skipped.length > 0) text += ' · ' + rep.skipped.length + ' ignoré(s)';
+        if (rep.done > 0) text += ' · Ctrl+Z pour annuler';
+        return { report: rep, status: status(text, (rep.skipped.length > 0 || rep.done === 0) ? 'warn' : 'ok') };
+    }
+
+    // ------------------------------------------------------------------------
+    //  Dans After Effects
+    // ------------------------------------------------------------------------
+    //  Ajouter une propriété à un groupe peut invalider les références déjà prises sur
+    //  ce groupe : chaque accès repart du calque (animatorOf, selectorOf).
+
+    function isText(layer) {
+        return typeof TextLayer !== 'undefined' && layer instanceof TextLayer;
+    }
+
+    function scaleOf(layer) {
+        if (typeof CameraLayer !== 'undefined' && layer instanceof CameraLayer) return null;
+        if (typeof LightLayer !== 'undefined' && layer instanceof LightLayer) return null;
+        if (layer.hasVideo === false) return null;
+        var tr = null;
+        try { tr = layer.property('ADBE Transform Group'); } catch (e) { tr = null; }
+        return tr ? tr.property('ADBE Scale') : null;
+    }
+
+    function animatorsOf(layer) {
+        return layer.property('ADBE Text Properties').property('ADBE Text Animators');
+    }
+    function animatorOf(layer, name) { return animatorsOf(layer).property(name); }
+    function selectorOf(layer, name) { return animatorOf(layer, name).property('ADBE Text Selectors').property(1); }
+
+    function markersOf(layer) {
+        var mk = null;
+        try { mk = layer.property('ADBE Marker'); } catch (e) { mk = null; }
+        return mk;
+    }
+
+    /** Paramètres SIMING d'un marqueur de calque, ou null. */
+    function markerInfo(mk, index) {
+        var prm = null;
+        try { prm = mk.keyValue(index).getParameters(); } catch (e) { prm = null; }
+        return (prm && isDirection(prm.simingAnim)) ? prm : null;
+    }
+
+    /** Rang du marqueur SIMING de ce sens sur le calque, ou 0. */
+    function findMarker(layer, direction) {
+        var mk = markersOf(layer);
+        if (!mk) return 0;
+        for (var i = 1; i <= mk.numKeys; i++) {
+            var prm = markerInfo(mk, i);
+            if (prm && prm.simingAnim === direction) return i;
+        }
+        return 0;
+    }
+
+    /** Pose le marqueur du sens voulu. Un marqueur SIMING du même sens garde sa place (la durée réglée). */
+    function setMarker(layer, direction, recipeId, time, frameDuration) {
+        var mk = markersOf(layer);
+        if (!mk) throw new Error('calque sans marqueurs');
+        var index = findMarker(layer, direction), t = time, i, guard = 0;
+        if (index) {
+            t = mk.keyTime(index);
+            mk.removeKey(index);
+        } else {
+            // ne pas écraser un marqueur déjà présent à cet instant : se décaler d'une image vers l'intérieur
+            var step = (direction === 'out') ? frameDuration : -frameDuration;
+            for (i = 1; i <= mk.numKeys && guard < 50; i++) {
+                if (Math.abs(mk.keyTime(i) - t) < frameDuration / 4) { t += step; i = 0; guard++; }
+            }
+        }
+        var mv = new MarkerValue(direction === 'out' ? 'SIMING Out' : 'SIMING In');
+        mv.setParameters({ simingAnim: direction, simingRecipe: recipeId });
+        mk.setValueAtTime(t, mv);
+    }
+
+    /** Reste-t-il un marqueur SIMING d'une recette Pop sur le calque ? */
+    function hasPopMarker(layer) {
+        var mk = markersOf(layer);
+        if (!mk) return false;
+        for (var i = 1; i <= mk.numKeys; i++) {
+            var prm = markerInfo(mk, i);
+            if (prm && RECIPES[prm.simingRecipe] && RECIPES[prm.simingRecipe].engine === 'pop') return true;
+        }
+        return false;
+    }
+
+    /** Enlève ce que l'outil a posé dans ce sens. Rend true si quelque chose a été enlevé. */
+    function removeDirection(layer, direction, keepMarker) {
+        var removed = false, i, group;
+        if (isText(layer)) {
+            group = animatorsOf(layer);
+            for (i = group.numProperties; i >= 1; i--) {
+                if (directionOfName(animatorsOf(layer).property(i).name) === direction) {
+                    animatorsOf(layer).property(i).remove();
+                    removed = true;
+                }
+            }
+        }
+        var fx = layer.property('ADBE Effect Parade');
+        if (fx) {
+            for (i = fx.numProperties; i >= 1; i--) {
+                var e = layer.property('ADBE Effect Parade').property(i);
+                if (String(e.matchName).substring(0, 13) === 'Pseudo/SIMING' && directionOfName(e.name) === direction) {
+                    e.remove();
+                    removed = true;
+                }
+            }
+        }
+        var index = findMarker(layer, direction);
+        if (index && !keepMarker) {
+            markersOf(layer).removeKey(index);
+            removed = true;
+        }
+        var scale = scaleOf(layer);
+        if (scale && scale.canSetExpression && isOurs(scale.expression) && !hasPopMarker(layer)) {
+            scale.expression = '';
+            removed = true;
+        }
+        return removed;
+    }
+
+    /** Pose l'effet de réglages du moteur (préréglage .ffx), puis lui donne son nom. */
+    function addControls(comp, layer, engine, name) {
+        var preset = PRESETS[engine];
+        if (!presetDir) throw new Error('préréglage introuvable (chemin inconnu)');
+        var file = new File(presetDir + preset.file);
+        if (!file.exists) throw new Error('préréglage introuvable : ' + preset.file);
+        // applyPreset vise les calques sélectionnés : on isole la sélection sur ce calque, puis on la rétablit.
+        var saved = comp.selectedLayers, i;
+        for (i = 0; i < saved.length; i++) saved[i].selected = false;
+        layer.selected = true;
+        try {
+            layer.applyPreset(file);
+        } finally {
+            layer.selected = false;
+            for (i = 0; i < saved.length; i++) saved[i].selected = true;
+        }
+        var fx = layer.property('ADBE Effect Parade');
+        for (i = fx.numProperties; i >= 1; i--) {
+            var e = fx.property(i);
+            if (e.matchName === preset.match && directionOfName(e.name) === null) {
+                e.name = name;
+                return;
+            }
+        }
+        throw new Error('l\'effet de réglages n\'a pas été ajouté');
+    }
+
+    /** Animateur de texte nommé, avec l'état de départ des lettres. */
+    function addAnimator(layer, name, start) {
+        animatorsOf(layer).addProperty('ADBE Text Animator').name = name;
+        function add(matchName, value) {
+            animatorOf(layer, name).property('ADBE Text Animator Properties').addProperty(matchName).setValue(value);
+        }
+        if (start.opacity !== undefined)  add('ADBE Text Opacity', start.opacity);
+        if (start.position !== undefined) add('ADBE Text Position 3D', [start.position[0], start.position[1], 0]);
+        if (start.scale !== undefined)    add('ADBE Text Scale 3D', [start.scale, start.scale, 100]);
+        if (start.rotation !== undefined) add('ADBE Text Rotation', start.rotation);
+        if (start.tracking !== undefined) add('ADBE Text Tracking Amount', start.tracking);
+    }
+
+    function setExpression(prop, text) {
+        prop.expression = text;
+        prop.expressionEnabled = true;
+    }
+
+    function buildReveal(layer, recipe, direction, name) {
+        addAnimator(layer, name, recipe.start);
+        animatorOf(layer, name).property('ADBE Text Selectors').addProperty('ADBE Text Selector');
+        var adv = function () { return selectorOf(layer, name).property('ADBE Text Range Advanced'); };
+        adv().property('ADBE Text Range Type2').setValue(2);   // caractères hors espaces
+        adv().property('ADBE Text Range Shape').setValue(2);   // rampe montante
+        var ease = recipe.start.easeHigh;
+        if (ease) {
+            // en sortie (mode Soustraire), le lissage passe du haut au bas
+            var side = (direction === 'out') ? 'ADBE Text Levels Min Ease' : 'ADBE Text Levels Max Ease';
+            adv().property(side).setValue(ease);
+            setExpression(adv().property(side), revealEaseSource(name));
+        }
+        setExpression(selectorOf(layer, name).property('ADBE Text Percent Offset'), revealOffsetSource(direction, name));
+        var mode = adv().property('ADBE Text Selector Mode');
+        if (mode.canSetExpression) setExpression(mode, revealModeSource(direction, name));
+        else mode.setValue(direction === 'out' ? 2 : 1);
+    }
+
+    function buildBounce(layer, recipe, direction, name) {
+        addAnimator(layer, name, recipe.start);
+        animatorOf(layer, name).property('ADBE Text Selectors').addProperty('ADBE Text Expressible Selector');
+        try { selectorOf(layer, name).property('ADBE Text Range Type2').setValue(2); } catch (e) {}   // caractères hors espaces
+        setExpression(selectorOf(layer, name).property('ADBE Text Expressible Amount'), bounceAmountSource(direction, name));
+    }
+
+    function buildPop(layer) {
+        var scale = scaleOf(layer);
+        if (!isOurs(scale.expression)) setExpression(scale, popScaleSource());
+    }
+
+    /** Pose une recette sur un calque ; lève une erreur lisible si le calque est refusé. */
+    function applyToLayer(comp, layer, recipeId, direction, frames) {
+        var recipe = RECIPES[recipeId];
+        if (layer.locked) throw new Error('calque verrouillé');
+        if (recipe.engine === 'pop') {
+            var scale = scaleOf(layer);
+            if (!scale || !scale.canSetExpression) throw new Error('calque sans échelle');
+            if (scale.expression !== '' && !isOurs(scale.expression)) throw new Error('l\'échelle porte déjà une expression');
+        } else if (!isText(layer)) {
+            throw new Error('pas un calque de texte');
+        }
+        var name = effectName(direction, recipeId);
+        removeDirection(layer, direction, true);
+        addControls(comp, layer, recipe.engine, name);
+        if (recipe.engine === 'reveal') buildReveal(layer, recipe, direction, name);
+        else if (recipe.engine === 'bounce') buildBounce(layer, recipe, direction, name);
+        else buildPop(layer);
+        var seconds = durationSeconds(recipeId, frames, comp.frameDuration);
+        setMarker(layer, direction, recipeId, markerTime(direction, layer.inPoint, layer.outPoint, seconds), comp.frameDuration);
+    }
+
+    var MSG_NO_LAYER = 'Aucun calque sélectionné : sélectionne des calques dans la timeline';
+
     var api = {
         init: function () {
             return { report: null, status: status(MSG_START, 'info') };
+        },
+
+        /** Pose une animation sur les calques sélectionnés. args : { recipe, direction: 'in' | 'out', frames? }. */
+        apply: function (args) {
+            var comp = ae.getActiveComp();
+            if (!comp) return error(MSG_NO_COMP);
+            var recipeId = String((args && args.recipe) || '');
+            if (!RECIPES.hasOwnProperty(recipeId)) return warn('Animation inconnue : ' + recipeId);
+            var direction = (args && args.direction === 'out') ? 'out' : 'in';
+            var frames = args ? args.frames : null;
+            var layers = comp.selectedLayers;
+            if (layers.length === 0) return warn(MSG_NO_LAYER);
+            var rep = { done: 0, skipped: [] };
+            ae.undo(TOOL_NAME + ' : ' + RECIPES[recipeId].name, function () {
+                for (var i = 0; i < layers.length; i++) {
+                    try {
+                        applyToLayer(comp, layers[i], recipeId, direction, frames);
+                        rep.done++;
+                    } catch (e) {
+                        rep.skipped.push(layers[i].name + ' : ' + e.message);
+                    }
+                }
+            });
+            return result(RECIPES[recipeId].name + ', ' + (direction === 'out' ? 'sortie' : 'entrée') + ' : ' +
+                          S.plural(rep.done, 'calque animé', 'calques animés'), rep);
+        },
+
+        /** Retire des calques sélectionnés tout ce que l'outil a posé (entrée et sortie). */
+        remove: function () {
+            var comp = ae.getActiveComp();
+            if (!comp) return error(MSG_NO_COMP);
+            var layers = comp.selectedLayers;
+            if (layers.length === 0) return warn(MSG_NO_LAYER);
+            var rep = { done: 0, skipped: [] };
+            ae.undo(TOOL_NAME + ' : retirer', function () {
+                for (var i = 0; i < layers.length; i++) {
+                    try {
+                        if (layers[i].locked) throw new Error('calque verrouillé');
+                        var a = removeDirection(layers[i], 'in', false);
+                        var b = removeDirection(layers[i], 'out', false);
+                        if (a || b) rep.done++;
+                    } catch (e) {
+                        rep.skipped.push(layers[i].name + ' : ' + e.message);
+                    }
+                }
+            });
+            if (rep.done === 0 && rep.skipped.length === 0) return warn('Aucune animation SIMING sur la sélection');
+            return result('Animations retirées de ' + S.plural(rep.done, 'calque', 'calques'), rep);
         }
     };
 
