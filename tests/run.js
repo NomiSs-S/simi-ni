@@ -45,6 +45,7 @@ const FILES = [
     './manifest.test.js',
     './release.test.js',
     './make-ffx.test.js',
+    './animations-core.test.js',
 ];
 
 const queue = [];
