@@ -42,6 +42,15 @@
         },
     };
 
+    /** Règles de l'outil Libellés (réglage JSON « labels.rules ») ; null si absentes ou illisibles : l'hôte
+     *  prend alors les siennes. Lues par l'import des PSD (panneau et geste de Claude Code). */
+    SIMING.labelRules = function (store) {
+        try {
+            const r = JSON.parse((store || SIMING.settings).get('labels.rules', ''));
+            return (r && typeof r === 'object') ? r : null;
+        } catch (e) { return null; }
+    };
+
     // --- Thème : suivre la couleur de panneau d'After Effects --------------------
     // Gris de la charte (valeur 0-255 d'un gris neutre), décalés ensemble.
     const SHADES = {

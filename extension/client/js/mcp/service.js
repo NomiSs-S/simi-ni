@@ -141,8 +141,10 @@
             activeTab = next;
         });
 
+        // Gestes du panneau (js/mcp/gestures.js) : fs de Node pour lire les PSD, réglages du panneau
         const handle = mcp.createHandler({
             call, capture, version, ask,
+            env: { fs, settings: SIMING.settings },
             onActivity: (a) => { state.calls++; emit(mcp.EVENTS.activity, a); },
         });
 

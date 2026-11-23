@@ -74,9 +74,6 @@
         if (typeof global.requestAnimationFrame === 'function') global.requestAnimationFrame(() => global.setTimeout(resolve, 0));
         else global.setTimeout(resolve, 0);
     });
-    /** fs.readFile en promesse (Node du panneau, sans bloquer l'interface pendant un gros PSD). */
-    const readFile = (fs, p) => new Promise((resolve, reject) => fs.readFile(p, (e, buf) => (e ? reject(e) : resolve(buf))));
-    const PSD_NO_NODE = 'Node n\'est pas activé dans ce panneau ; décoche « Recréer les formes » dans Réglages › Import PSD pour ne plus voir ce message';
     const roleOf = (id) => 'format-' + id.replace(':', 'x');
 
     function mount(view, ctx) {
@@ -266,14 +263,6 @@
         }
 
         // --- Importer les PSD : la liste remplace le contenu de la boîte, puis le rend ----------
-        /** Règles de l'outil Libellés (réglage JSON) ; null si absentes ou illisibles : l'hôte prend les siennes. */
-        function labelRules() {
-            try {
-                const r = JSON.parse(settings.get('labels.rules', ''));
-                return (r && typeof r === 'object') ? r : null;
-            } catch (e) { return null; }
-        }
-
         /** Bouton principal : « Importer N PSD », inactif à 0 ou pendant une tâche. */
         function syncPsd() {
             if (!psd) return;
@@ -386,7 +375,8 @@
         }
 
         /**
-         * Lit les PSD cochés un par un (Node du panneau) pour en tirer formes et calques texte, puis les importe d'un
+         * Lit les PSD cochés un par un (Node du panneau, SIMING.psd.readItems de js/psd/batch.js, partagé avec le geste
+         * psdimport / import de Claude Code) pour en tirer formes et calques texte, puis les importe d'un
          * seul appel à l'hôte. Un PSD que le panneau ne sait pas lire (ou sans Node) est importé quand même, sans
          * formes : shapesError dit pourquoi, l'hôte le signale dans la fenêtre « Éléments ignorés ».
          */
@@ -394,27 +384,16 @@
             const paths = psd.list.checked();
             if (!paths.length) return;
             const cfg = psdSettings.read(settings);
-            let fs = null;
-            if (cfg.steps.shapes) {   // les PSD ne se lisent ici que pour recréer leurs formes
-                try { const req = SIMING.nodeRequire(); fs = req ? req('fs') : null; } catch (e) { fs = null; }
-            }
-            const items = [];
-            for (let i = 0; i < paths.length; i++) {
-                const dir = psd.dirs[paths[i]] || '';
-                if (!cfg.steps.shapes) { items.push({ path: paths[i], dir, shapes: null }); continue; }
-                if (!fs) { items.push({ path: paths[i], dir, shapes: null, shapesError: PSD_NO_NODE }); continue; }
-                ctx.status.set('Lecture des PSD… (' + (i + 1) + ' / ' + paths.length + ')', 'info');
-                await painted();   // la progression s'affiche avant la lecture (un PSD peut peser 100 Mo)
-                try {
-                    const doc = SIMING.psd.read(await readFile(fs, paths[i]));
-                    items.push({ path: paths[i], dir, shapes: SIMING.psd.shapes(doc), texts: SIMING.psd.texts(doc) });
-                } catch (e) {
-                    items.push({ path: paths[i], dir, shapes: null, shapesError: e.message });
-                }
-            }
+            const items = await SIMING.psd.readItems(paths, {
+                dirs: psd.dirs, steps: cfg.steps,
+                onRead: async (i, n) => {
+                    ctx.status.set('Lecture des PSD… (' + i + ' / ' + n + ')', 'info');
+                    await painted();   // la progression s'affiche avant la lecture (un PSD peut peser 100 Mo)
+                },
+            });
             ctx.status.set('Import des PSD…', 'info');
             await painted();
-            const r = await psdCall('importBatch', { items, rules: labelRules(), bin: cfg.bin, steps: cfg.steps });
+            const r = await psdCall('importBatch', { items, rules: SIMING.labelRules(settings), bin: cfg.bin, steps: cfg.steps });
             closePsd();
             render(r);
         }

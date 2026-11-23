@@ -2,7 +2,7 @@
  * SIMING : protocole MCP du service Claude Code (JSON-RPC 2.0, transport HTTP « streamable »
  * sans flux SSE : chaque POST reçoit sa réponse JSON). Ni navigateur ni Node : testé tel quel.
  *
- *   const handle = SIMING.mcp.createHandler({ call, capture, version, onActivity, ask });
+ *   const handle = SIMING.mcp.createHandler({ call, capture, version, onActivity, ask, gestures?, env? });
  *   const response = await handle(message, meta);   // null pour une notification
  *   meta : { client } (en-tête X-Siming-Client : l'onglet Claude du hub qui a lancé Claude Code)
  *
@@ -11,6 +11,10 @@
  *   onActivity({ tool, text, level }) : chaque appel d'outil terminé (ligne de statut du hub)
  *   ask({ question, options, multiple, allowText }, meta) -> Promise(texte) : question posée dans
  *     l'onglet Claude ; absent : personne pour répondre (mcp.NOBODY)
+ *   gestures : gestes qui passent par le panneau, tool -> action -> async (args, ctx) -> données ({ status, … }) ;
+ *     défaut SIMING.mcp.PANEL_GESTURES (js/mcp/gestures.js). Seuls les outils de mcp.PANEL_TOOLS y passent ;
+ *     les autres gestes appellent la fonction de l'hôte du même nom.
+ *   env : ce que le panneau prête à ces gestes (fs de Node, settings du panneau) ; ctx = env + { call, timeoutMs }
  */
 (function (global) {
     'use strict';
@@ -29,7 +33,7 @@
         '- Agis avec run_extendscript : du code ExtendScript exécuté d\'un bloc dans After Effects, dans un seul groupe d\'annulation « Claude : <undoName> » (Ctrl+Z ou Cmd+Z l\'annule d\'un coup). Un appel par étape logique, avec un undoName parlant.',
         '- ExtendScript = JavaScript ES3 : var seulement (ni let ni const), pas de fonctions fléchées ni de gabarits `…`, pas de forEach / map / filter / indexOf sur les tableaux, pas de JSON, pas de trim. Calques et éléments du projet sont numérotés à partir de 1. Les matchNames (« ADBE Position ») marchent quelle que soit la langue d\'After Effects, les noms affichés non.',
         '- Vérifie : relis avec get_comp ou get_properties, et regarde l\'image avec capture_frame quand le rendu compte.',
-        '- Les gestes SIMING (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats…) passent par siming_tool ; ils agissent sur la comp active et sa sélection.',
+        '- Les gestes SIMING (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par siming_tool ; ils agissent sur la comp active et sa sélection.',
         '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log().',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
         '- SVG : After Effects 2026 peut planter (moteur SVG, polices) en dessinant un SVG importé qui contient du texte. N\'importe que des SVG sans texte (texte retiré ou vectorisé) et recrée les textes en calques texte. Essaie d\'abord un seul fichier.',
@@ -69,7 +73,18 @@
             apply: '{ recipe: "fade" | "grow" | "bounce" | "bounceUp" | "bounceDown" | "bounceTight" | "bounceSpin" | "popElastic" | "popSoft", direction: "in" | "out", frames?: durée en images } pose une animation d\'entrée ou de sortie sur les calques sélectionnés (fade à bounceSpin : calques de texte, lettre par lettre ; popElastic et popSoft : tout calque, sur l\'échelle). Un marqueur de calque donne la fin de l\'entrée ou le début de la sortie ; les options sont dans l\'effet « SIMING In · … » du calque',
             remove: '{} retire des calques sélectionnés les animations posées par cet outil (entrée et sortie)',
         },
+        psdimport: {
+            list: '{ folder?: chemin absolu d\'un dossier } liste les PSD que l\'import trouverait, sans rien changer : le dossier lu (par défaut 02_RESSOURCES/02_ASSET, cherché depuis le dossier du projet enregistré, sous-dossiers compris ; folder en impose un autre) et chaque fichier { name, path, dir : sous-dossier, imported : déjà dans le projet }',
+            import: '{ files?: [chemins absolus, ou noms / chemins relatifs au dossier des PSD], folder? } importe les PSD en compositions rangées dans le chutier 02_ASSET du panneau Projet (sous-dossiers recréés), textes convertis en texte modifiable, formes recréées, libellés posés, précompos recadrées, ancres centrées (un groupe d\'annulation) ; sans files : tous les PSD pas encore importés. Rend les compos créées, les totaux { psds, comps, layers } et report.skipped : ce qui a été ignoré et pourquoi. Long : propose d\'enregistrer avant',
+        },
+        labels: {
+            apply: '{ scope: "selection" | "comp" } pose l\'étiquette de couleur des calques sélectionnés (selection, par défaut) ou de tous les calques de la comp active (comp), d\'après les règles de l\'outil Libellés (mots-clés dans le nom du calque ou de sa source, sinon nature : texte, forme, image, vidéo, précompo…) ; rend les calques changés (ancienne et nouvelle couleur, règle appliquée)',
+        },
     };
+
+    /** Outils dont les gestes passent par le panneau (js/mcp/gestures.js : SIMING.mcp.PANEL_GESTURES) : une étape
+     *  se fait côté panneau (lecture des PSD par Node, réglages du panneau) avant ou autour de l'appel à l'hôte. */
+    mcp.PANEL_TOOLS = { psdimport: true, labels: true };
 
     function gestureCatalog() {
         const lines = [];
@@ -174,6 +189,7 @@
                     tool: { type: 'string', enum: Object.keys(mcp.GESTURES) },
                     action: { type: 'string', description: 'nom du geste, ex. ease' },
                     args: { type: 'object', description: 'arguments du geste' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la réponse (60 par défaut ; l\'import des PSD attend au moins 600)' },
                 },
                 required: ['tool', 'action'],
             },
@@ -252,7 +268,9 @@
 
     // --- Gestionnaire ----------------------------------------------------------------
 
-    mcp.createHandler = function ({ call, capture, version, onActivity, ask }) {
+    mcp.createHandler = function ({ call, capture, version, onActivity, ask, gestures, env }) {
+        // Gestes du panneau : tool -> action -> async (args, ctx) ; ctx = env (fs, settings…) + { call, timeoutMs }
+        const panel = gestures || mcp.PANEL_GESTURES || {};
         // Un appel d'outil à la fois : After Effects n'exécute qu'un script à la fois,
         // et le délai d'attente d'un appel ne court qu'à partir de son tour.
         let chain = Promise.resolve();
@@ -298,7 +316,21 @@
                 if (!gestures || !Object.prototype.hasOwnProperty.call(gestures, args.action)) {
                     return errorResult('geste inconnu : ' + args.tool + ' / ' + args.action + '. Gestes :\n' + gestureCatalog());
                 }
-                const r = await call(args.tool, args.action, isObject(args.args) ? args.args : {}, { timeoutMs: timeoutOf(args) });
+                const gestureArgs = isObject(args.args) ? args.args : {};
+                if (mcp.PANEL_TOOLS[args.tool]) {
+                    // Étape côté panneau (lecture des PSD, réglages) : la fonction du geste appelle l'hôte elle-même
+                    // et rend sa réponse entière (liste de fichiers, compos créées, calques changés…).
+                    const fn = panel[args.tool] && panel[args.tool][args.action];
+                    if (typeof fn !== 'function') return errorResult('geste ' + args.tool + ' / ' + args.action + ' indisponible : il passe par le panneau SIMING (js/mcp/gestures.js non chargé)');
+                    const timeoutMs = timeoutOf(args);
+                    const ctx = Object.assign({}, env || {}, {
+                        timeoutMs,
+                        call: (tool, fnName, a, o) => call(tool, fnName, a, { timeoutMs: (o && o.timeoutMs) || timeoutMs }),
+                    });
+                    const out = await fn(gestureArgs, ctx);
+                    return textResult(out, !!(out && out.status && out.status.level === 'error'));
+                }
+                const r = await call(args.tool, args.action, gestureArgs, { timeoutMs: timeoutOf(args) });
                 const st = r && r.status;
                 return textResult(st ? { status: st, report: r.report || null } : r, !!(st && st.level === 'error'));
             },

@@ -190,7 +190,7 @@ Ce que Claude peut faire (outils MCP du serveur `siming`) :
 | `get_properties` | arbre des propriétés d'un calque : matchNames, valeurs, keyframes, expressions |
 | `run_extendscript` | exécuter du code ExtendScript : tout ce qu'un script peut faire |
 | `capture_frame` | voir une frame rendue, pour vérifier le résultat |
-| `siming_tool` | jouer un geste de Quick Tools ou de la Boîte à outils |
+| `siming_tool` | jouer un geste de Quick Tools, de la Boîte à outils ou des Animations ; lister et importer les PSD, poser les libellés |
 | `ask_user` | poser une question dans l'onglet Claude (sans onglet ouvert : « personne pour répondre ») |
 
 Chaque action de Claude forme **un seul groupe d'annulation** « Claude : … » : Ctrl+Z (Cmd+Z) la

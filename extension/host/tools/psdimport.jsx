@@ -31,7 +31,8 @@
  *    l'import continue sans formes) ; texts : [{ name, nth }] des calques texte du PSD (absent : tous les calques
  *    PSD sont essayés). Seul un échec de l'import lui-même rend un PSD « illisible » (et le retire du projet) ;
  *    une étape qui échoue ensuite est sautée et signalée.
- *    -> { imported: [{ name, compId }], status: { text, level }, report: { skipped: [raison…] } }
+ *    -> { imported: [{ name, compId, comps, layers }], status: { text, level }, report: { skipped: [raison…] } }
+ *    comps, layers : compos créées pour ce PSD (la sienne et ses précompos) et leur nombre total de calques.
  *
  *  Contraintes : ES3, API en données JSON, UTF-8 avec BOM.
  * ============================================================================
@@ -941,7 +942,10 @@
         // précompos recadrées, les plus profondes d'abord (leur taille compte dans la boîte de la précompo au-dessus)
         for (p = plan.length - 1; p >= 1 && cfg.on.crop; p--) attempt(plan[p], 'précompo non recadrée', function () { cropPrecomp(plan[p].comp, holdersOf(plan, plan[p].comp)); });
         for (p = 0; p < plan.length && quick && cfg.on.anchors; p++) attempt(plan[p], 'ancres non centrées', function () { centerAnchors(plan[p].comp, quick._core.placeAnchor); });
-        return { name: comp.name, compId: comp.id };
+        // compte rendu : compos du parcours (la compo du PSD et ses précompos) et leurs calques
+        var layerCount = 0;
+        for (p = 0; p < plan.length; p++) layerCount += plan[p].comp.numLayers;
+        return { name: comp.name, compId: comp.id, comps: plan.length, layers: layerCount };
     }
 
     // ------------------------------------------------------------------------
@@ -998,7 +1002,7 @@
      * ce que cet import avait créé est retiré). shapesError : le panneau n'a pas pu lire les formes de ce PSD, qui
      * est importé sans (avertissement). Une étape qui échoue après l'import est sautée (avertissement).
      * La compo active au départ est rouverte à la fin.
-     * -> { imported: [{ name, compId }], status, report: { skipped: [raison…] } } : report.skipped dit, par PSD,
+     * -> { imported: [{ name, compId, comps, layers }], status, report: { skipped: [raison…] } } : report.skipped dit, par PSD,
      * calque ou compo, ce qui n'a pas été fait et pourquoi (le panneau l'affiche dans une fenêtre).
      */
     api.importBatch = function (args) {

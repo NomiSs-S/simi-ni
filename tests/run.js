@@ -31,6 +31,7 @@ const FILES = [
     './mcp-protocol.test.js',
     './mcp-server.test.js',
     './mcp-settings.test.js',
+    './mcp-gestures.test.js',
     './claude-observe.test.js',
     './claude-stream.test.js',
     './claude-cli.test.js',
