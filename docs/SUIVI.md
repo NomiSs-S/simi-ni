@@ -512,6 +512,31 @@ Spec : `docs/superpowers/specs/2026-11-23-animations-design.md` ; plan : `docs/s
 
 Non jugé sans After Effects, à essayer : le moteur d'expressions hérité (ExtendScript) ; `.selected` sur un calque verrouillé pendant la pose de l'effet ; « caractères hors espaces » sur le sélecteur par expression (l'erreur est avalée) ; « Retirer » sur une caméra ou une lumière ; calques étirés dans le temps ; le petit saut de fin des rebonds (environ 0,1 %).
 
+### 2026-11-24 : gestes MCP pour importer les PSD et poser les libellés (branche animations, non publié)
+
+But : que Claude Code fasse seul ce que font « Importer les PSD » (Boîte à outils) et l'outil Libellés, pour « animer comme Simon ». Travail de nuit, sans After Effects (occupé par un autre travail) : tout est vérifié sur le faux After des tests. Version inchangée (1.6.0), rien de poussé.
+
+**Ce qui est fait**
+
+- Trois gestes de `siming_tool`, décrits dans `SIMING.mcp.GESTURES` :
+  - `psdimport / list { folder? }` : le dossier lu (réglage « Dossier des PSD », cherché depuis le projet ; `folder` en impose un autre) et ses PSD `{ name, path, dir, imported }`, statut « N PSD trouvés · M à importer ». Sans dossier (projet non enregistré, dossier introuvable) : erreur qui dit de passer `folder`.
+  - `psdimport / import { files?, folder? }` : sans `files`, tous les PSD pas encore importés ; sinon ceux-là (chemin absolu, chemin relatif « SOUS/3.psd » ou nom seul ; déjà importé compris ; nom inconnu ou ambigu signalé). Rend `imported` (nom, id, compos et calques de chaque PSD), `totals { psds, comps, layers }`, le statut du panneau et `report.skipped` (éléments ignorés et pourquoi). Rien à importer : After n'est pas appelé.
+  - `labels / apply { scope: "selection" | "comp" }` : « Analyser et appliquer » de Libellés, avec ses règles ; rend les calques changés (ancienne et nouvelle couleur, règle). Rien à changer : rien posé, pas de groupe d'annulation.
+- Aucune logique dupliquée : la lecture des PSD de la Boîte à outils est sortie dans `js/psd/batch.js` (`SIMING.psd.readItems`), les règles de Libellés lues par `SIMING.labelRules` (`siming.js`) ; la vue les appelle comme avant (mêmes messages, mêmes tests). L'hôte n'a changé que d'un détail : `importBatch` compte, par PSD importé, ses compos (`comps`) et leurs calques (`layers`).
+- `node tests/run.js` : 569 réussis (552 avant), nouveau fichier `tests/mcp-gestures.test.js` (bout en bout : pont réel, faux After, vrais fichiers, planche test lue).
+
+**Comment un geste traverse maintenant le panneau**
+
+`siming_tool` regarde l'outil : s'il est dans `mcp.PANEL_TOOLS` (`psdimport`, `labels`), le geste est joué par sa fonction du panneau, `SIMING.mcp.PANEL_GESTURES[outil][action](args, ctx)` (`js/mcp/gestures.js`), avec `ctx = { call, timeoutMs, fs, settings }` ; elle appelle l'hôte autant de fois qu'il faut (`psdimport.list` puis `importBatch` ; `labels.analyze` puis `apply`) et rend sa réponse entière (erreur si `status.level` vaut `error`). Les autres gestes vont toujours droit à la fonction de l'hôte du même nom. Le service (`claude.html`, extension `com.siming.mcp`) charge maintenant `js/psd/reader.js`, `shapes.js`, `settings.js`, `batch.js` et `js/mcp/gestures.js`, et prête à ces gestes le `fs` de son Node et ses réglages (`createHandler({ …, env })`). L'appel à `importBatch` attend au moins 10 min ; `siming_tool` accepte `timeoutSeconds`.
+
+**À essayer dans After Effects**
+
+1. Projet enregistré avec `02_RESSOURCES/02_ASSET` : `psdimport / list`, puis `psdimport / import` sans `files` ; comparer avec le bouton (compos, chutier, sous-dossiers, formes, textes, libellés, recadrage, ancres) et un seul Ctrl+Z.
+2. Le Node du service lit-il les PSD (`cep_node` dans l'extension invisible) ? Sinon chaque PSD revient avec « Node n'est pas activé… » et sans formes.
+3. **Réglages** : le service voit-il les réglages du hub (Réglages › Import PSD, règles de Libellés) ? Changer le chutier dans le hub, importer par Claude : si les défauts s'appliquent, le `localStorage` n'est pas partagé (voir `NOTES-EXTENDSCRIPT.md`) et il faudra un fichier de réglages commun.
+4. Un gros lot (plus d'une minute) : la réponse arrive-t-elle, After reste-t-il disponible pour Claude ensuite ?
+5. `labels / apply` sur une sélection, puis `scope: "comp"` ; les couleurs suivent-elles les Préférences › Étiquettes ?
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
