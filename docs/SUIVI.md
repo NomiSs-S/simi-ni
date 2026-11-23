@@ -499,6 +499,19 @@ Spec : `docs/superpowers/specs/2026-11-23-animations-design.md` ; plan : `docs/s
 - Le faux After Effects des tests ne connaît ni les animateurs de texte ni les marqueurs de calque : la pose n'est couverte que par l'essai réel, à refaire à la main ou à automatiser.
 - Pas encore fait : README, `TESTS-MANUELS.md`, manifeste régénéré (panneau isolé de l'outil), version, publication.
 
+**Relecture d'ensemble de la branche** (relecteur neuf, 2026-11-23) : rien de critique ni d'important ; les cinq points à surveiller du plan sont tenus ; rien qui ressemble à du code tiers recopié. Points mineurs, laissés au peaufinage :
+
+1. Pop en entrée sur un calque de texte, puis une animation de texte en entrée : l'expression d'échelle SIMING reste sur le calque (inerte, facteur 1) ; « Retirer » la nettoie.
+2. Reposer une animation recrée le marqueur : sa place est gardée, mais pas un commentaire renommé, une couleur ou une durée de marqueur.
+3. Sur un calque qui a déjà son marqueur, `frames` est ignoré sans le dire : à écrire dans le texte du geste MCP, ou dans le statut.
+4. Un effet ou un animateur renommé à la main n'est plus reconnu par « Retirer » ; pour l'effet, le `matchName` `Pseudo/SIMING…` suffirait.
+5. L'ancienne animation est retirée avant la pose de l'effet : si le préréglage manque, elle est perdue et le calque est compté « ignoré ».
+6. Reposer un Pop ne réactive pas une expression d'échelle désactivée.
+7. Si la définition d'un pseudo-effet change (case à cocher, nouveau curseur), changer aussi son `matchName` : un projet qui porte l'ancienne définition entrerait en conflit.
+8. Aucun test automatique ne couvre : marqueur gardé à la repose, refus d'une expression d'échelle étrangère, « Retirer » ne touche que nos éléments, entrée et sortie ensemble.
+
+Non jugé sans After Effects, à essayer : le moteur d'expressions hérité (ExtendScript) ; `.selected` sur un calque verrouillé pendant la pose de l'effet ; « caractères hors espaces » sur le sélecteur par expression (l'erreur est avalée) ; « Retirer » sur une caméra ou une lumière ; calques étirés dans le temps ; le petit saut de fin des rebonds (environ 0,1 %).
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
