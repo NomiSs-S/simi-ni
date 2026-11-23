@@ -44,6 +44,7 @@ const FILES = [
     './pages.test.js',
     './manifest.test.js',
     './release.test.js',
+    './make-ffx.test.js',
 ];
 
 const queue = [];
