@@ -933,6 +933,11 @@
                 tally.warnings++;
                 report.push(whereOf(entry) + ' : texte non converti, ' + converted.skipped[s]);
             }
+            // After n'ouvre plus sa boîte « Résoudre les polices » (voir convertTextsIn) : on le dit à sa place
+            for (var f = 0; converted.fonts && f < converted.fonts.length; f++) {
+                tally.warnings++;
+                report.push(whereOf(entry) + ' : police absente de cet ordinateur, ' + converted.fonts[f] + ' (After la remplace par sa police par défaut)');
+            }
         }
 
         var p;

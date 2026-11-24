@@ -660,3 +660,11 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Import de SVG à texte dans AE 2026 : plantage aussi par Fichier › Importer (fenêtre d'options SVG) ? Avec une police non variable ? Sous Windows ?
 - Claude Code : `navigator.clipboard.writeText` ou `execCommand('copy')` dans le panneau (Copier la commande) ? `e.line` d'une erreur dans le code de `run_extendscript` (ligne du code envoyé ?) ; une capture 4K passe-t-elle sous la limite d'image (réduction par canevas) ?
 
+
+### 2026-11-24 : l'import PSD ne bloque plus After sur une police absente
+
+- Constat (répétition sur `CELIO_03_MIX_AND_MATCH`) : trois planches demandent la police `HelveticaNeue`, absente de ce PC. After a ouvert « Résoudre les polices » pendant la conversion des textes et n'a plus répondu à rien : l'import piloté par Claude est resté sans réponse (« The operation timed out »).
+- Correction : `convertTextsIn` (Boîte à outils, utilisée par le bouton « Convertir les textes PSD » et par l'import PSD) coupe les boîtes d'After le temps de la conversion (`beginSuppressDialogs` / `endSuppressDialogs`, rétablies dans un `finally`) et rend les polices réellement absentes dans `fonts`. Le bouton l'écrit dans son état (« 1 police absente de cet ordinateur (HelveticaNeue) », avertissement) ; l'import ajoute une ligne par planche au compte rendu (« police absente de cet ordinateur, HelveticaNeue (After la remplace par sa police par défaut) »).
+- Vérifié dans After 26.2.1 : `3.psd` puis `3.psd` + `1.psd` importés par `psdimport / import`, aucune boîte, la police signalée une fois, `HelveticaNeue-Bold` (installée) non signalée. 574 tests.
+- Reste à décider avec Simon : remplacer d'office une police absente par une graisse installée (ici `HelveticaNeue` -> `HelveticaNeue-Roman`), ou laisser comme aujourd'hui (ses projets finis gardent `HelveticaNeue` remplacée). Non fait.
+- Reste aussi : les outils MCP ne savent pas dire qu'After attend derrière une boîte de dialogue (même message qu'un After planté).

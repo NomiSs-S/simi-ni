@@ -396,6 +396,53 @@ module.exports = function (test) {
         assert.deepEqual(JSON.parse(JSON.stringify(core.convertTextsIn(comp, [comp.layer(1)], false))), { done: 0, skipped: [] }, 'aucun calque à convertir : pas de manque signalé');
     });
 
+    test('API _core.convertTextsIn : police du PSD absente de l\'ordinateur -> aucune boîte « Résoudre les polices », la police est rendue dans fonts (une fois)', () => {
+        const r = rig();
+        const comp = r.comp;
+        const psd = (name) => footage(name + '/maquette.psd');
+        comp.addLayer('Prix', { source: psd('Prix'), psdText: '25', psdFont: 'HelveticaNeue' });
+        comp.addLayer('Titre', { source: psd('Titre'), psdText: 'Titre' });
+        comp.addLayer('Libellé', { source: psd('Libellé'), psdText: 'polo', psdFont: 'HelveticaNeue' });
+        const { sandbox } = host();
+        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const pool = comp.layers.map((s) => comp.layer(comp.layers.indexOf(s) + 1));
+        const rep = core.convertTextsIn(comp, pool, false);
+        assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 3, skipped: [], fonts: ['HelveticaNeue'] });
+        assert.deepEqual(app.dialogs, [], 'After n\'a ouvert aucune boîte : il resterait bloqué');
+        assert.strictEqual(app.suppressDepth, 0, 'les boîtes d\'After sont rétablies après la conversion');
+    });
+
+    test('API _core.convertTextsIn : une police installée n\'est pas signalée, même si After l\'annonce remplacée juste après la conversion', () => {
+        const r = rig();
+        const comp = r.comp;
+        app.installedFonts.push('HelveticaNeue-Bold');
+        comp.addLayer('Prix', { source: footage('Prix/maquette.psd'), psdText: '25', psdFont: 'HelveticaNeue-Bold' });
+        const { sandbox } = host();
+        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const rep = core.convertTextsIn(comp, [comp.layer(comp.numLayers)], false);
+        assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 1, skipped: [] });
+        assert.deepEqual(app.dialogs, []);
+    });
+
+    test('API convertPsdText : police absente signalée dans l\'état (avertissement), sans boîte d\'After', () => {
+        const r = rig();
+        const comp = r.comp;
+        comp.addLayer('Prix', { source: footage('Prix/maquette.psd'), psdText: '25', psdFont: 'HelveticaNeue' });
+        const { call } = host();
+        const st = call('convertPsdText', {});
+        assert.deepEqual(st.status, { text: '1 texte Photoshop converti en texte modifiable · 1 police absente de cet ordinateur (HelveticaNeue) · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepEqual(app.dialogs, []);
+    });
+
+    test('API convertPsdText : une erreur d\'After pendant la conversion ne laisse pas les boîtes coupées', () => {
+        const r = rig();
+        const comp = r.comp;
+        comp.addLayer('Photo', { source: footage('Photo/maquette.psd') });
+        const { call } = host();
+        call('convertPsdText', {});
+        assert.strictEqual(app.suppressDepth, 0);
+    });
+
     test('API frame : PNG rendu dans le dossier temporaire, état, copie par system.callSystem, préférence d\'écriture', () => {
         const r = rig();
         r.comp.time = 2;

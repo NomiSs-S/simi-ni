@@ -231,7 +231,12 @@ TextLayerRef.prototype.constructor = TextLayerRef;
 TextLayerRef.prototype.property = function (x) {
     const st = this._state;
     if (x === 'ADBE Text Properties') {
-        return { property: (y) => (y === 'ADBE Text Document' ? { value: { text: st.text || '' } } : null) };
+        // police : st.font (celle que demandait le PSD) ou une police installée. Comme After (26.2), un texte tout
+        // juste converti annonce sa police « remplacée » même quand elle est installée : il ne la reconnaît qu'une
+        // fois le script fini. Seul app.fonts.getFontsByPostScriptName dit vrai pendant le script.
+        const font = st.font || 'ArialMT';
+        const doc = { text: st.text || '', font, fontObject: { postScriptName: font, isSubstitute: !!st.font } };
+        return { property: (y) => (y === 'ADBE Text Document' ? { value: doc } : null) };
     }
     return LayerRef.prototype.property.call(this, x);
 };
@@ -558,7 +563,8 @@ function defaultRecipe(base) {
  * range les métrages (« <calque>/<fichier>.psd », source = le PSD) et les précompos des groupes. Recette :
  *  { throws: 'message' }  -> After lève cette erreur ;
  *  { comp?: nom, layers: [calque] } avec calque = { name, group?: { layers }, psdText?, locked?, from?, size?, vector?, styles? } :
- *  group = précompo des calques donnés ; psdText = calque texte du PSD ; from = autre fichier pour le métrage ;
+ *  group = précompo des calques donnés ; psdText = calque texte du PSD ; psdFont = police que ce texte demande
+ *  (voir executeCommand) ; from = autre fichier pour le métrage ;
  *  size = [largeur, hauteur] du métrage d'un calque de pixels (défaut FOOTAGE_SIZE : la boîte 861 × 205 de « Rectangle 1 » des tests) ;
  *  vector = [gauche, haut, droite, bas] : calque de forme Photoshop, que After (26.2) importe en métrage de la taille du
  *  document (celle de la compo importée), ancre et position au centre, son tracé en masque (ici le rectangle donné) ;
@@ -584,6 +590,7 @@ function importFile(opts) {
         for (const spec of layers) {
             const extra = {};
             if (spec.psdText !== undefined) extra.psdText = spec.psdText;
+            if (spec.psdFont) extra.psdFont = spec.psdFont;
             if (spec.locked) extra.locked = true;
             if (spec.styles) extra.styles = spec.styles;
             if (spec.vector) {
@@ -637,6 +644,17 @@ const app = {
     viewerOpens: [],       // id des comps ouvertes par openInViewer, dans l'ordre
     menuNames: MENU_COMMANDS,
     layerStylesClipboard: null,   // presse-papiers des styles de calque (commandes 19 et 20)
+    dialogs: [],           // boîtes modales qu'After aurait ouvertes (elles bloquent tout script tant qu'on ne les valide pas)
+    installedFonts: ['ArialMT'],   // noms PostScript des polices de l'ordinateur
+    fonts: {
+        /** Les polices de ce nom : l'installée (isSubstitute false), sinon celle qu'After met à la place. */
+        getFontsByPostScriptName(name) {
+            return [{ postScriptName: name, isSubstitute: app.installedFonts.indexOf(name) < 0 }];
+        },
+    },
+    suppressDepth: 0,      // beginSuppressDialogs en cours
+    beginSuppressDialogs() { this.suppressDepth++; },
+    endSuppressDialogs() { this.suppressDepth--; },
     beginUndoGroup(name) { this.undoDepth++; this.undoGroups.push(name); },
     endUndoGroup() { this.undoDepth--; },
     /** 0 si le nom n'est pas celui d'une commande (autre langue d'AE). */
@@ -644,7 +662,10 @@ const app = {
     /** 3799 « Convert to Editable Text » : chaque calque sélectionné marqué psdText devient
      *  un calque texte (sa source disparaît). 19 (Copier) : le groupe « ADBE Layer Styles » sélectionné
      *  d'un calque de la compo active va au presse-papiers (copie de son état) ; 20 (Coller) : il remplace
-     *  les styles de chaque calque sélectionné. Les autres commandes sont seulement notées. */
+     *  les styles de chaque calque sélectionné. Les autres commandes sont seulement notées.
+     *  Un texte marqué psdFont demande cette police. Absente de l'ordinateur (app.installedFonts) : After (26.2,
+     *  constaté le 2026-11-24) ouvre la boîte « Résoudre les polices » pendant la commande, sauf entre
+     *  beginSuppressDialogs et endSuppressDialogs, puis remplace la police. */
     executeCommand(id) {
         this.commands.push(id);
         const comp = this.project.activeItem;
@@ -676,6 +697,11 @@ const app = {
             st.text = st.psdText;
             st.source = null;
             delete st.psdText;
+            if (st.psdFont) {
+                if (this.installedFonts.indexOf(st.psdFont) < 0 && this.suppressDepth === 0) this.dialogs.push('Résoudre les polices');
+                st.font = st.psdFont;
+                delete st.psdFont;
+            }
         }
     },
     reset() {
@@ -692,6 +718,9 @@ const app = {
         this.viewerOpens = [];
         this.menuNames = MENU_COMMANDS;
         this.layerStylesClipboard = null;
+        this.dialogs = [];
+        this.suppressDepth = 0;
+        this.installedFonts = ['ArialMT'];
         FakeFolder.selectResult = null;
         FakeFolder.selectCalls = [];
     },

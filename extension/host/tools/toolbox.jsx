@@ -349,7 +349,8 @@
      * un calque à la fois (la commande d'AE refuse une sélection mêlée), converti si un calque texte est apparu.
      * app.executeCommand agit sur la composition du viewer : comp doit y être ouverte (comp.openInViewer()).
      * N'ouvre pas de groupe d'annulation (l'appelant le fait). Commande introuvable (autre langue d'AE) : rien
-     * n'est lancé et rep.missing vaut true (s'il y avait des calques à convertir). Renvoie { done, skipped, missing? }.
+     * n'est lancé et rep.missing vaut true (s'il y avait des calques à convertir). Renvoie { done, skipped, missing?,
+     * fonts? } ; fonts = polices demandées par le PSD et absentes de l'ordinateur (After les a remplacées).
      * After lève une erreur sur un calque qui n'est pas un texte (« des données de texte non compatibles avec
      * Photoshop ont été trouvées ») : elle n'est citée que si reportErrors (l'appelant sait que ce sont des textes).
      */
@@ -361,20 +362,51 @@
             if (todo.length) rep.missing = true;
             return rep;
         }
-        for (var t = 0; t < todo.length; t++) {
-            deselectLayers(comp);
-            comp.layer(todo[t].index).selected = true;
-            var before = countText(comp);
-            try {
-                app.executeCommand(id);
-            } catch (e) {
-                if (reportErrors) rep.skipped.push(todo[t].name + ' : ' + e.message);
-                continue;
+        // Une police du PSD absente de l'ordinateur fait ouvrir par After la boîte « Résoudre les polices » pendant
+        // la commande : After reste bloqué derrière elle, et un appel venu de Claude n'a plus de réponse. Entre
+        // beginSuppressDialogs et endSuppressDialogs, il remplace la police sans rien ouvrir (vérifié, AE 26.2).
+        var fonts = [], seen = {}, quiet = false;
+        try { app.beginSuppressDialogs(); quiet = true; } catch (e0) { /* After trop ancien : la boîte s'ouvrira */ }
+        try {
+            for (var t = 0; t < todo.length; t++) {
+                deselectLayers(comp);
+                comp.layer(todo[t].index).selected = true;
+                var before = countText(comp);
+                try {
+                    app.executeCommand(id);
+                } catch (e) {
+                    if (reportErrors) rep.skipped.push(todo[t].name + ' : ' + e.message);
+                    continue;
+                }
+                if (countText(comp) > before) {
+                    rep.done++;
+                    var font = substitutedFont(comp.layer(todo[t].index));   // le calque converti garde sa place
+                    if (font && !seen[font]) { seen[font] = true; fonts.push(font); }
+                }
             }
-            if (countText(comp) > before) rep.done++;
+        } finally {
+            if (quiet) { try { app.endSuppressDialogs(false); } catch (e1) { /* rien à rétablir */ } }
         }
         deselectLayers(comp);
+        if (fonts.length) rep.fonts = fonts;
         return rep;
+    }
+
+    /** Nom de la police d'un calque texte quand After l'a remplacée (elle n'est pas sur l'ordinateur), sinon null.
+     *  fontObject date d'After Effects 24 : avant, on ne peut pas le savoir, donc null.
+     *  Juste après la conversion, After (26.2) annonce « remplacée » même une police installée (il ne la reconnaît
+     *  qu'une fois le script fini) : on ne retient que celles dont aucune version installée ne porte le nom. */
+    function substitutedFont(layer) {
+        try {
+            if (!(layer instanceof TextLayer)) return null;
+            var font = layer.property('ADBE Text Properties').property('ADBE Text Document').value.fontObject;
+            if (!font || !font.isSubstitute) return null;
+            var name = String(font.postScriptName), same = app.fonts.getFontsByPostScriptName(name);
+            for (var i = 0; i < same.length; i++) if (!same[i].isSubstitute) return null;
+            return name;
+        } catch (e) {
+            return null;
+        }
     }
 
     /** Fichier sur disque de la source d'un calque (métrage), ou null (texte, forme, solide, précompo). */
@@ -1190,7 +1222,13 @@
             if (!commandId(CONVERT_NAMES, 0)) return warn(comp, 'Commande « Convertir en texte modifiable » introuvable dans cette langue d\'After Effects : utilise Calque › Convertir en texte modifiable');
             var rep;
             ae.undo(TOOL_NAME + ' : textes Photoshop', function () { rep = convertTextsIn(comp, pool, fromSel); });
-            return result(comp, S.plural(rep.done, 'texte Photoshop converti', 'textes Photoshop convertis') + ' en texte modifiable', rep);
+            var summary = S.plural(rep.done, 'texte Photoshop converti', 'textes Photoshop convertis') + ' en texte modifiable';
+            if (!rep.fonts) return result(comp, summary, rep);
+            // police du PSD absente : After l'a remplacée sans le dire (sa boîte est coupée), c'est à nous de le signaler
+            summary += ' · ' + S.plural(rep.fonts.length, 'police absente', 'polices absentes') + ' de cet ordinateur (' + rep.fonts.join(', ') + ')';
+            var out = result(comp, summary, rep);
+            out.status = status(out.status.text, 'warn');
+            return out;
         }
     };
 

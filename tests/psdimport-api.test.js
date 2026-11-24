@@ -1251,6 +1251,16 @@ module.exports = function (test) {
         assert.deepStrictEqual(kinds(itemById(r.imported[0].compId)), ['av', 'text']);
     });
 
+    test('Import PSD : texte dont la police est absente de l\'ordinateur -> converti sans boîte « Résoudre les polices », police signalée', () => {
+        const { call } = importScene();
+        app.importRecipes[PSD_A] = { layers: [{ name: 'Prix', psdText: '25', psdFont: 'HelveticaNeue' }, { name: 'Libellé', psdText: 'polo', psdFont: 'HelveticaNeue' }, { name: 'Titre', psdText: 'Titre' }] };
+        const r = call('importBatch', { items: [{ path: PSD_A, shapes: null, texts: [{ name: 'Prix', nth: 0 }, { name: 'Libellé', nth: 0 }, { name: 'Titre', nth: 0 }] }], rules: RULES });
+        assert.deepStrictEqual(app.dialogs, [], 'After n\'a ouvert aucune boîte');
+        assert.deepStrictEqual(r.status, { text: '1 PSD importé · 3 textes · 1 avertissement · Ctrl+Z pour annuler', level: 'warn' });
+        assert.deepStrictEqual(r.report.skipped, ['1.psd : police absente de cet ordinateur, HelveticaNeue (After la remplace par sa police par défaut)']);
+        assert.deepStrictEqual(kinds(itemById(r.imported[0].compId)), ['text', 'text', 'text']);
+    });
+
     test('Import PSD : m1, la forme reprend l\'étiquette du calque PSD', () => {
         const { comp, run } = psdScene({ layer: { label: 9 } });
         assert.ok(run(shapeOf()));
