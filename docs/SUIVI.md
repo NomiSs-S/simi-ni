@@ -668,3 +668,14 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Vérifié dans After 26.2.1 : `3.psd` puis `3.psd` + `1.psd` importés par `psdimport / import`, aucune boîte, la police signalée une fois, `HelveticaNeue-Bold` (installée) non signalée. 574 tests.
 - Reste à décider avec Simon : remplacer d'office une police absente par une graisse installée (ici `HelveticaNeue` -> `HelveticaNeue-Roman`), ou laisser comme aujourd'hui (ses projets finis gardent `HelveticaNeue` remplacée). Non fait.
 - Reste aussi : les outils MCP ne savent pas dire qu'After attend derrière une boîte de dialogue (même message qu'un After planté).
+
+### 2026-11-24 : les gestes à l'usage, sur un film entier (répétition CELIO_03)
+
+Un agent a animé un film de 10 s en ne passant que par SIMING. Tous les gestes ont marché (`psdimport`, `labels`, `animations`, `ease`, `elastic`, `sequence`, `background`, `capture_frame`). Ce qui a gêné, à reprendre un jour (rien n'est fait) :
+
+- Chaque geste agit sur la composition active et sa sélection : il faut un appel de sélection avant chaque geste (dix appels pour cinq libellés). Un argument facultatif « composition » et « calques » sur `siming_tool` l'éviterait.
+- `psdimport` ne signale pas les styles de calque perdus : un calque à effets (contour, ombre) sort nu, sans une ligne au compte rendu. Les groupes vides du PSD deviennent des compositions vides.
+- `toolbox / sequence` déplace le calque entier : sa sortie recule aussi, il faut recouper. L'ordre retenu n'est pas dit dans la réponse.
+- `quicktools / elastic` ne rend pas les réglages posés.
+- `capture_frame` rend l'image dans la conversation, pas dans un fichier : pour une planche contact il faut passer par `comp.saveFrameToPng`.
+- Un appel resté sans réponse (« The operation timed out ») ne dit pas si After a planté ou s'il attend derrière une boîte de dialogue.
