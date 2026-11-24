@@ -679,3 +679,11 @@ Un agent a animé un film de 10 s en ne passant que par SIMING. Tous les gestes 
 - `quicktools / elastic` ne rend pas les réglages posés.
 - `capture_frame` rend l'image dans la conversation, pas dans un fichier : pour une planche contact il faut passer par `comp.saveFrameToPng`.
 - Un appel resté sans réponse (« The operation timed out ») ne dit pas si After a planté ou s'il attend derrière une boîte de dialogue.
+
+### 2026-11-24 : l'Elastic de SIMING n'est pas celui que Simon utilise le plus
+
+Mesuré dans ses projets (`E:\PERSO\SIMING_MAX\bibliotheque\mesures\elastic.py`) : deux expressions Elastic coexistent sous le même effet « Elastic Controller ».
+- Celle que pose `quicktools / elastic` (amplitude / 200, fréquence / 30, amortissement / 10) : 682 propriétés dans 35 projets de 2026 ; la plus courante en 2025.
+- Une variante (amplitude / 10 / 100, fréquence / 100, amortissement / 100, amortissement multiplié par 2·e) : 1 211 propriétés dans 20 projets de 2026, réglée à 100 / 100 / 100 sur 639 calques sur 713.
+
+À trancher avec Simon dans sa session de peaufinage : laquelle l'outil doit poser. Rien n'est changé.
