@@ -1,0 +1,128 @@
+{
+ "recette": "popSoft-out",
+ "preset_origine": "NWX",
+ "sens": "sortie",
+ "cadence": 25.0,
+ "duree_images": 18.0,
+ "reglages": {
+  "Number of bounces": 0,
+  "Scale": 0
+ },
+ "depart": "sortie : de la taille normale vers l'échelle 0",
+ "mesure": "facteur d'échelle",
+ "note": "i : image depuis le marqueur de sortie (négatif = avant) ; facteur = échelle avec expression / échelle sans expression",
+ "images": [
+  {
+   "i": -10,
+   "facteur": 1.0
+  },
+  {
+   "i": -9,
+   "facteur": 1.0
+  },
+  {
+   "i": -8,
+   "facteur": 1.0
+  },
+  {
+   "i": -7,
+   "facteur": 1.0
+  },
+  {
+   "i": -6,
+   "facteur": 1.0
+  },
+  {
+   "i": -5,
+   "facteur": 1.0
+  },
+  {
+   "i": -4,
+   "facteur": 1.0
+  },
+  {
+   "i": -3,
+   "facteur": 1.0
+  },
+  {
+   "i": -2,
+   "facteur": 1.0
+  },
+  {
+   "i": -1,
+   "facteur": 1.0
+  },
+  {
+   "i": 0,
+   "facteur": 1.0
+  },
+  {
+   "i": 1,
+   "facteur": 0.9996
+  },
+  {
+   "i": 2,
+   "facteur": 0.99878
+  },
+  {
+   "i": 3,
+   "facteur": 0.99723
+  },
+  {
+   "i": 4,
+   "facteur": 0.99527
+  },
+  {
+   "i": 5,
+   "facteur": 0.99285
+  },
+  {
+   "i": 6,
+   "facteur": 0.98921
+  },
+  {
+   "i": 7,
+   "facteur": 0.98372
+  },
+  {
+   "i": 8,
+   "facteur": 0.97542
+  },
+  {
+   "i": 9,
+   "facteur": 0.9629
+  },
+  {
+   "i": 10,
+   "facteur": 0.944
+  },
+  {
+   "i": 11,
+   "facteur": 0.91546
+  },
+  {
+   "i": 12,
+   "facteur": 0.8724
+  },
+  {
+   "i": 13,
+   "facteur": 0.80738
+  },
+  {
+   "i": 14,
+   "facteur": 0.70925
+  },
+  {
+   "i": 15,
+   "facteur": 0.56112
+  },
+  {
+   "i": 16,
+   "facteur": 0.33752
+  },
+  {
+   "i": 17,
+   "facteur": 0.0
+  }
+ ]
+}

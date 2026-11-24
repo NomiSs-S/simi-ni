@@ -551,6 +551,17 @@ But : que Claude Code fasse seul ce que font « Importer les PSD » (Boîte à o
 
 **Essai à faire dans After** : importer `1.psd` (ou `6.psd`) de la répétition dans un projet neuf, ouvrir la précompo du détourage (`1 (1)`) : le masque de `Rectangle 9` doit apparaître plus petit que le carré blanc (260 px pour 342), sans SIMING (Fichier › Importer, en composition, calques rognés) comme avec. Si une piste ci-dessus est codée : le carré doit faire 342 px, le logo entier détouré par ses coins arrondis, comme l'image aplatie du PSD. Sorties de lecture : `E:\PERSO\SIMING_MAX\donnees\essais\import_icone\` (hors dépôt).
 
+### 2026-11-24 : Animations, mesures des presets d'origine (branche animations)
+
+Travail de nuit, pour préparer le réglage des constantes `PROVISOIRE` : mesurer les originaux, **sans rien changer au code**. Détail, méthode et propositions : `docs/animations-mesures.md`. Courbes en nombres seulement : `tests/fixtures/animations/` (`popSoft`, `popSoft-1`, `popSoft-out`, `bounceUp`, `bounceDown`).
+
+- Méthode vérifiée d'abord sur NBO : décalage −100 → 100 linéaire, juste.
+- `sourceRectAtTime` ne voit pas les animateurs de texte (boîte fixe) : les rebonds de texte sont mesurés en rendant chaque image d'une lettre (et d'un mot de 5 lettres) dans une composition d'essai, puis en lisant les pixels.
+- **Pop doux** : la provisoire s'écarte de 25 % (2 rebonds), 10 % (1 rebond), 31 % (sortie). `1 − exp(−7p)·cos(2π·nb·p)` colle à 0,1 % près pour 2, 1 et 0 rebond ; la sortie d'origine est à **0 rebond** (la provisoire force au moins 1) et atteint 0 une image avant le point de sortie.
+- **Rebond (CIP, PZB)** : même courbe pour les deux. La provisoire s'écarte de 10 % (lettre seule) ; `exp(−5,1q)·cos(6,25q)` colle à 0,55 %. Chevauchement : Delay 40 d'origine = lettres très rapprochées (décalage 0,08 × durée pour 5 lettres) ; la provisoire à 50 les espace trop (écart 110 %). Loi exacte selon le nombre de lettres à trancher avec un mot de 3 lettres.
+- **Non mesurés** : `popElastic`, `bounce` (W4O), `bounceTight`, `bounceSpin`, `grow`. After Effects s'est figé sur « Enregistrement automatique du projet » en ouvrant la deuxième copie et n'a plus répondu ; laissé tel quel (pas quitté).
+- `node tests/run.js` : inchangé (aucun test ajouté, seulement des données et un document).
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
