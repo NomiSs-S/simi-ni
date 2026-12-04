@@ -21,7 +21,7 @@
  */
 (function () {
 
-    var S  = $.global.SIMING;
+    var S  = $.global.SIMINI;
     var ae = S.ae;
 
     var MARGE = 6;   // images ajoutées de part et d'autre du morceau utilisé (SAM y gagne)

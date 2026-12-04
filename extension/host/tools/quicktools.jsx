@@ -19,7 +19,7 @@
  */
 (function () {
 
-    var S  = $.global.SIMING;
+    var S  = $.global.SIMINI;
     var ae = S.ae;
 
     var TOOL_NAME   = 'Quick Tools';
@@ -100,7 +100,7 @@
         return [rect.left + rect.width * fx, rect.top + rect.height * fy];
     }
 
-    // Géométrie commune (siming.jsx) : matrices 2D, boîtes, décalage de propriété.
+    // Géométrie commune (simini.jsx) : matrices 2D, boîtes, décalage de propriété.
     var G = S.geom;
     var matMul = G.matMul, matApply = G.matApply, matLinear = G.matLinear, matLinearInverse = G.matLinearInverse;
     var layerMatrix = G.layerMatrix, compensate = G.compensate, addDelta = G.addDelta, bounds = G.bounds, union = G.union;

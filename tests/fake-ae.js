@@ -772,7 +772,7 @@ class FakeFolder {
     get exists() { return fs.existsSync(this.path) && fs.statSync(this.path).isDirectory(); }
     get parent() { return new FakeFolder(path.dirname(this.path)); }
     /** Dossier temporaire du système (Folder.temp), ici un sous-dossier propre aux tests. */
-    static get temp() { return new FakeFolder(path.join(require('os').tmpdir(), 'siming-fake-ae')); }
+    static get temp() { return new FakeFolder(path.join(require('os').tmpdir(), 'simini-fake-ae')); }
     /** Folder.selectDialog(prompt) : comme dans ExtendScript, une invite seulement, pas de dossier de
      *  départ (le dialogue s'ouvre au dernier dossier utilisé). Rend selectResult (FakeFolder ou
      *  null = annulé) ; l'appel est noté dans selectCalls ({ prompt, start: null }). */

@@ -3,7 +3,7 @@
  * attente d'une frame rendue. Les modules Node (http, fs, path, crypto) sont passés en
  * argument : rien ici ne dépend de CEP.
  *
- *   const srv = SIMING.mcp.createServer({ http, port, token, handle });
+ *   const srv = SIMINI.mcp.createServer({ http, port, token, handle });
  *   await srv.start();  …  await srv.stop();
  *
  * Sécurité : écoute 127.0.0.1 seulement, une seule adresse (POST /mcp). Refusé : un autre
@@ -13,24 +13,24 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
-    const mcp = SIMING.mcp = SIMING.mcp || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
+    const mcp = SIMINI.mcp = SIMINI.mcp || {};
 
-    mcp.SERVER_NAME = 'siming';             // nom du serveur dans Claude Code
-    mcp.SERVICE_ID = 'com.siming.mcp';      // extension invisible qui fait tourner le service
+    mcp.SERVER_NAME = 'simini';             // nom du serveur dans Claude Code
+    mcp.SERVICE_ID = 'com.simini.mcp';      // extension invisible qui fait tourner le service
     mcp.DEFAULT_PORT = 47821;
     mcp.PATH = '/mcp';
     mcp.MAX_BODY = 8 * 1024 * 1024;
 
     /** Événements CEP entre le hub et le service (portée APPLICATION, données JSON). */
     mcp.EVENTS = {
-        reload: 'com.siming.mcp.reload',       // hub -> service : relire les réglages
-        ping: 'com.siming.mcp.ping',           // hub -> service : renvoyer l'état
-        state: 'com.siming.mcp.state',         // service -> hub : { enabled, running, port, error, errorCode, calls }
-        activity: 'com.siming.mcp.activity',   // service -> hub : { text, level } après chaque appel de Claude
-        ask: 'com.siming.mcp.ask',             // service -> hub : { id, client, question, options, multiple, allowText }
-        answer: 'com.siming.mcp.answer',       // hub -> service : { id, text } ou { id, cancelled: true }
-        tab: 'com.siming.mcp.tab',             // hub -> service : { client } onglet Claude actif ('' : fermé)
+        reload: 'com.simini.mcp.reload',       // hub -> service : relire les réglages
+        ping: 'com.simini.mcp.ping',           // hub -> service : renvoyer l'état
+        state: 'com.simini.mcp.state',         // service -> hub : { enabled, running, port, error, errorCode, calls }
+        activity: 'com.simini.mcp.activity',   // service -> hub : { text, level } après chaque appel de Claude
+        ask: 'com.simini.mcp.ask',             // service -> hub : { id, client, question, options, multiple, allowText }
+        answer: 'com.simini.mcp.answer',       // hub -> service : { id, text } ou { id, cancelled: true }
+        tab: 'com.simini.mcp.tab',             // hub -> service : { client } onglet Claude actif ('' : fermé)
     };
 
     /** Données d'un événement CEP : selon la version, texte JSON ou objet déjà lu. */
@@ -119,7 +119,7 @@
                 body += chunk;
             });
             // Onglet Claude du hub qui a lancé ce Claude Code (questions ask_user)
-            const meta = { client: String(req.headers['x-siming-client'] || '') };
+            const meta = { client: String(req.headers['x-simini-client'] || '') };
             req.on('end', () => { if (!tooBig) answer(res, body, meta); });
         }
 

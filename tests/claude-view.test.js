@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { scene, loadHost, makeDom, hostEvalScript, app } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js',
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js',
     'js/mcp/server.js', 'js/claude/stream.js', 'js/claude/markdown.js', 'js/claude/observe.js', 'js/claude/cli.js', 'tools/claude.js'];
 
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 5));
@@ -21,7 +21,7 @@ async function until(fn, what) {
 function fakeEnv(win, dir) {
     const listeners = {};
     const env = {
-        fs, path, crypto, userData: dir, file: win.SIMING.mcp.configFile(path, dir),
+        fs, path, crypto, userData: dir, file: win.SIMINI.mcp.configFile(path, dir),
         platform: process.platform, procEnv: { HOME: dir, USERPROFILE: dir },
         emitted: [], children: [], opened: 0, urls: [], execs: [],
         on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
@@ -50,18 +50,18 @@ function fakeEnv(win, dir) {
 async function setup(opts) {
     const o = opts || {};
     const win = o.win || makeDom(SCRIPTS);
-    const dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'siming-tab-'));
+    const dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'simini-tab-'));
     const exe = path.join(dir, 'claude-fake.exe');
     fs.writeFileSync(exe, '');
-    win.SIMING.settings.set('claudeCode.path', o.missing ? path.join(dir, 'absent.exe') : exe);
-    win.SIMING.claude.TAB = { poll: 10, serviceWait: 5 };
+    win.SIMINI.settings.set('claudeCode.path', o.missing ? path.join(dir, 'absent.exe') : exe);
+    win.SIMINI.claude.TAB = { poll: 10, serviceWait: 5 };
     const { sandbox } = loadHost();
     const env = o.env === null ? null : fakeEnv(win, dir);
-    const status = win.SIMING.ui.statusLine();
+    const status = win.SIMINI.ui.statusLine();
     const body = win.document.createElement('div');
     win.document.getElementById('app').append(body, status);
-    const ctx = { bridge: win.SIMING.createBridge(hostEvalScript(sandbox)), ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys: win.SIMING.keys, claude: env };
-    const api = win.SIMING.toolDefs.claude.mount(body, ctx);
+    const ctx = { bridge: win.SIMINI.createBridge(hostEvalScript(sandbox)), ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys: win.SIMINI.keys, claude: env };
+    const api = win.SIMINI.toolDefs.claude.mount(body, ctx);
     if (api.ready) await api.ready;
     const $ = (sel) => body.querySelector(sel);
     const $$ = (sel) => Array.from(body.querySelectorAll(sel));
@@ -83,7 +83,7 @@ module.exports = function (test) {
         assert.ok(t.$('[data-role=claude-input]').closest('[hidden]'), 'fil masqué');
         t.$('[data-role=claude-install]').click();
         assert.ok(/claude-code/.test(t.env.urls[0]));
-        t.win.SIMING.settings.set('claudeCode.path', t.exe);
+        t.win.SIMINI.settings.set('claudeCode.path', t.exe);
         t.$('[data-role=claude-locate]').click();
         await until(() => t.$('[data-role=claude-missing]').hidden, 'Claude trouvé');
     });
@@ -99,12 +99,12 @@ module.exports = function (test) {
         assert.strictEqual(c.opts.env.MCP_TOOL_TIMEOUT, '900000');
         assert.ok(c.opts.cwd.endsWith(path.join('SIMING', 'claude-work')));
         assert.ok(fs.existsSync(c.opts.cwd), 'dossier de travail créé');
-        const cfg = t.win.SIMING.mcp.readConfig(fs, t.env.file);
+        const cfg = t.win.SIMINI.mcp.readConfig(fs, t.env.file);
         assert.strictEqual(cfg.enabled, true, 'serveur MCP activé par l\'onglet');
-        assert.ok(t.emitted('com.siming.mcp.reload').length);
+        assert.ok(t.emitted('com.simini.mcp.reload').length);
         const mcpCfg = JSON.parse(c.args[c.args.indexOf('--mcp-config') + 1]);
-        assert.strictEqual(mcpCfg.mcpServers.siming.headers['X-Siming-Client'], t.api.clientId);
-        assert.strictEqual(mcpCfg.mcpServers.siming.headers.Authorization, 'Bearer ' + cfg.token);
+        assert.strictEqual(mcpCfg.mcpServers.simini.headers['X-Simini-Client'], t.api.clientId);
+        assert.strictEqual(mcpCfg.mcpServers.simini.headers.Authorization, 'Bearer ' + cfg.token);
         assert.ok(!c.args.includes('--resume'));
         const msg = c.written[0].message.content;
         assert.ok(msg.startsWith('<contexte_ae>\n'), msg);
@@ -119,7 +119,7 @@ module.exports = function (test) {
         c.say({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Je ' } } });
         c.say({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'regarde' } } });
         assert.strictEqual(t.$$('.s-msg-claude .s-msg-text').pop().textContent, 'Je regarde');
-        c.say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Je **regarde**.' }, { type: 'tool_use', id: 'tu1', name: 'mcp__siming__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } }] } });
+        c.say({ type: 'assistant', message: { content: [{ type: 'text', text: 'Je **regarde**.' }, { type: 'tool_use', id: 'tu1', name: 'mcp__simini__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } }] } });
         assert.strictEqual(t.$('.s-msg-claude strong').textContent, 'regarde');
         assert.strictEqual(t.$('[data-role=claude-tool] summary').textContent, '…Claude : Logo en bas');
         assert.ok(/1 action/.test(t.status.text), t.status.text);
@@ -149,24 +149,24 @@ module.exports = function (test) {
         t.type('Vas-y');
         t.$('[data-role=claude-send]').click();
         await until(() => t.env.children.length, 'processus');
-        t.env.fire('com.siming.mcp.ask', { id: 'q1', client: 'tab-autre', question: 'Pas pour moi' });
+        t.env.fire('com.simini.mcp.ask', { id: 'q1', client: 'tab-autre', question: 'Pas pour moi' });
         assert.strictEqual(t.$('[data-role=claude-question]'), null, 'question d\'un autre onglet ignorée');
-        t.env.fire('com.siming.mcp.ask', { id: 'q2', client: t.api.clientId, question: 'Je prends STORY ?', options: [{ label: 'Oui' }, { label: 'Non' }], multiple: false, allowText: true });
+        t.env.fire('com.simini.mcp.ask', { id: 'q2', client: t.api.clientId, question: 'Je prends STORY ?', options: [{ label: 'Oui' }, { label: 'Non' }], multiple: false, allowText: true });
         assert.strictEqual(t.$('[data-role=claude-question] .s-question-text').textContent, 'Je prends STORY ?');
         assert.strictEqual(t.$('[data-role=claude-input]').disabled, true);
         t.$$('[data-role=claude-option]')[0].click();
-        assert.deepEqual(t.emitted('com.siming.mcp.answer').pop().data, { id: 'q2', text: 'Oui' });
+        assert.deepEqual(t.emitted('com.simini.mcp.answer').pop().data, { id: 'q2', text: 'Oui' });
         assert.strictEqual(t.$('[data-role=claude-input]').disabled, false);
         assert.strictEqual(t.$('[data-role=claude-question-answer]').textContent, 'Ta réponse : Oui');
         // Réponse libre, puis question annulée par Arrêter
-        t.env.fire('com.siming.mcp.ask', { id: 'q3', client: t.api.clientId, question: 'Quel nom ?', options: [] });
+        t.env.fire('com.simini.mcp.ask', { id: 'q3', client: t.api.clientId, question: 'Quel nom ?', options: [] });
         const free = t.$$('[data-role=claude-answer-text]').pop();
         free.value = 'LOGO_final';
         t.$$('[data-role=claude-answer]').pop().click();
-        assert.deepEqual(t.emitted('com.siming.mcp.answer').pop().data, { id: 'q3', text: 'LOGO_final' });
-        t.env.fire('com.siming.mcp.ask', { id: 'q4', client: t.api.clientId, question: 'Encore ?' });
+        assert.deepEqual(t.emitted('com.simini.mcp.answer').pop().data, { id: 'q3', text: 'LOGO_final' });
+        t.env.fire('com.simini.mcp.ask', { id: 'q4', client: t.api.clientId, question: 'Encore ?' });
         t.$('[data-role=claude-stop]').click();
-        assert.deepEqual(t.emitted('com.siming.mcp.answer').pop().data, { id: 'q4', cancelled: true });
+        assert.deepEqual(t.emitted('com.simini.mcp.answer').pop().data, { id: 'q4', cancelled: true });
         await until(() => t.$('[data-role=claude-stop]').hidden, 'arrêt');
         assert.strictEqual(t.status.level, 'warn');
         assert.ok(/Arrêté/.test(t.status.text), t.status.text);
@@ -183,7 +183,7 @@ module.exports = function (test) {
         assert.strictEqual(t.status.level, 'error');
         t.$('[data-role=claude-login-btn]').click();
         const run = t.env.execs.pop();
-        const expected = t.win.SIMING.claude.loginCommand(t.env.platform, t.exe);
+        const expected = t.win.SIMINI.claude.loginCommand(t.env.platform, t.exe);
         assert.deepEqual([run.file, Array.from(run.args)], [expected.file, Array.from(expected.args)]);
     });
 
@@ -296,7 +296,7 @@ module.exports = function (test) {
         await tick();
         assert.strictEqual(again.$('[data-role=claude-history-pane]').hidden, true);
         assert.deepEqual(again.$$('.s-msg-text').map((m) => m.textContent), ['Bonjour', 'Salut', 'Encore']);
-        const left = t.win.SIMING.claude.listHistory(fs, path, again.api.historyDir);
+        const left = t.win.SIMINI.claude.listHistory(fs, path, again.api.historyDir);
         assert.deepEqual(left.map((c) => c.title), ['Neuf'], 'la conversation en cours a pris sa place');
         again.type('Suite');
         again.$('[data-role=claude-send]').click();
@@ -315,7 +315,7 @@ module.exports = function (test) {
 
     test('onglet Claude : titres et dates de l\'historique, fichiers illisibles ignorés', async () => {
         const win = makeDom(SCRIPTS);
-        const c = win.SIMING.claude;
+        const c = win.SIMINI.claude;
         assert.strictEqual(c.historyTitle([{ type: 'claude', text: 'x' }]), 'Conversation sans message');
         assert.strictEqual(c.historyTitle([{ type: 'user', text: '  Déplace\n le logo ' }]), 'Déplace le logo');
         assert.strictEqual(c.historyTitle([{ type: 'user', text: 'a'.repeat(100) }]).length, 70);
@@ -324,7 +324,7 @@ module.exports = function (test) {
         assert.strictEqual(c.historyDate(new Date(2026, 10, 22, 9, 12).toISOString(), now), 'hier 09:12');
         assert.strictEqual(c.historyDate(new Date(2026, 10, 3, 16, 40).toISOString(), now), '3 nov. 16:40');
         assert.strictEqual(c.historyDate('n\'importe quoi', now), '');
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-hist-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-hist-'));
         fs.writeFileSync(path.join(dir, 'a.json'), JSON.stringify({ id: 'a', updated: '2026-11-01T10:00:00.000Z', items: [{ type: 'user', text: 'Ancienne' }] }));
         fs.writeFileSync(path.join(dir, 'b.json'), JSON.stringify({ id: 'b', updated: '2026-11-20T10:00:00.000Z', items: [{ type: 'user', text: 'Récente' }, { type: 'claude', text: 'ok' }, { type: 'tool' }] }));
         fs.writeFileSync(path.join(dir, 'c.json'), '{ cassé');

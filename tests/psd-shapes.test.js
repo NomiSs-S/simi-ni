@@ -465,13 +465,13 @@ module.exports = function (test) {
     test('formes : texts liste les calques texte (TySh) avec le même rang nth que les formes, groupes exclus, en profondeur', () => {
         const text = (name) => withBlocks(name, { TySh: true });
         const doc = docOf(layer('A'), text('Titre'), group('G', text('Titre'), layer('Titre'), text('Titre')));
-        assert.deepStrictEqual(globalThis.SIMING.psd.texts(doc), [{ name: 'Titre', nth: 0 }, { name: 'Titre', nth: 1 }, { name: 'Titre', nth: 3 }]);
+        assert.deepStrictEqual(globalThis.SIMINI.psd.texts(doc), [{ name: 'Titre', nth: 0 }, { name: 'Titre', nth: 1 }, { name: 'Titre', nth: 3 }]);
         assert.deepStrictEqual(shapes(doc).map((x) => x.match.name + x.match.nth), ['A0', 'Titre0', 'Titre1', 'Titre2', 'Titre3'], 'mêmes rangs que les formes');
-        assert.deepStrictEqual(globalThis.SIMING.psd.texts(docOf(layer('A'))), []);
-        assert.deepStrictEqual(globalThis.SIMING.psd.texts(docOf()), []);
+        assert.deepStrictEqual(globalThis.SIMINI.psd.texts(docOf(layer('A'))), []);
+        assert.deepStrictEqual(globalThis.SIMINI.psd.texts(docOf()), []);
         // un calque détouré ou base de détourage reste compté (son rang compte, comme pour les formes)
         const clip = docOf(withBlocks('Haut', {}, { clipped: true }), text('Base'));
-        assert.deepStrictEqual(globalThis.SIMING.psd.texts(clip), [{ name: 'Base', nth: 0 }]);
+        assert.deepStrictEqual(globalThis.SIMINI.psd.texts(clip), [{ name: 'Base', nth: 0 }]);
         assert.strictEqual(shapes(clip).length, 0, 'ni le calque détouré ni sa base ne sont des formes');
     });
 
@@ -586,7 +586,7 @@ module.exports = function (test) {
     });
 
     test('formes : I3, « Rectangle » de 7.psd (8 nœuds, rayon 59) reste un rectangle arrondi (sauté si le fichier manque)', () => {
-        const REAL = process.env.SIMING_PSD_SAMPLES ? process.env.SIMING_PSD_SAMPLES + '/7.psd' : '';
+        const REAL = process.env.SIMINI_PSD_SAMPLES ? process.env.SIMINI_PSD_SAMPLES + '/7.psd' : '';
         if (!fs.existsSync(REAL)) return;
         const r = byName(shapes(read(fs.readFileSync(REAL))), 'Rectangle ');
         assert.ok(r, 'forme lue');

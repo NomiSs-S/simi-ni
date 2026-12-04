@@ -1,8 +1,8 @@
 /* GÉNÉRÉ par tools/build-icons.js depuis docs/design/icons.json : ne pas éditer. */
 (function (global) {
     'use strict';
-    const SIMING = global.SIMING = global.SIMING || {};
-    SIMING.ICONS = {
+    const SIMINI = global.SIMINI = global.SIMINI || {};
+    SIMINI.ICONS = {
         "lier": [
             {
                 "path": "M6.5 9.5l3-3M5 7.5L3.8 8.7a2.5 2.5 0 003.5 3.5L8.5 11M11 8.5l1.2-1.2a2.5 2.5 0 00-3.5-3.5L7.5 5"

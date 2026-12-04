@@ -4,7 +4,7 @@ const assert = require('assert');
 const { EventEmitter } = require('events');
 const { makeDom } = require('./helpers');
 
-const load = () => makeDom(['js/siming.js', 'js/claude/stream.js', 'js/claude/cli.js']).SIMING.claude;
+const load = () => makeDom(['js/simini.js', 'js/claude/stream.js', 'js/claude/cli.js']).SIMINI.claude;
 
 /** Faux child_process.spawn : garde les appels, rend un processus pilotable. */
 function fakeSpawn() {
@@ -32,10 +32,10 @@ module.exports = function (test) {
         const C = load();
         const args = Array.from(C.buildArgs(OPTS));
         assert.deepEqual(args.slice(0, 15), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-            '--include-partial-messages', '--strict-mcp-config', '--setting-sources', 'project,local', '--tools', '', '--allowedTools', 'mcp__siming__*', '--mcp-config']);
+            '--include-partial-messages', '--strict-mcp-config', '--setting-sources', 'project,local', '--tools', '', '--allowedTools', 'mcp__simini__*', '--mcp-config']);
         const cfg = JSON.parse(args[15]);
-        assert.deepEqual(JSON.parse(JSON.stringify(cfg)), { mcpServers: { siming: { type: 'http', url: 'http://127.0.0.1:47821/mcp',
-            headers: { Authorization: 'Bearer ' + OPTS.token, 'X-Siming-Client': 'tab-x1' } } } });
+        assert.deepEqual(JSON.parse(JSON.stringify(cfg)), { mcpServers: { simini: { type: 'http', url: 'http://127.0.0.1:47821/mcp',
+            headers: { Authorization: 'Bearer ' + OPTS.token, 'X-Simini-Client': 'tab-x1' } } } });
         assert.deepEqual(args.slice(16), ['--append-system-prompt', 'Consignes.']);
         assert.ok(!args.includes('--bare'), 'jamais --bare : il ne lit pas la connexion du compte');
         const more = Array.from(C.buildArgs(Object.assign({ resume: 'sess-1', model: 'opus' }, OPTS)));

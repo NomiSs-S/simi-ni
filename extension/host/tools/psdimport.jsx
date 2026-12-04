@@ -39,8 +39,8 @@
  */
 (function () {
 
-    var S = $.global.SIMING;
-    var deselectLayers = S.ae.deselectLayers;   // partagés dans SIMING.ae (siming.jsx)
+    var S = $.global.SIMINI;
+    var deselectLayers = S.ae.deselectLayers;   // partagés dans SIMINI.ae (simini.jsx)
 
     var ASSET_PATH = '02_RESSOURCES/02_ASSET';   // dossier des PSD par défaut (réglage « Dossier des PSD »)
     var MAX_PARENTS = 3;
@@ -213,7 +213,7 @@
     }
 
     // ------------------------------------------------------------------------
-    //  Calque de forme d'après le JSON (SIMING.psd.shapes)
+    //  Calque de forme d'après le JSON (SIMINI.psd.shapes)
     // ------------------------------------------------------------------------
 
     var SCALE_TOLERANCE = 0.01;        // % : un calque PSD est à 100 % (tolérance de lecture)
@@ -463,7 +463,7 @@
     }
 
     /**
-     * Remplace un calque PSD par un calque de forme décrit par le JSON (SIMING.psd.shapes).
+     * Remplace un calque PSD par un calque de forme décrit par le JSON (SIMINI.psd.shapes).
      * Même nom, juste au-dessus de l'original, mêmes temps, parent, visibilité, opacité et mode de
      * fusion ; verrou reporté. L'opacité et la visibilité viennent du calque After (qui les a reprises
      * du PSD et que l'utilisateur a pu retoucher) : shape.opacity et shape.hidden ne servent pas ici.

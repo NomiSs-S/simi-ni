@@ -2,8 +2,8 @@
  * SIMING : formes Photoshop (calques vectoriels) en JSON simple, en coordonnées du document.
  * Ni navigateur ni Node : testé tel quel, sans After Effects.
  *
- *   SIMING.psd.shapes(doc) -> Shape[]     doc : le résultat de SIMING.psd.read
- *   SIMING.psd.texts(doc)  -> [{ name, nth }]   les calques texte (même rang nth que les formes)
+ *   SIMINI.psd.shapes(doc) -> Shape[]     doc : le résultat de SIMINI.psd.read
+ *   SIMINI.psd.texts(doc)  -> [{ name, nth }]   les calques texte (même rang nth que les formes)
  *
  * Un calque de pixels d'une seule couleur, opaque sur toute sa boîte (le fond d'une planche), devient
  * aussi une forme : un rectangle plein de sa boîte (voir uniformOf).
@@ -61,7 +61,7 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
     const GRADIENT_SCALE = 4096;      // positions d'un dégradé : 0 à 4096
     const BOX_TOLERANCE = 0.5;        // px : écart toléré entre la forme d'origine et les nœuds
     const EPSILON = 1e-6;
@@ -469,6 +469,6 @@
         return out;
     }
 
-    SIMING.psd = Object.assign(SIMING.psd || {}, { shapes, texts });
+    SIMINI.psd = Object.assign(SIMINI.psd || {}, { shapes, texts });
     if (typeof module !== 'undefined' && module.exports) module.exports = shapes;
 })(typeof window !== 'undefined' ? window : globalThis);

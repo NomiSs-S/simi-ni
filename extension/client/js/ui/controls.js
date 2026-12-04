@@ -5,8 +5,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     /** Titre de section en petites majuscules, compteur facultatif à droite. */
@@ -522,7 +522,7 @@
             const i = rs.indexOf(rowOf());
             if (!dir || i < 0 || i + dir < 0 || i + dir >= rs.length) return;
             e.preventDefault();
-            onOrder(SIMING.moveItem(keysOf(rs), i, i + dir));
+            onOrder(SIMINI.moveItem(keysOf(rs), i, i + dir));
             const again = rows()[i + dir];
             const g = again && again.querySelector('[data-role=order-grip]');
             if (g) g.focus();

@@ -3,7 +3,7 @@
  *  Claude Code  -  cœur hôte SIMING (ExtendScript, ES3)
  * ============================================================================
  *
- *  Appelé par le service MCP (extension invisible com.siming.mcp), jamais par une
+ *  Appelé par le service MCP (extension invisible com.simini.mcp), jamais par une
  *  vue : Claude Code lit le projet et agit dans After Effects.
  *  - run        : exécute du code ExtendScript (corps de fonction : return, log()),
  *                 dans un seul groupe d'annulation « Claude : … » ;
@@ -23,7 +23,7 @@
  */
 (function () {
 
-    var S  = $.global.SIMING;
+    var S  = $.global.SIMINI;
     var ae = S.ae;
 
     var MAX_DEPTH     = 8;      // profondeur d'une valeur renvoyée

@@ -10,7 +10,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { EXT, CLIENT, scene, loadHost, makeDom, hostEvalScript } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/bridge.js', 'js/mcp/protocol.js', 'js/mcp/server.js', 'js/mcp/service.js'];
+const SCRIPTS = ['js/simini.js', 'js/bridge.js', 'js/mcp/protocol.js', 'js/mcp/server.js', 'js/mcp/service.js'];
 const TOKEN = 'ab'.repeat(24);
 
 /** Port libre de la machine. */
@@ -57,9 +57,9 @@ function request(port, opts) {
 /** Service démarré dans une fenêtre jsdom, CEP simulé. */
 async function startService(cfg) {
     const { sandbox } = loadHost();
-    const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-claude-'));
+    const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-claude-'));
     const win = makeDom(SCRIPTS);
-    const mcp = win.SIMING.mcp;
+    const mcp = win.SIMINI.mcp;
     const file = mcp.configFile(path, userData);
     if (cfg) mcp.writeConfig(fs, path, file, cfg);
     const listeners = {};
@@ -85,21 +85,21 @@ async function startService(cfg) {
 
 module.exports = function (test) {
     test('mcp serveur : contrôle des requêtes (hôte local, pas de navigateur, jeton exact)', () => {
-        const { SIMING } = makeDom(['js/mcp/server.js']);
+        const { SIMINI } = makeDom(['js/mcp/server.js']);
         const ok = { host: '127.0.0.1:47821', authorization: 'Bearer ' + TOKEN };
-        assert.strictEqual(SIMING.mcp.checkRequest(ok, TOKEN), null);
-        assert.strictEqual(SIMING.mcp.checkRequest(Object.assign({}, ok, { host: 'localhost:47821' }), TOKEN), null);
-        assert.strictEqual(SIMING.mcp.checkRequest(Object.assign({}, ok, { host: 'evil.example:47821' }), TOKEN).status, 403);
-        assert.strictEqual(SIMING.mcp.checkRequest(Object.assign({}, ok, { origin: 'https://evil.example' }), TOKEN).status, 403);
-        assert.ok(/Jeton/.test(SIMING.mcp.checkRequest(Object.assign({}, ok, { authorization: 'Bearer ' + TOKEN + 'x' }), TOKEN).message));
-        assert.strictEqual(SIMING.mcp.checkRequest({ host: '127.0.0.1' }, TOKEN).status, 403);
-        assert.strictEqual(SIMING.mcp.checkRequest(ok, '').status, 403, 'sans jeton réglé : tout est refusé');
+        assert.strictEqual(SIMINI.mcp.checkRequest(ok, TOKEN), null);
+        assert.strictEqual(SIMINI.mcp.checkRequest(Object.assign({}, ok, { host: 'localhost:47821' }), TOKEN), null);
+        assert.strictEqual(SIMINI.mcp.checkRequest(Object.assign({}, ok, { host: 'evil.example:47821' }), TOKEN).status, 403);
+        assert.strictEqual(SIMINI.mcp.checkRequest(Object.assign({}, ok, { origin: 'https://evil.example' }), TOKEN).status, 403);
+        assert.ok(/Jeton/.test(SIMINI.mcp.checkRequest(Object.assign({}, ok, { authorization: 'Bearer ' + TOKEN + 'x' }), TOKEN).message));
+        assert.strictEqual(SIMINI.mcp.checkRequest({ host: '127.0.0.1' }, TOKEN).status, 403);
+        assert.strictEqual(SIMINI.mcp.checkRequest(ok, '').status, 403, 'sans jeton réglé : tout est refusé');
     });
 
     test('mcp serveur : réglages lus avec défauts, écrits, commande Claude Code', () => {
-        const { SIMING } = makeDom(['js/mcp/server.js']);
-        const mcp = SIMING.mcp;
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-cfg-'));
+        const { SIMINI } = makeDom(['js/mcp/server.js']);
+        const mcp = SIMINI.mcp;
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-cfg-'));
         const file = mcp.configFile(path, dir);
         assert.strictEqual(file, path.join(dir, 'SIMING', 'claude.json'));
         assert.deepEqual(mcp.readConfig(fs, file), { enabled: false, port: 47821, token: '' });
@@ -109,20 +109,20 @@ module.exports = function (test) {
         assert.deepEqual(mcp.readConfig(fs, file), { enabled: false, port: 47821, token: '' });
         assert.ok(/^[0-9a-f]{48}$/.test(mcp.newToken(require('crypto'))));
         assert.strictEqual(mcp.addCommand({ port: 48000, token: TOKEN }),
-            'claude mcp add --scope user --transport http siming http://127.0.0.1:48000/mcp --header "Authorization: Bearer ' + TOKEN + '"');
-        assert.strictEqual(mcp.removeCommand(), 'claude mcp remove --scope user siming');
+            'claude mcp add --scope user --transport http simini http://127.0.0.1:48000/mcp --header "Authorization: Bearer ' + TOKEN + '"');
+        assert.strictEqual(mcp.removeCommand(), 'claude mcp remove --scope user simini');
         const other = mcp.otherPort(47821);
         assert.ok(other !== 47821 && other >= 47000 && other < 49000);
     });
 
     test('mcp serveur : PNG complet attendu (bloc IEND), taille lue', async () => {
-        const { SIMING } = makeDom(['js/mcp/server.js']);
-        const mcp = SIMING.mcp;
+        const { SIMINI } = makeDom(['js/mcp/server.js']);
+        const mcp = SIMINI.mcp;
         const png = makePng(8, 5);
         assert.strictEqual(mcp.isCompletePng(png), true);
         assert.strictEqual(mcp.isCompletePng(png.subarray(0, png.length - 4)), false);
         assert.deepEqual(mcp.pngSize(png), { width: 8, height: 5 });
-        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'siming-png-')), 'f.png');
+        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'simini-png-')), 'f.png');
         fs.writeFileSync(file, png.subarray(0, 40));
         setTimeout(() => fs.writeFileSync(file, png), 30);
         assert.strictEqual((await mcp.waitForPng(fs, file, { intervalMs: 10 })).length, png.length);
@@ -131,7 +131,7 @@ module.exports = function (test) {
 
     test('mcp service : éteint par défaut, état publié, aucun port ouvert', async () => {
         const s = await startService(null);
-        const st = s.last('com.siming.mcp.state').data;
+        const st = s.last('com.simini.mcp.state').data;
         assert.deepEqual([st.enabled, st.running, st.port, st.error], [false, false, null, null]);
         assert.strictEqual(st.version, JSON.parse(fs.readFileSync(path.join(CLIENT, 'tools.json'), 'utf8')).version);
     });
@@ -145,7 +145,7 @@ module.exports = function (test) {
             const init = await request(port, { body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } } });
             assert.strictEqual(init.status, 200);
             assert.ok(/application\/json/.test(init.headers['content-type']));
-            assert.strictEqual(init.json.result.serverInfo.name, 'siming');
+            assert.strictEqual(init.json.result.serverInfo.name, 'simini');
             assert.strictEqual((await request(port, { body: { jsonrpc: '2.0', method: 'notifications/initialized' } })).status, 202);
             const comp = await request(port, { body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_comp', arguments: {} } } });
             const data = JSON.parse(comp.json.result.content[0].text);
@@ -154,7 +154,7 @@ module.exports = function (test) {
                 name: 'run_extendscript', arguments: { code: 'app.project.activeItem.layer(2).name = "Bras"; log("fait"); return 1 + 1;', undoName: 'Renommer' } } } });
             assert.deepEqual(JSON.parse(run.json.result.content[0].text), { value: 2, undo: 'Claude : Renommer', logs: ['fait'] });
             assert.strictEqual(sc.A.name, 'Bras');
-            assert.deepEqual(s.last('com.siming.mcp.activity').data, { tool: 'run_extendscript', text: 'Claude : Renommer', level: 'ok' });
+            assert.deepEqual(s.last('com.simini.mcp.activity').data, { tool: 'run_extendscript', text: 'Claude : Renommer', level: 'ok' });
             const batch = await request(port, { body: [{ jsonrpc: '2.0', id: 4, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/cancelled' }] });
             assert.deepEqual(batch.json, [{ jsonrpc: '2.0', id: 4, result: {} }]);
         } finally {
@@ -210,41 +210,41 @@ module.exports = function (test) {
         try {
             const other = 'cd'.repeat(24);
             s.mcp.writeConfig(fs, path, s.file, { enabled: true, port, token: other });
-            await s.send('com.siming.mcp.reload');
+            await s.send('com.simini.mcp.reload');
             assert.strictEqual((await request(port, { body: ping })).status, 403, 'ancien jeton refusé');
             assert.strictEqual((await request(port, { body: ping, token: other })).status, 200);
             s.mcp.writeConfig(fs, path, s.file, { enabled: false, port, token: other });
-            await s.send('com.siming.mcp.reload');
-            assert.strictEqual(s.last('com.siming.mcp.state').data.running, false);
+            await s.send('com.simini.mcp.reload');
+            assert.strictEqual(s.last('com.simini.mcp.state').data.running, false);
             await assert.rejects(request(port, { body: ping, token: other }), /ECONNREFUSED/);
             // Port pris par un autre programme
             const busy = http.createServer();
             await new Promise((r) => busy.listen(port, '127.0.0.1', r));
             try {
                 s.mcp.writeConfig(fs, path, s.file, { enabled: true, port, token: other });
-                await s.send('com.siming.mcp.reload');
-                const st = s.last('com.siming.mcp.state').data;
+                await s.send('com.simini.mcp.reload');
+                const st = s.last('com.simini.mcp.state').data;
                 assert.deepEqual([st.running, st.errorCode], [false, 'EADDRINUSE']);
                 assert.ok(/déjà pris/.test(st.error));
             } finally {
                 await new Promise((r) => busy.close(r));
             }
             const before = s.events.length;
-            await s.send('com.siming.mcp.ping');
+            await s.send('com.simini.mcp.ping');
             assert.ok(s.events.length > before, 'ping : état republié');
         } finally {
             await s.service.stop();
         }
     });
 
-    test('mcp serveur : en-tête X-Siming-Client transmis au gestionnaire', async () => {
-        const { SIMING } = makeDom(['js/mcp/server.js']);
+    test('mcp serveur : en-tête X-Simini-Client transmis au gestionnaire', async () => {
+        const { SIMINI } = makeDom(['js/mcp/server.js']);
         const port = await freePort();
         const metas = [];
-        const srv = SIMING.mcp.createServer({ http, port, token: TOKEN, handle: async (msg, meta) => { metas.push(meta); return { jsonrpc: '2.0', id: msg.id, result: {} }; } });
+        const srv = SIMINI.mcp.createServer({ http, port, token: TOKEN, handle: async (msg, meta) => { metas.push(meta); return { jsonrpc: '2.0', id: msg.id, result: {} }; } });
         await srv.start();
         try {
-            await request(port, { body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { 'X-Siming-Client': 'tab-7' } });
+            await request(port, { body: { jsonrpc: '2.0', id: 1, method: 'ping' }, headers: { 'X-Simini-Client': 'tab-7' } });
             await request(port, { body: { jsonrpc: '2.0', id: 2, method: 'ping' } });
             assert.deepEqual(metas, [{ client: 'tab-7' }, { client: '' }]);
         } finally {
@@ -255,31 +255,31 @@ module.exports = function (test) {
     test('mcp service : ask_user relayé à l\'onglet actif ; terminal ou onglet fermé : personne pour répondre', async () => {
         const port = await freePort();
         const s = await startService({ enabled: true, port, token: TOKEN });
-        const ask = (id, client) => request(port, { headers: client ? { 'X-Siming-Client': client } : {}, body: {
+        const ask = (id, client) => request(port, { headers: client ? { 'X-Simini-Client': client } : {}, body: {
             jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'ask_user', arguments: { question: 'Je continue ?', options: [{ label: 'Oui' }] } } } });
         const text = (r) => r.json.result.content[0].text;
         const tick = () => new Promise((r) => setTimeout(r, 20));
         try {
             assert.strictEqual(text(await ask(1, 'tab-1')), s.mcp.NOBODY, 'aucun onglet ouvert');
-            s.fire('com.siming.mcp.tab', { client: 'tab-1' });
+            s.fire('com.simini.mcp.tab', { client: 'tab-1' });
             assert.strictEqual(text(await ask(2, '')), s.mcp.NOBODY, 'Claude Code d\'un terminal');
             assert.strictEqual(text(await ask(3, 'tab-9')), s.mcp.NOBODY, 'un autre onglet');
             const pending = ask(4, 'tab-1');
-            while (!s.last('com.siming.mcp.ask')) await tick();
-            const q = s.last('com.siming.mcp.ask').data;
+            while (!s.last('com.simini.mcp.ask')) await tick();
+            const q = s.last('com.simini.mcp.ask').data;
             assert.deepEqual([q.client, q.question, q.options, q.multiple], ['tab-1', 'Je continue ?', [{ label: 'Oui' }], false]);
-            s.fire('com.siming.mcp.answer', { id: q.id, text: 'Oui' });
+            s.fire('com.simini.mcp.answer', { id: q.id, text: 'Oui' });
             assert.strictEqual(text(await pending), 'Oui');
             // Question laissée sans réponse : l'onglet se ferme
             const late = ask(5, 'tab-1');
-            while (s.events.filter((e) => e.type === 'com.siming.mcp.ask').length < 2) await tick();
-            s.fire('com.siming.mcp.tab', { client: '' });
+            while (s.events.filter((e) => e.type === 'com.simini.mcp.ask').length < 2) await tick();
+            s.fire('com.simini.mcp.tab', { client: '' });
             assert.strictEqual(text(await late), s.mcp.NO_ANSWER);
             // Bouton Arrêter : réponse annulée
-            s.fire('com.siming.mcp.tab', { client: 'tab-1' });
+            s.fire('com.simini.mcp.tab', { client: 'tab-1' });
             const stopped = ask(6, 'tab-1');
-            while (s.events.filter((e) => e.type === 'com.siming.mcp.ask').length < 3) await tick();
-            s.fire('com.siming.mcp.answer', { id: s.last('com.siming.mcp.ask').data.id, cancelled: true });
+            while (s.events.filter((e) => e.type === 'com.simini.mcp.ask').length < 3) await tick();
+            s.fire('com.simini.mcp.answer', { id: s.last('com.simini.mcp.ask').data.id, cancelled: true });
             assert.strictEqual(text(await stopped), s.mcp.NO_ANSWER);
         } finally {
             await s.service.stop();
@@ -287,8 +287,8 @@ module.exports = function (test) {
     });
 
     test('mcp service : délai dépassé -> message clair (After Effects occupé)', async () => {
-        const { SIMING } = makeDom(SCRIPTS);
-        await assert.rejects(SIMING.mcp.withTimeout(new Promise(() => {}), 20), /n'a pas répondu en 0 s/);
-        assert.strictEqual(await SIMING.mcp.withTimeout(Promise.resolve(5), 20), 5);
+        const { SIMINI } = makeDom(SCRIPTS);
+        await assert.rejects(SIMINI.mcp.withTimeout(new Promise(() => {}), 20), /n'a pas répondu en 0 s/);
+        assert.strictEqual(await SIMINI.mcp.withTimeout(Promise.resolve(5), 20), 5);
     });
 };

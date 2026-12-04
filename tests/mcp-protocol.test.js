@@ -5,8 +5,8 @@ const { makeDom } = require('./helpers');
 
 /** Gestionnaire avec un faux cœur hôte : answers[`${tool}.${fn}`] = données ou fonction(args). */
 function setup(answers, opts) {
-    const win = makeDom(['js/siming.js', 'js/mcp/server.js', 'js/mcp/protocol.js']);
-    const mcp = win.SIMING.mcp;
+    const win = makeDom(['js/simini.js', 'js/mcp/server.js', 'js/mcp/protocol.js']);
+    const mcp = win.SIMINI.mcp;
     const calls = [];
     const activity = [];
     const call = async (tool, fn, args, o) => {
@@ -28,7 +28,7 @@ module.exports = function (test) {
         const init = (await t.rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'claude-code' } })).result;
         assert.strictEqual(init.protocolVersion, '2025-03-26');
         assert.deepEqual(init.capabilities, { tools: { listChanged: false } });
-        assert.strictEqual(init.serverInfo.name, 'siming');
+        assert.strictEqual(init.serverInfo.name, 'simini');
         assert.strictEqual(init.serverInfo.version, '9.9.9');
         assert.ok(/ExtendScript = JavaScript ES3/.test(init.instructions));
         assert.ok(/SVG importé qui contient du texte/.test(init.instructions), 'plantage SVG d\'After Effects 2026 signalé');
@@ -80,7 +80,7 @@ module.exports = function (test) {
     test('mcp protocole : tools/list, sept outils décrits, sans détail interne', async () => {
         const t = setup({});
         const { tools } = (await t.rpc('tools/list')).result;
-        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'siming_tool', 'ask_user']);
+        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'simini_tool', 'ask_user']);
         for (const x of tools) {
             assert.strictEqual(x.inputSchema.type, 'object', x.name);
             assert.ok(x.description.length > 40, x.name);
@@ -134,19 +134,19 @@ module.exports = function (test) {
         assert.strictEqual(t.calls.length, 3, 'code vide : After Effects pas dérangé');
     });
 
-    test('mcp protocole : siming_tool, geste connu, inconnu, statut d\'erreur', async () => {
+    test('mcp protocole : simini_tool, geste connu, inconnu, statut d\'erreur', async () => {
         let next = { status: { text: 'Lissé 4 keyframes', level: 'ok' }, report: { done: 4 }, comp: { id: 1 } };
         const t = setup({ 'quicktools.ease': () => next });
-        const ok = await t.tool('siming_tool', { tool: 'quicktools', action: 'ease', args: { mode: 'both', influence: 60 } });
+        const ok = await t.tool('simini_tool', { tool: 'quicktools', action: 'ease', args: { mode: 'both', influence: 60 } });
         assert.deepEqual(JSON.parse(ok.content[0].text), { status: { text: 'Lissé 4 keyframes', level: 'ok' }, report: { done: 4 } });
         assert.deepEqual(t.calls[0].args, { mode: 'both', influence: 60 });
         next = { status: { text: 'Aucune keyframe sélectionnée', level: 'error' } };
-        assert.strictEqual((await t.tool('siming_tool', { tool: 'quicktools', action: 'ease' })).isError, true);
-        const unknown = await t.tool('siming_tool', { tool: 'quicktools', action: 'presetPath' });
+        assert.strictEqual((await t.tool('simini_tool', { tool: 'quicktools', action: 'ease' })).isError, true);
+        const unknown = await t.tool('simini_tool', { tool: 'quicktools', action: 'presetPath' });
         assert.strictEqual(unknown.isError, true);
         assert.ok(/geste inconnu/.test(unknown.content[0].text));
         assert.strictEqual(t.calls.length, 2, 'geste hors catalogue jamais appelé');
-        assert.strictEqual((await t.tool('siming_tool', { tool: 'unparent', action: 'detach' })).isError, true);
+        assert.strictEqual((await t.tool('simini_tool', { tool: 'unparent', action: 'detach' })).isError, true);
     });
 
     test('mcp protocole : capture_frame rend une image ; sans capture, une erreur', async () => {

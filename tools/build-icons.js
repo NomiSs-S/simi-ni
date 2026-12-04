@@ -17,8 +17,8 @@ function buildIconsSource() {
     return '/* GÉNÉRÉ par tools/build-icons.js depuis docs/design/icons.json : ne pas éditer. */\n' +
         '(function (global) {\n' +
         '    \'use strict\';\n' +
-        '    const SIMING = global.SIMING = global.SIMING || {};\n' +
-        '    SIMING.ICONS = ' + JSON.stringify(icons, null, 4).replace(/\n/g, '\n    ') + ';\n' +
+        '    const SIMINI = global.SIMINI = global.SIMINI || {};\n' +
+        '    SIMINI.ICONS = ' + JSON.stringify(icons, null, 4).replace(/\n/g, '\n    ') + ';\n' +
         '})(window);\n';
 }
 

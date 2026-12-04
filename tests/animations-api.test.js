@@ -1,5 +1,5 @@
 'use strict';
-/* API publique de l'outil Animations, appelée comme par le pont (SIMING.call), sur le faux AE.
+/* API publique de l'outil Animations, appelée comme par le pont (SIMINI.call), sur le faux AE.
  * Le faux AE ne connaît ni les animateurs de texte ni les marqueurs de calque : ces tests
  * couvrent les refus ; la pose elle-même est vérifiée dans After Effects (docs/SUIVI.md). */
 const assert = require('assert');

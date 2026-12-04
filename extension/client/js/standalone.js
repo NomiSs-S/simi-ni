@@ -1,15 +1,15 @@
 /*
  * SIMING : page d'un outil seul (panneau « SIMING – <Outil> »).
- *   SIMING.startStandalone({ root, list, bridge, toolId }) -> { status, view, mounted, ready }
+ *   SIMINI.startStandalone({ root, list, bridge, toolId }) -> { status, view, mounted, ready }
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
-    SIMING.startStandalone = function ({ root, list, bridge, toolId }) {
+    SIMINI.startStandalone = function ({ root, list, bridge, toolId }) {
         const meta = list.tools.find((t) => t.id === toolId);
         const status = ui.statusLine({ right: 'v' + list.version });
         const view = h('section', { class: 's-view', tabindex: '-1' });
@@ -24,8 +24,8 @@
             status.set('« ' + meta.name + ' » : dans le panneau SIMING seulement', 'warn');
             return { status, view, mounted: null, ready: Promise.resolve() };
         }
-        const mounted = SIMING.mountTool(view, meta, { bridge, ui, status, settings: SIMING.settings, keys: SIMING.keys }, {});
-        SIMING.keys.attach(global.document);   // raccourcis de l'outil (réglés dans le hub, mémoire commune)
+        const mounted = SIMINI.mountTool(view, meta, { bridge, ui, status, settings: SIMINI.settings, keys: SIMINI.keys }, {});
+        SIMINI.keys.attach(global.document);   // raccourcis de l'outil (réglés dans le hub, mémoire commune)
         return { status, view, mounted, ready: (mounted && mounted.ready) || Promise.resolve() };
     };
 })(window);

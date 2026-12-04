@@ -9,9 +9,9 @@ fi
 # le charge (signature vérifiée), sans mot de passe. Plus d'UPIA : il passe par l'application
 # Creative Cloud, échoue si on n'y est pas connecté (status -631) et sort quand même avec le code 0.
 USER_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions"
-TARGET="$USER_DIR/com.siming"
+TARGET="$USER_DIR/com.simini"
 # Où UPIA installait SIMING jusqu'à la 1.3.1 : une copie là-bas ferait deux SIMING.
-SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.siming"
+SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.simini"
 UPIA="/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent"
 
 finish() { echo; read -r -p "  Appuie sur Entrée pour fermer." _; exit "${1:-0}"; }
@@ -30,7 +30,7 @@ for d in "$TARGET" "$SYSTEM_TARGET"; do
 done
 if [ -n "$installed" ]; then echo "  Version installée : $installed"; else echo "  SIMING n'est pas encore installé."; fi
 
-json=$(curl -fsSL -H "User-Agent: SIMING-Installer" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases?per_page=100") || { echo "  Impossible de joindre GitHub."; finish 1; }
+json=$(curl -fsSL -H "User-Agent: Simi-ni-Installer" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases?per_page=100") || { echo "  Impossible de joindre GitHub."; finish 1; }
 
 list=$(osascript -l JavaScript - "$json" <<'JXA'
 function run(argv) {
@@ -66,10 +66,10 @@ if ! [[ "$answer" =~ ^[0-9]+$ ]] || [ "$answer" -lt 1 ] || [ "$answer" -gt "$i" 
 
 line=$(sed -n "${answer}p" <<< "$list")
 IFS=$'\t' read -r tag url name note <<< "$line"
-work=$(mktemp -d "${TMPDIR:-/tmp}/siming.XXXXXX") || { echo "  Dossier temporaire impossible."; finish 1; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/simini.XXXXXX") || { echo "  Dossier temporaire impossible."; finish 1; }
 tmp="$work/$name"
 echo "  Téléchargement de $tag..."
-curl -fsSL -H "User-Agent: SIMING-Installer" -o "$tmp" "$url" || { echo "  Téléchargement impossible."; rm -rf "$work"; finish 1; }
+curl -fsSL -H "User-Agent: Simi-ni-Installer" -o "$tmp" "$url" || { echo "  Téléchargement impossible."; rm -rf "$work"; finish 1; }
 
 # Seule l'application compte (processus « After Effects »). Ne pas chercher « Adobe After Effects »
 # dans les lignes de commande (option -f de pgrep) : les processus d'appoint rangés dans son dossier
@@ -82,7 +82,7 @@ while pgrep -x "After Effects" >/dev/null; do
 done
 
 echo "  Installation..."
-new="$work/com.siming"
+new="$work/com.simini"
 if ! ditto -x -k "$tmp" "$new" || [ ! -f "$new/CSXS/manifest.xml" ] || [ ! -f "$new/META-INF/signatures.xml" ]; then
   echo "  Fichier téléchargé illisible ou incomplet : relance l'installeur."
   rm -rf "$work"

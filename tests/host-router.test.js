@@ -1,5 +1,5 @@
 'use strict';
-/* Routeur SIMING.call, helpers After Effects, chargement des outils hôtes. */
+/* Routeur SIMINI.call, helpers After Effects, chargement des outils hôtes. */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -9,7 +9,7 @@ const { loadHost, callHost, scene, otherComp, app } = require('./helpers');
 
 function withDemo(sandbox) {
     vm.runInContext(
-        "SIMING.registerTool('demo', {" +
+        "SIMINI.registerTool('demo', {" +
         "  echo: function (a) { return a; }," +
         "  boom: function () { throw new Error('cassé'); }," +
         "  nothing: function () {}," +
@@ -47,15 +47,15 @@ module.exports = function (test) {
     test('routeur : arguments illisibles -> erreur JSON, pas de plantage', () => {
         const { sandbox } = loadHost();
         withDemo(sandbox);
-        const raw = vm.runInContext('SIMING.call("demo","echo","%7Bpas%20du%20json")', sandbox);
+        const raw = vm.runInContext('SIMINI.call("demo","echo","%7Bpas%20du%20json")', sandbox);
         const env = JSON.parse(decodeURIComponent(raw));
         assert.strictEqual(env.ok, false);
         assert.ok(/JSON invalide/.test(env.error.message));
     });
 
-    test('siming.status liste les outils chargés, sans erreur', () => {
+    test('simini.status liste les outils chargés, sans erreur', () => {
         const { sandbox } = loadHost();
-        const env = callHost(sandbox, 'siming', 'status');
+        const env = callHost(sandbox, 'simini', 'status');
         assert.strictEqual(env.ok, true);
         assert.deepEqual(env.data.errors, []);
         assert.ok(Array.isArray(env.data.tools));
@@ -63,11 +63,11 @@ module.exports = function (test) {
 
     test('loadTools : un outil hôte cassé est signalé sans bloquer les autres', () => {
         const { sandbox } = loadHost();
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-'));
         fs.writeFileSync(path.join(dir, 'a-casse.jsx'), "throw new Error('module cassé');");
-        fs.writeFileSync(path.join(dir, 'b-ok.jsx'), "SIMING.registerTool('bok', { ping: function () { return 'pong'; } });");
-        vm.runInContext('SIMING.loadTools(new Folder(' + JSON.stringify(dir) + '))', sandbox);
-        const st = callHost(sandbox, 'siming', 'status').data;
+        fs.writeFileSync(path.join(dir, 'b-ok.jsx'), "SIMINI.registerTool('bok', { ping: function () { return 'pong'; } });");
+        vm.runInContext('SIMINI.loadTools(new Folder(' + JSON.stringify(dir) + '))', sandbox);
+        const st = callHost(sandbox, 'simini', 'status').data;
         assert.ok(st.errors.some((e) => /a-casse\.jsx : .*module cassé/.test(e)), st.errors.join(' | '));
         assert.strictEqual(callHost(sandbox, 'bok', 'ping').data, 'pong');
     });

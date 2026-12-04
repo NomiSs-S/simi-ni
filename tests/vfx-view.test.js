@@ -4,7 +4,7 @@
 const assert = require('assert');
 const { loadHost, makeDom, hostEvalScript } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/vfx.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/vfx.js'];
 
 /** Un faux Node : fichiers en mémoire, pas de vrai processus. */
 function fakeNode(files) {
@@ -23,12 +23,12 @@ function fakeNode(files) {
 }
 
 function mount(win, bridge, extra) {
-    const status = win.SIMING.ui.statusLine();
+    const status = win.SIMINI.ui.statusLine();
     const view = win.document.createElement('div');
     win.document.body.append(view, status);
     const timers = { setInterval: () => 1, clearInterval: () => {} };
-    const api = win.SIMING.toolDefs.vfx.mount(view, Object.assign({
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys: win.SIMING.keys, timers,
+    const api = win.SIMINI.toolDefs.vfx.mount(view, Object.assign({
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys: win.SIMINI.keys, timers,
         meta: { id: 'vfx', name: 'VFX', icon: 'masque', version: '0.1.0' },
     }, extra));
     return { api, view, status, $: (s) => view.querySelector(s) };
@@ -37,7 +37,7 @@ function mount(win, bridge, extra) {
 module.exports = function (test) {
     test('vfx : chemin de la configuration (Mac, Windows) et texte d\'avancement', () => {
         const win = makeDom(SCRIPTS);
-        const V = win.SIMING.vfx;
+        const V = win.SIMINI.vfx;
         assert.strictEqual(V.configPath('darwin', '/Users/s'), '/Users/s/Library/Application Support/SIMI/outils/vision/simi-vfx.json');
         assert.strictEqual(V.configPath('win32', 'C:\\Users\\s', 'C:\\Users\\s\\AppData\\Roaming'), 'C:\\Users\\s\\AppData\\Roaming\\SIMI\\outils\\vision\\simi-vfx.json');
         assert.strictEqual(V.progressText(null, 0), 'Démarrage…');
@@ -48,24 +48,24 @@ module.exports = function (test) {
         const win = makeDom(SCRIPTS);
         const P = '/Users/s/Library/Application Support/SIMI/outils/vision/simi-vfx.json';
         const ok = fakeNode({ [P]: JSON.stringify({ python: '/py', scripts: '/vfx' }), '/py': '', '/vfx/lancer_roto.py': '' });
-        assert.deepStrictEqual(JSON.parse(JSON.stringify(win.SIMING.vfx.config(ok.req))), { python: '/py', scripts: '/vfx' });
-        assert.strictEqual(win.SIMING.vfx.config(fakeNode({}).req), null);
-        assert.strictEqual(win.SIMING.vfx.config(fakeNode({ [P]: JSON.stringify({ python: '/py', scripts: '/vfx' }) }).req), null, 'python absent');
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(win.SIMINI.vfx.config(ok.req))), { python: '/py', scripts: '/vfx' });
+        assert.strictEqual(win.SIMINI.vfx.config(fakeNode({}).req), null);
+        assert.strictEqual(win.SIMINI.vfx.config(fakeNode({ [P]: JSON.stringify({ python: '/py', scripts: '/vfx' }) }).req), null, 'python absent');
     });
 
     test('hub : un outil « requires » est masqué quand la machine ne remplit pas la condition', () => {
         const win = makeDom(SCRIPTS);
         const list = { version: '1.7.0', tools: [{ id: 'a' }, { id: 'vfx', requires: 'vfx' }, { id: 'b', requires: 'inconnue' }] };
-        win.SIMING.requirements.vfx = () => false;
-        assert.deepStrictEqual(win.SIMING.availableTools(list).tools.map((t) => t.id), ['a']);
-        win.SIMING.requirements.vfx = () => true;
-        assert.deepStrictEqual(win.SIMING.availableTools(list).tools.map((t) => t.id), ['a', 'vfx']);
+        win.SIMINI.requirements.vfx = () => false;
+        assert.deepStrictEqual(win.SIMINI.availableTools(list).tools.map((t) => t.id), ['a']);
+        win.SIMINI.requirements.vfx = () => true;
+        assert.deepStrictEqual(win.SIMINI.availableTools(list).tools.map((t) => t.id), ['a', 'vfx']);
     });
 
     test('vue vfx : sans outils installés, bandeau et bouton éteint', async () => {
         const win = makeDom(SCRIPTS);
         const { sandbox } = loadHost();
-        const bridge = win.SIMING.createBridge(hostEvalScript(sandbox));
+        const bridge = win.SIMINI.createBridge(hostEvalScript(sandbox));
         const t = mount(win, bridge, { vfxConfig: null });
         await t.api.ready;
         assert.ok(!t.$('[data-role=missing]').hidden);
@@ -106,7 +106,7 @@ module.exports = function (test) {
         const win = makeDom(SCRIPTS);
         const D = '/P/02_RESSOURCES/04_VFX/PLAN';
         const node = fakeNode({ [D + '/etat.json']: JSON.stringify({ fini: true, avancement: 1, manifeste: D + '/vfx.json' }), [D + '/ROTO/ballon_relecture.jpg']: '' });
-        win.SIMING.settings.set('vfx.job', JSON.stringify({ dossier: D, sourceId: 7, remplacer: { compId: 1, layerId: 2, masque: 1 }, pid: 1, rush: 'PLAN' }));
+        win.SIMINI.settings.set('vfx.job', JSON.stringify({ dossier: D, sourceId: 7, remplacer: { compId: 1, layerId: 2, masque: 1 }, pid: 1, rush: 'PLAN' }));
         const calls = [];
         const bridge = { call: async (tool, fn, args) => { calls.push({ fn, args }); return { report: 'Créé RUSH_PLAN', status: { text: 'Roto importé', level: 'ok' } }; } };
         const t = mount(win, bridge, { vfxConfig: { python: '/py', scripts: '/vfx' }, nodeRequire: () => node.req });

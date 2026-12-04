@@ -3,23 +3,23 @@
 const assert = require('assert');
 const { makeDom, loadHost } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/psd/settings.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/psd/settings.js'];
 const ALL_ON = { texts: true, shapes: true, labels: true, crop: true, anchors: true };
 
 function setup() {
     const win = makeDom(SCRIPTS);
-    const status = win.SIMING.ui.statusLine();
+    const status = win.SIMINI.ui.statusLine();
     const pane = win.document.createElement('div');
     win.document.body.append(pane);
-    const api = win.SIMING.psdSettings.pane(pane, { status });
+    const api = win.SIMINI.psdSettings.pane(pane, { status });
     const $ = (sel) => pane.querySelector(sel);
     const type = (role, text) => {
         const input = $('[data-role=' + role + '] input');
         input.value = text;
         input.dispatchEvent(new win.Event('change', { bubbles: true }));
     };
-    const stored = (key) => win.localStorage.getItem('siming.' + key);
-    return { win, ps: win.SIMING.psdSettings, status, pane, api, $, type, stored };
+    const stored = (key) => win.localStorage.getItem('simini.' + key);
+    return { win, ps: win.SIMINI.psdSettings, status, pane, api, $, type, stored };
 }
 
 module.exports = function (test) {
@@ -44,10 +44,10 @@ module.exports = function (test) {
 
     test('réglages PSD : read garde les défauts pour une valeur enregistrée invalide ; une étape vaut faux seulement à « 0 »', () => {
         const t = setup();
-        t.win.localStorage.setItem('siming.psd.bin', '../dehors');
-        t.win.localStorage.setItem('siming.psd.sourcePath', 'Mes\\PSD');
-        t.win.localStorage.setItem('siming.psd.step.crop', '0');
-        t.win.localStorage.setItem('siming.psd.step.labels', 'n\'importe quoi');
+        t.win.localStorage.setItem('simini.psd.bin', '../dehors');
+        t.win.localStorage.setItem('simini.psd.sourcePath', 'Mes\\PSD');
+        t.win.localStorage.setItem('simini.psd.step.crop', '0');
+        t.win.localStorage.setItem('simini.psd.step.labels', 'n\'importe quoi');
         assert.deepEqual(t.ps.read(), { sourcePath: 'Mes/PSD', bin: '02_ASSET', steps: Object.assign({}, ALL_ON, { crop: false }) });
     });
 
@@ -124,7 +124,7 @@ module.exports = function (test) {
 
     test('réglages PSD : checkPath (panneau) et cleanRelPath (hôte) acceptent, refusent et normalisent les mêmes chemins', () => {
         const t = setup();
-        const core = loadHost().sandbox.SIMING.getTool('psdimport')._core;
+        const core = loadHost().sandbox.SIMINI.getTool('psdimport')._core;
         const paths = [
             '02_RESSOURCES/02_ASSET', 'A\\B', ' A / B ', 'A//B/', 'A/B/', 'Mes PSD/é', '/abs', '\\abs', 'C:\\x', 'C:x', 'a:b', 'a?b', 'a*', 'a<b', 'a>b', 'a"b', 'a|b',
             'x.', 'x /y', 'x ', '.', '..', '../x', './x', 'a/./b', 'a/../b', '', '   ', '/', 'a\u0001b', 'a.b', '.cache',
@@ -137,8 +137,8 @@ module.exports = function (test) {
 
     test('réglages PSD : refresh relit les réglages (changés ailleurs)', () => {
         const t = setup();
-        t.win.localStorage.setItem('siming.psd.bin', 'Ailleurs');
-        t.win.localStorage.setItem('siming.psd.step.anchors', '0');
+        t.win.localStorage.setItem('simini.psd.bin', 'Ailleurs');
+        t.win.localStorage.setItem('simini.psd.step.anchors', '0');
         t.api.refresh();
         assert.strictEqual(t.$('[data-role=psd-bin] input').value, 'Ailleurs');
         assert.deepEqual(Array.from(t.pane.querySelectorAll('[data-role=psd-steps] input')).map((i) => i.checked), [true, true, true, true, false]);

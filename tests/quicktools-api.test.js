@@ -1,5 +1,5 @@
 'use strict';
-/* API publique de Quick Tools, appelée comme par le pont (SIMING.call), sur le faux AE. */
+/* API publique de Quick Tools, appelée comme par le pont (SIMINI.call), sur le faux AE. */
 const assert = require('assert');
 const { loadHost, callHost, app } = require('./helpers');
 const { FakeComp, KeyframeInterpolationType } = require('./fake-ae');

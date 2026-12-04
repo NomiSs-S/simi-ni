@@ -36,12 +36,12 @@ function validate(list) {
     return list;
 }
 
-/** Ressources communes : page, cœur hôte, Node (contexte séparé : SIMING.runProgram, service Claude). */
+/** Ressources communes : page, cœur hôte, Node (contexte séparé : SIMINI.runProgram, service Claude). */
 function resources(page) {
     return [
         '        <Resources>',
         '          <MainPath>' + page + '</MainPath>',
-        '          <ScriptPath>./host/siming.jsx</ScriptPath>',
+        '          <ScriptPath>./host/simini.jsx</ScriptPath>',
         '          <CEFCommandLine>',
         '            <Parameter>--allow-file-access-from-files</Parameter>',
         '            <Parameter>--allow-file-access</Parameter>',
@@ -53,7 +53,7 @@ function resources(page) {
 
 /** Service Claude Code : extension invisible (sans menu), lancée avec After Effects, ou par le
  *  hub (requestOpenExtension) si After Effects ne la démarre pas lui-même. */
-const SERVICE = { id: 'com.siming.mcp', page: './client/claude.html' };
+const SERVICE = { id: 'com.simini.mcp', page: './client/claude.html' };
 
 function service() {
     return [
@@ -103,12 +103,12 @@ function panel(x) {
 function buildManifest(list) {
     validate(list);
     const v = list.version;
-    const panels = [{ id: 'com.siming.hub', name: 'SIMING', page: './client/index.html', size: [340, 640] }]
+    const panels = [{ id: 'com.simini.hub', name: 'SIMING', page: './client/index.html', size: [340, 640] }]
         // Un outil « hubOnly » (onglet Claude) vit dans le hub seulement : pas de panneau isolé.
-        .concat(list.tools.filter((t) => !t.hubOnly).map((t) => ({ id: 'com.siming.tool.' + t.id, name: 'SIMING – ' + t.name, page: './client/tool.html', size: [320, 560] })));
+        .concat(list.tools.filter((t) => !t.hubOnly).map((t) => ({ id: 'com.simini.tool.' + t.id, name: 'SIMING – ' + t.name, page: './client/tool.html', size: [320, 560] })));
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<ExtensionManifest Version="' + CSXS + '" ExtensionBundleId="com.siming" ExtensionBundleVersion="' + v + '" ExtensionBundleName="SIMING" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+        '<ExtensionManifest Version="' + CSXS + '" ExtensionBundleId="com.simini" ExtensionBundleVersion="' + v + '" ExtensionBundleName="SIMING" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
         '  <ExtensionList>',
         panels.concat([SERVICE]).map((x) => '    <Extension Id="' + x.id + '" Version="' + v + '"/>').join('\n'),
         '  </ExtensionList>',

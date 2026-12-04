@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { scene, otherComp, loadHost, makeDom, hostEvalScript } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'tools/unparent.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'tools/unparent.js'];
 
 async function setup(opts) {
     opts = opts || {};
@@ -13,8 +13,8 @@ async function setup(opts) {
     const { sandbox } = loadHost();
     const win = makeDom(SCRIPTS);
     const counter = { calls: 0 };
-    const bridge = opts.bridge ? opts.bridge(win) : win.SIMING.createBridge(hostEvalScript(sandbox, counter));
-    const status = win.SIMING.ui.statusLine();
+    const bridge = opts.bridge ? opts.bridge(win) : win.SIMINI.createBridge(hostEvalScript(sandbox, counter));
+    const status = win.SIMINI.ui.statusLine();
     // opts.wrap : vue montée comme dans le hub (corps .s-view-body dans une section .s-view focalisable)
     let view, section = null;
     if (opts.wrap) {
@@ -30,8 +30,8 @@ async function setup(opts) {
         view.tabIndex = -1;
         win.document.body.append(view, status);
     }
-    const api = win.SIMING.toolDefs.unparent.mount(view, {
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings,
+    const api = win.SIMINI.toolDefs.unparent.mount(view, {
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings,
         meta: { id: 'unparent', name: 'Unparent', icon: 'delier', version: '2.0.0' },
     });
     await api.ready;
@@ -163,7 +163,7 @@ module.exports = function (test) {
     });
 
     test('vue : erreur du pont -> statut erreur, commandes réutilisables', async () => {
-        const t = await setup({ bridge: (win) => win.SIMING.createBridge((s, cb) => setTimeout(() => cb('EvalScript error.'), 0)) });
+        const t = await setup({ bridge: (win) => win.SIMINI.createBridge((s, cb) => setTimeout(() => cb('EvalScript error.'), 0)) });
         assert.strictEqual(t.status.level, 'error');
         assert.strictEqual(t.status.text, 'Erreur du script hôte');
         assert.strictEqual(t.$('[data-role=card]').disabled, false);

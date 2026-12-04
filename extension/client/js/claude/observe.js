@@ -3,9 +3,9 @@
  * (mcp.snapshot du cœur hôte, paquets réunis) et texte d'observation donné à Claude.
  * Pur : ni DOM ni Node.
  *
- *   SIMING.claude.diffComp(before, after) -> Change[]
- *   SIMING.claude.observationText([{ comp, changes, limited? }], { newItems }?) -> string
- *   SIMING.claude.countChanges(diffs) -> number
+ *   SIMINI.claude.diffComp(before, after) -> Change[]
+ *   SIMINI.claude.observationText([{ comp, changes, limited? }], { newItems }?) -> string
+ *   SIMINI.claude.countChanges(diffs) -> number
  *
  * before / after : { comp, layers: [LayerShot], limited? } ; calques appariés par id.
  * Change : { kind, layer?: { id, index, name }, … } avec kind parmi comp, layerAdded,
@@ -15,8 +15,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
-    const claude = SIMING.claude = SIMING.claude || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
+    const claude = SIMINI.claude = SIMINI.claude || {};
 
     const COMP_FIELDS = [['name', 'nom'], ['width', 'largeur'], ['height', 'hauteur'], ['duration', 'durée'], ['frameRate', 'cadence']];
     const SWITCHES = ['enabled', 'solo', 'shy', 'locked', 'threeD'];
@@ -191,8 +191,8 @@
             case 'prop': return prop + ' : ' + fmt(c.before) + ' → ' + fmt(c.after);
             case 'keys': {
                 const parts = [];
-                if (c.added.length) parts.push(SIMING.plural(c.added.length, 'keyframe ajoutée', 'keyframes ajoutées') + ' (' + c.added.map(fmtTime).join(', ') + ')');
-                if (c.removed.length) parts.push(SIMING.plural(c.removed.length, 'keyframe supprimée', 'keyframes supprimées') + ' (' + c.removed.map(fmtTime).join(', ') + ')');
+                if (c.added.length) parts.push(SIMINI.plural(c.added.length, 'keyframe ajoutée', 'keyframes ajoutées') + ' (' + c.added.map(fmtTime).join(', ') + ')');
+                if (c.removed.length) parts.push(SIMINI.plural(c.removed.length, 'keyframe supprimée', 'keyframes supprimées') + ' (' + c.removed.map(fmtTime).join(', ') + ')');
                 if (!parts.length) parts.push('keyframes modifiées');
                 return prop + ' : ' + parts.join(', ') + (c.after.length ? ' ; maintenant : ' + keyList(c.after) : ' ; plus de keyframes');
             }

@@ -1,5 +1,5 @@
 'use strict';
-/* API publique de la Boîte à outils, appelée comme par le pont (SIMING.call), sur le faux AE. */
+/* API publique de la Boîte à outils, appelée comme par le pont (SIMINI.call), sur le faux AE. */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -376,7 +376,7 @@ module.exports = function (test) {
         const IM = comp.addLayer('Photo', { source: psd('Photo') });
         const T2 = comp.addLayer('Crédit', { source: psd('Crédit'), psdText: 'Crédit', locked: true });
         const { sandbox } = host();
-        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const core = sandbox.SIMINI.getTool('toolbox')._core;
         const pool = () => comp.layers.map((s) => comp.layer(comp.layers.indexOf(s) + 1));
         const rep = core.convertTextsIn(comp, pool(), false);
         assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 1, skipped: [] });
@@ -404,7 +404,7 @@ module.exports = function (test) {
         comp.addLayer('Titre', { source: psd('Titre'), psdText: 'Titre' });
         comp.addLayer('Libellé', { source: psd('Libellé'), psdText: 'polo', psdFont: 'HelveticaNeue' });
         const { sandbox } = host();
-        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const core = sandbox.SIMINI.getTool('toolbox')._core;
         const pool = comp.layers.map((s) => comp.layer(comp.layers.indexOf(s) + 1));
         const rep = core.convertTextsIn(comp, pool, false);
         assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 3, skipped: [], fonts: ['HelveticaNeue'] });
@@ -418,7 +418,7 @@ module.exports = function (test) {
         app.installedFonts.push('HelveticaNeue-Bold');
         comp.addLayer('Prix', { source: footage('Prix/maquette.psd'), psdText: '25', psdFont: 'HelveticaNeue-Bold' });
         const { sandbox } = host();
-        const core = sandbox.SIMING.getTool('toolbox')._core;
+        const core = sandbox.SIMINI.getTool('toolbox')._core;
         const rep = core.convertTextsIn(comp, [comp.layer(comp.numLayers)], false);
         assert.deepEqual(JSON.parse(JSON.stringify(rep)), { done: 1, skipped: [] });
         assert.deepEqual(app.dialogs, []);
@@ -541,7 +541,7 @@ module.exports = function (test) {
         const unsaved = call('keepFrame', { path: st.frame.path });
         assert.strictEqual(unsaved.status.level, 'warn');
         assert.ok(/Enregistre d'abord le projet/.test(unsaved.status.text));
-        const dir = path.join(os.tmpdir(), 'siming-fake-projet');
+        const dir = path.join(os.tmpdir(), 'simini-fake-projet');
         app.project.file = new FakeFile(path.join(dir, 'Mon projet.aep'));
         const kept = call('keepFrame', { path: st.frame.path });
         const out = path.join(dir, 'Frames', 'Pub_ final_00050.png');
@@ -557,7 +557,7 @@ module.exports = function (test) {
         assert.ok(fs.existsSync(path.join(dir, 'Frames', 'Pub_ final_00075.png')), 'numéro d\'image du timecode affiché');
         assert.strictEqual(call('keepFrame', { path: path.join(ROOT, 'package.json') }).status.level, 'error', 'seulement une frame rendue par l\'outil');
         fs.rmSync(dir, { recursive: true, force: true });
-        fs.rmSync(path.join(os.tmpdir(), 'siming-fake-ae'), { recursive: true, force: true });
+        fs.rmSync(path.join(os.tmpdir(), 'simini-fake-ae'), { recursive: true, force: true });
     });
 
     test('API revealFile : fichier source dans l\'Explorateur ou le Finder, dossier si le fichier manque, lancé par l\'hôte sur demande', () => {

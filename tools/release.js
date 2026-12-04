@@ -2,9 +2,9 @@
 /*
  * Prépare une version de SIMING :
  *   node tools/release.js --dry-run   vérifie tools.json et régénère le manifeste
- *   node tools/release.js             signe extension/ en dist/SIMING-<version>.zxp
+ *   node tools/release.js             signe extension/ en dist/Simi-ni-<version>.zxp
  *                                     et prépare les installeurs dans dist/
- * Variables : ZXPSIGNCMD, SIMING_CERT_PASSWORD, SIMING_CERT (défaut ~/.siming/siming-cert.p12).
+ * Variables : ZXPSIGNCMD, SIMINI_CERT_PASSWORD, SIMINI_CERT (défaut ~/.siming/siming-cert.p12).
  * Ensuite : créer la Release GitHub v<version> et y joindre les fichiers de dist/.
  */
 const fs = require('fs');
@@ -17,9 +17,9 @@ const { zip } = require('./zip');
 const DIST = path.join(ROOT, 'dist');
 const INSTALLER_DIR = path.join(__dirname, 'installer');
 const TSA = 'http://timestamp.digicert.com';
-const WIN_INSTALLER = 'SIMING-Installer-Windows.bat';
-const MAC_INSTALLER = 'SIMING-Installer.command';
-const MAC_ZIP = 'SIMING-Installer-macOS.zip';
+const WIN_INSTALLER = 'Simi-ni-Installer-Windows.bat';
+const MAC_INSTALLER = 'Simi-ni-Installer.command';
+const MAC_ZIP = 'Simi-ni-Installer-macOS.zip';
 
 /**
  * Lance ZXPSignCmd. En cas d'échec, l'erreur ne garde que le code de sortie :
@@ -34,13 +34,13 @@ function runZxpSign(tool, args) {
 }
 
 function certPath() {
-    return process.env.SIMING_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
+    return process.env.SIMINI_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
 }
 
 function checkRepository(list) {
     const repo = String(list.repository || '');
     if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) || /^OWNER\//.test(repo)) {
-        throw new Error('« repository » de tools.json à renseigner (compte/siming) : ' + repo);
+        throw new Error('« repository » de tools.json à renseigner (compte/simi-ni) : ' + repo);
     }
 }
 
@@ -89,10 +89,10 @@ function sign(list) {
     if (!tool || !fs.existsSync(tool)) throw new Error('ZXPSIGNCMD doit pointer vers ZXPSignCmd');
     const cert = certPath();
     if (!fs.existsSync(cert)) throw new Error('Certificat introuvable : ' + cert + ' (node tools/make-cert.js)');
-    const pwd = process.env.SIMING_CERT_PASSWORD;
-    if (!pwd) throw new Error('SIMING_CERT_PASSWORD manquant');
+    const pwd = process.env.SIMINI_CERT_PASSWORD;
+    if (!pwd) throw new Error('SIMINI_CERT_PASSWORD manquant');
     fs.mkdirSync(DIST, { recursive: true });
-    const out = path.join(DIST, 'SIMING-' + list.version + '.zxp');
+    const out = path.join(DIST, 'Simi-ni-' + list.version + '.zxp');
     if (fs.existsSync(out)) fs.unlinkSync(out);
     runZxpSign(tool, ['-sign', path.join(ROOT, 'extension'), out, cert, pwd, '-tsa', TSA]);
     return out;

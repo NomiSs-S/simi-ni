@@ -3,14 +3,14 @@
 Bibliothèque d'outils pour After Effects, sous forme d'**extension CEP** : interface
 HTML/CSS/JS dans un panneau (`extension/client/`), cœur ExtendScript qui agit sur le
 projet (`extension/host/`). Spec de référence :
-`docs/superpowers/specs/2026-10-05-siming-cep-design.md`. Visuel :
+`docs/superpowers/specs/2026-10-05-simini-cep-design.md`. Visuel :
 `docs/CHARTE-GRAPHIQUE.md` (maquettes : https://claude.ai/artifact/XiZ4HWrNKuWiaYUXKGZhgQ).
 
 **État : 1.6.0** : Quick Tools (outil par défaut), Boîte à outils (dont Importer les PSD), Unparent, Libellés, onglet **Claude**
 (hub seulement : discuter avec Claude Code dans AE ; spec `docs/superpowers/specs/2026-11-23-claude-tab-design.md`), et
 Claude Code (serveur MCP local, Réglages › Claude ; spec
 `docs/superpowers/specs/2026-11-06-claude-code-mcp-design.md`)
-(plan d'origine : `docs/superpowers/plans/2026-10-05-siming-cep-1-0-0.md`).
+(plan d'origine : `docs/superpowers/plans/2026-10-05-simini-cep-1-0-0.md`).
 
 ## Structure
 
@@ -21,8 +21,8 @@ Claude Code (serveur MCP local, Réglages › Claude ; spec
   `tools/<id>.js` (vues), `js/psd/` (Importer les PSD : `reader.js` lit le PSD, `shapes.js` en tire les formes
   en JSON, dégradés compris), `js/mcp/` (Claude Code : protocole MCP, serveur HTTP et réglages,
   service, onglet Claude des Réglages), `js/claude/` (onglet Claude : `cli.js` lance Claude Code, `stream.js` lit
-  son flux JSON, `observe.js` différence d'observation, `markdown.js`), `claude.html` (page de l'extension invisible `com.siming.mcp`).
-- `extension/host/` : `siming.jsx` (JSON, helpers AE, géométrie partagée `SIMING.geom`, sélection
+  son flux JSON, `observe.js` différence d'observation, `markdown.js`), `claude.html` (page de l'extension invisible `com.simini.mcp`).
+- `extension/host/` : `simini.jsx` (JSON, helpers AE, géométrie partagée `SIMINI.geom`, sélection
   de propriétés et keyframes, annulation, routeur),
   `tools/<id>.jsx` (cœur et API de chaque outil ; `mcp.jsx` : ce que Claude Code lit et exécute, et contexte / photo pour l'onglet Claude ; `psdimport.jsx` : import des PSD,
   formes recréées, styles de calque recopiés du calque PSD par Copier / Coller).
@@ -36,8 +36,8 @@ Claude Code (serveur MCP local, Réglages › Claude ; spec
 - ES3 strict : pas de `forEach`, `map`, `filter`, `indexOf`, `trim`, `JSON`, `Object.keys`, `let`, `const`, fonctions fléchées,
   ni de mot réservé d'ES3 comme nom (`short`, `int`, `long`, `char`, `final`…).
 - UTF-8 **avec BOM** ; après toute réécriture complète d'un `.jsx`, vérifier que le BOM est là.
-- Jamais `===` entre deux objets calque : comparer `index` ou `id` (`SIMING.ae.sameLayer`).
-- Chaque action utilisateur = un seul groupe d'annulation via `SIMING.ae.undo(nom, fn)`.
+- Jamais `===` entre deux objets calque : comparer `index` ou `id` (`SIMINI.ae.sameLayer`).
+- Chaque action utilisateur = un seul groupe d'annulation via `SIMINI.ae.undo(nom, fn)`.
 - Les fonctions d'API reçoivent et renvoient des données JSON (identifiants, noms), jamais d'objets AE ; elles renvoient l'état complet dont la vue a besoin.
 - Logique métier en fonctions pures exposées pour les tests.
 
@@ -65,7 +65,7 @@ version de l'outil dans `tools.json`, jamais le manifeste (généré).
 ## Pièges d'outillage de cette machine
 
 - Les commandes Bash longues (au-delà d'environ 8 Ko) échouent : écrire les gros fichiers avec l'outil Write, les petits avec des heredocs, un fichier par commande.
-- Dépôt GitHub public `NomiSs-S/siming`, branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/`, hors dépôt.
+- Dépôt GitHub public `NomiSs-S/simi-ni`, branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/`, hors dépôt.
 - Ne jamais committer le certificat de signature ni son mot de passe.
 - Le dépôt est sur un disque externe exFAT (`/Volumes/KINGSTON`, autrefois « EXT 11 ») : sur le Mac,
   SIMING s'installe par **copie** (`tools/dev-install.command`, à relancer après chaque modification),
@@ -75,9 +75,9 @@ version de l'outil dans `tools.json`, jamais le manifeste (généré).
 ## Ajouter un outil
 
 1. Ajouter l'entrée dans `extension/client/tools.json` (id, nom, icône, version, script).
-2. Vue : `extension/client/tools/<id>.js` avec `SIMING.registerTool(id, { help, mount })`.
-3. Cœur : `extension/host/tools/<id>.jsx` avec `SIMING.registerTool(id, api)`.
+2. Vue : `extension/client/tools/<id>.js` avec `SIMINI.registerTool(id, { help, mount })`.
+3. Cœur : `extension/host/tools/<id>.jsx` avec `SIMINI.registerTool(id, api)`.
 4. Tests hôte et vue dans `tests/`, branchés dans `tests/run.js`.
 5. Monter la version mineure dans `tools.json`, documenter dans le README, noter les décisions dans `docs/SUIVI.md`.
-   Un geste utile à Claude Code : l'ajouter à `SIMING.mcp.GESTURES` (`js/mcp/protocol.js`).
+   Un geste utile à Claude Code : l'ajouter à `SIMINI.mcp.GESTURES` (`js/mcp/protocol.js`).
 6. `node tools/release.js --dry-run`, puis `node tools/release.js` et la Release GitHub (notice des collègues : `docs/INSTALLATION.md`).

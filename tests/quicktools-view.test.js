@@ -4,7 +4,7 @@ const assert = require('assert');
 const { loadHost, makeDom, hostEvalScript, app } = require('./helpers');
 const { FakeComp } = require('./fake-ae');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/quicktools.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/quicktools.js'];
 
 /** Comp « Rig » active : A (100 × 50) en [100, 100] avec Position animée, B (100 × 100) en [500, 300], C (10 × 10). */
 function rig() {
@@ -28,8 +28,8 @@ async function setup(opts) {
     const { sandbox } = loadHost();
     const win = makeDom(SCRIPTS);
     const counter = { calls: 0 };
-    const bridge = win.SIMING.createBridge(hostEvalScript(sandbox, counter));
-    const status = win.SIMING.ui.statusLine();
+    const bridge = win.SIMINI.createBridge(hostEvalScript(sandbox, counter));
+    const status = win.SIMINI.ui.statusLine();
     const section = win.document.createElement('section');
     section.className = 's-view';
     section.tabIndex = -1;
@@ -37,10 +37,10 @@ async function setup(opts) {
     view.className = 's-view-body';
     section.append(view);
     win.document.body.append(section, status);
-    const keys = win.SIMING.keys;
+    const keys = win.SIMINI.keys;
     keys.attach(win.document);   // comme le hub ou le panneau isolé
-    const api = win.SIMING.toolDefs.quicktools.mount(view, {
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys,
+    const api = win.SIMINI.toolDefs.quicktools.mount(view, {
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys,
         meta: { id: 'quicktools', name: 'Quick Tools', icon: 'eclair', version: '1.0.0' },
     });
     await api.ready;
@@ -88,7 +88,7 @@ module.exports = function (test) {
         bar.dispatchEvent(new t.win.WheelEvent('wheel', { deltaY: -100, shiftKey: true, bubbles: true, cancelable: true }));   // Maj : 36
         await t.api.idle();
         assert.strictEqual(t.status.text, '1 keyframe lissée, sortie 36 % · Ctrl+Z pour annuler');
-        assert.strictEqual(t.win.localStorage.getItem('siming.quicktools.easeOut'), '36');
+        assert.strictEqual(t.win.localStorage.getItem('simini.quicktools.easeOut'), '36');
         assert.strictEqual(t.s.L(1).position.keyInTemporalEase(2)[0].influence, 36, '« sortie » = arrivée du mouvement = côté entrant de la keyframe');
         assert.strictEqual(t.s.L(1).position.keyOutTemporalEase(2)[0].influence, 33, '« entrée » posée avant = côté sortant');
         const again = await setup({ prepare: (s) => { s.L(1).position.setSelectedAtKey(2, true); s.L(1).position.selected = true; } });
@@ -132,7 +132,7 @@ module.exports = function (test) {
         assert.deepEqual(t.s.L(1).anchorPoint.value, [100, 0]);
         assert.strictEqual(t.s.L(1).position.numKeys, 2, 'position animée : aucune keyframe créée');
         assert.deepEqual([t.s.L(1).position.keyValue(1), t.s.L(1).position.keyValue(2)], [[200, 100], [400, 100]], 'les deux keyframes décalées');
-        assert.strictEqual(t.win.localStorage.getItem('siming.quicktools.anchorCell'), '9');
+        assert.strictEqual(t.win.localStorage.getItem('simini.quicktools.anchorCell'), '9');
         await t.key({ key: '1', code: 'Numpad1' });
         assert.deepEqual(t.s.L(1).anchorPoint.value, [0, 50]);
         assert.strictEqual(t.$('[data-role=point9]').value, 1);
@@ -164,7 +164,7 @@ module.exports = function (test) {
         assert.strictEqual(t.status.text, '2 calques alignés à gauche · Ctrl+Z pour annuler');
         assert.deepEqual(t.s.L(2).position.value, [100, 300]);
         await t.click(t.$$('[data-role=align-to] .s-seg-btn')[1]);
-        assert.strictEqual(t.win.localStorage.getItem('siming.quicktools.alignTo'), 'comp');
+        assert.strictEqual(t.win.localStorage.getItem('simini.quicktools.alignTo'), 'comp');
         await t.click(t.$('[data-role=align-right]'));
         assert.strictEqual(t.status.text, '2 calques alignés à droite de la composition · Ctrl+Z pour annuler');
         t.section.focus();

@@ -4,7 +4,7 @@
  * MCP SIMING pour seuls outils. Contexte After Effects joint à chaque message, questions de
  * Claude (ask_user) affichées dans le fil, bouton Observer (photo avant / après d'un geste).
  *
- * ctx.claude : accès Node et service (SIMING.mcp.hubEnv), null hors After Effects.
+ * ctx.claude : accès Node et service (SIMINI.mcp.hubEnv), null hors After Effects.
  * Fil enregistré dans <USER_DATA>/SIMING/claude-thread.json, repris par --resume.
  * Historique : « Nouvelle conversation » range le fil dans <USER_DATA>/SIMING/claude-history/
  * (un fichier par conversation, HISTORY_MAX au plus) ; le bouton Historique les rouvre.
@@ -12,10 +12,10 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
-    const claude = SIMING.claude = SIMING.claude || {};
+    const claude = SIMINI.claude = SIMINI.claude || {};
 
     /** Attentes (ms) : relevé de la comp active pendant l'observation, réponse du service. */
     claude.TAB = { poll: 2000, serviceWait: 1500 };
@@ -105,7 +105,7 @@
             if (!comp) lines.push('Comp active : aucune');
             else {
                 lines.push('Comp active : ' + comp.name + ' (id ' + comp.id + ') ' + comp.width + '×' + comp.height + ', ' + comp.frameRate + ' i/s, durée ' +
-                    secs(comp.duration) + ', temps courant ' + secs(comp.time) + ', ' + SIMING.plural(comp.numLayers, 'calque', 'calques'));
+                    secs(comp.duration) + ', temps courant ' + secs(comp.time) + ', ' + SIMINI.plural(comp.numLayers, 'calque', 'calques'));
                 const layers = (c.layers || []).map((l) => l.index + ' « ' + l.name + ' » (id ' + l.id + ', ' + l.kind + (l.source ? ', source ' + l.source : '') + ')');
                 lines.push('Calques sélectionnés : ' + (layers.length ? layers.join(', ') : 'aucun'));
                 const props = (c.properties || []).map((p2) => p2.layer + ' › ' + p2.path + (p2.numKeys ? ' (' + p2.numKeys + ' keyframes)' : ''));
@@ -134,7 +134,7 @@
 
     function mount(view, ctx) {
         const env = ctx.claude;
-        const mcp = SIMING.mcp;
+        const mcp = SIMINI.mcp;
         if (!env || !env.spawn || !claude.createSession || !mcp || !mcp.readConfig) {
             view.append(h('div', { class: 's-hint', 'data-role': 'claude-unavailable',
                 text: 'Disponible dans After Effects seulement : ce panneau n\'a pas accès à Node.' }));
@@ -143,10 +143,10 @@
         const status = ctx.status;
         const doc = view.ownerDocument;
         const clientId = 'tab-' + env.crypto.randomBytes(6).toString('hex');
-        const siming = env.path.join(env.userData, 'SIMING');
-        const workDir = env.path.join(siming, 'claude-work');
-        const threadFile = env.path.join(siming, 'claude-thread.json');
-        const historyDir = env.path.join(siming, 'claude-history');
+        const simini = env.path.join(env.userData, 'SIMING');
+        const workDir = env.path.join(simini, 'claude-work');
+        const threadFile = env.path.join(simini, 'claude-thread.json');
+        const historyDir = env.path.join(simini, 'claude-history');
         const newId = () => Date.now().toString(36) + '-' + env.crypto.randomBytes(3).toString('hex');
 
         let claudePath = null;
@@ -182,8 +182,8 @@
 
         const pathField = ui.textField({
             role: 'claude-missing-path', label: 'Chemin de Claude Code', placeholder: 'Chemin de Claude Code (facultatif)',
-            value: SIMING.settings.get(claude.SETTINGS.path, ''),
-            onCommit: (v) => { SIMING.settings.set(claude.SETTINGS.path, v.trim()); locate(); },
+            value: SIMINI.settings.get(claude.SETTINGS.path, ''),
+            onCommit: (v) => { SIMINI.settings.set(claude.SETTINGS.path, v.trim()); locate(); },
         });
         const setup = h('div', { class: 's-claude-setup', 'data-role': 'claude-missing', hidden: true },
             ui.sectionTitle('Claude Code introuvable'),
@@ -308,7 +308,7 @@
 
         function save() {
             try {
-                env.fs.mkdirSync(siming, { recursive: true });
+                env.fs.mkdirSync(simini, { recursive: true });
                 env.fs.writeFileSync(threadFile, JSON.stringify({ version: 1, id: conversationId, sessionId, items }), 'utf8');
             } catch (e) { /* le fil reste affiché, seulement pas repris à la réouverture */ }
         }
@@ -368,7 +368,7 @@
             for (const c of list) {
                 const open = h('button', { class: 's-history-item', type: 'button', 'data-role': 'claude-history-item', title: c.title, onclick: () => openConversation(c) },
                     h('span', { class: 's-history-title', text: c.title }),
-                    h('span', { class: 's-history-meta', text: [claude.historyDate(c.updated), SIMING.plural(c.count, 'message', 'messages')].filter(Boolean).join(' · ') }));
+                    h('span', { class: 's-history-meta', text: [claude.historyDate(c.updated), SIMINI.plural(c.count, 'message', 'messages')].filter(Boolean).join(' · ') }));
                 const del = h('button', { class: 's-icon-btn', type: 'button', 'data-role': 'claude-history-delete', title: 'Supprimer cette conversation',
                     'aria-label': 'Supprimer « ' + c.title + ' »', onclick: () => deleteConversation(c) }, ui.icon('fermer', 14));
                 historyList.append(h('div', { class: 's-history-row' }, open, del));
@@ -430,7 +430,7 @@
         async function locate() {
             try {
                 claudePath = await claude.findClaude({ fs: env.fs, execFile: env.execFile, platform: env.platform, env: env.procEnv,
-                    configured: SIMING.settings.get(claude.SETTINGS.path, '') });
+                    configured: SIMINI.settings.get(claude.SETTINGS.path, '') });
             } catch (e) {
                 claudePath = null;
             }
@@ -468,7 +468,7 @@
         // --- Claude Code -----------------------------------------------------------------
         function startSession() {
             const cfg = ensureServer();
-            const model = String(SIMING.settings.get(claude.SETTINGS.model, '') || '').trim();
+            const model = String(SIMINI.settings.get(claude.SETTINGS.model, '') || '').trim();
             const args = claude.buildArgs({ port: cfg.port, token: cfg.token, client: clientId, resume: sessionId, model, systemPrompt: claude.SYSTEM_PROMPT });
             try { env.fs.mkdirSync(workDir, { recursive: true }); } catch (e) { /* dossier de travail : repli ci-dessous */ }
             const procEnv = Object.assign({}, env.procEnv || {}, { MCP_TOOL_TIMEOUT: '900000' });
@@ -508,7 +508,7 @@
                     const el = add(item);
                     toolLines.set(e.id, { el, item });
                     actions++;
-                    status.set('Claude travaille… (' + SIMING.plural(actions, 'action', 'actions') + ')', 'info');
+                    status.set('Claude travaille… (' + SIMINI.plural(actions, 'action', 'actions') + ')', 'info');
                     save();
                     break;
                 }
@@ -539,7 +539,7 @@
                         } else if (login.hidden) status.set('Claude : ' + (e.text || 'erreur'), 'error');
                     } else {
                         login.hidden = true;
-                        status.set('Claude a fini' + (actions ? ' (' + SIMING.plural(actions, 'action', 'actions') + ')' : ''), 'ok');
+                        status.set('Claude a fini' + (actions ? ' (' + SIMINI.plural(actions, 'action', 'actions') + ')' : ''), 'ok');
                     }
                     save();
                     break;
@@ -750,7 +750,7 @@
             chips.replaceChildren();
             if (!pendingObs) return;
             const details = h('details', { class: 's-msg-context' },
-                h('summary', { 'data-role': 'claude-observation', text: 'Observation : ' + SIMING.plural(pendingObs.count, 'changement', 'changements') }),
+                h('summary', { 'data-role': 'claude-observation', text: 'Observation : ' + SIMINI.plural(pendingObs.count, 'changement', 'changements') }),
                 h('pre', { class: 's-tool-detail', text: pendingObs.text }));
             chips.append(h('div', { class: 's-chip', 'data-role': 'claude-chip' }, details,
                 h('button', { class: 's-icon-btn', type: 'button', 'data-role': 'claude-chip-remove', title: 'Ne pas joindre l\'observation',
@@ -769,5 +769,5 @@
         return { ready, clientId, poll, threadFile, historyDir };
     }
 
-    SIMING.registerTool('claude', { help: HELP, mount });
+    SIMINI.registerTool('claude', { help: HELP, mount });
 })(window);

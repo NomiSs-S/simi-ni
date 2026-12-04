@@ -3,11 +3,11 @@
 const assert = require('assert');
 const { loadHost, makeDom, hostEvalScript } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/ui/rail.js',
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/ui/rail.js',
     'js/bridge.js', 'js/keys.js', 'js/psd/settings.js', 'js/hub.js', 'tools/unparent.js'];
 
 const LIST = {
-    version: '1.0.0', repository: 'OWNER/siming',
+    version: '1.0.0', repository: 'OWNER/simi-ni',
     tools: [
         { id: 'unparent', name: 'Unparent', icon: 'delier', version: '2.0.0', script: 'tools/unparent.js' },
         { id: 'demo', name: 'Démo', icon: 'ancre', version: '0.1.0', script: 'tools/demo.js' },
@@ -20,12 +20,12 @@ function setup(opts) {
     opts = opts || {};
     const { sandbox } = loadHost();
     const win = opts.win || makeDom(SCRIPTS);
-    win.SIMING.registerTool('demo', { help: 'aide démo', mount(view, ctx) { view.append('vue démo'); win.demoCtx = ctx; return {}; } });
-    win.SIMING.registerTool('casse', { help: '', mount() { throw new Error('boum'); } });
+    win.SIMINI.registerTool('demo', { help: 'aide démo', mount(view, ctx) { view.append('vue démo'); win.demoCtx = ctx; return {}; } });
+    win.SIMINI.registerTool('casse', { help: '', mount() { throw new Error('boum'); } });
     const opened = [];
-    const hub = win.SIMING.startHub({
+    const hub = win.SIMINI.startHub({
         root: win.document.getElementById('app'), list: LIST,
-        bridge: win.SIMING.createBridge(hostEvalScript(sandbox)),
+        bridge: win.SIMINI.createBridge(hostEvalScript(sandbox)),
         openExtension: opts.noOpen ? null : (id) => opened.push(id),
     });
     const $ = (sel) => win.document.querySelector(sel);
@@ -50,7 +50,7 @@ module.exports = function (test) {
         t.$('.s-rail-btn[data-tool=demo]').click();
         assert.strictEqual(t.hub.current, 'demo');
         assert.deepEqual(visible(t.hub), ['demo']);
-        assert.strictEqual(t.win.localStorage.getItem('siming.lastTool'), 'demo');
+        assert.strictEqual(t.win.localStorage.getItem('simini.lastTool'), 'demo');
         const again = setup({ win: t.win });
         assert.strictEqual(again.hub.current, 'demo', 'redémarre sur le dernier outil');
     });
@@ -63,7 +63,7 @@ module.exports = function (test) {
         assert.strictEqual(select.value, 'last');
         select.value = 'unparent';
         select.dispatchEvent(new t.win.Event('change'));
-        assert.strictEqual(t.win.localStorage.getItem('siming.startTool'), 'unparent');
+        assert.strictEqual(t.win.localStorage.getItem('simini.startTool'), 'unparent');
         t.$('.s-rail-btn[data-tool=demo]').click();
         const again = setup({ win: t.win });
         assert.strictEqual(again.hub.current, 'unparent');
@@ -82,7 +82,7 @@ module.exports = function (test) {
 
     test('hub : orderTools, ids inconnus ignorés, oubliés à la fin', () => {
         const t = setup();
-        const ids = (order) => t.win.SIMING.orderTools(LIST.tools, order).map((x) => x.id);
+        const ids = (order) => t.win.SIMINI.orderTools(LIST.tools, order).map((x) => x.id);
         assert.deepEqual(ids(''), ['unparent', 'demo', 'casse', 'absent']);
         assert.deepEqual(ids('casse, demo,inconnu,demo'), ['casse', 'demo', 'unparent', 'absent']);
     });
@@ -101,7 +101,7 @@ module.exports = function (test) {
         assert.deepEqual(rows(), ['demo', 'unparent', 'casse', 'absent']);
         assert.strictEqual(doc.activeElement, grip('demo'), 'le focus reste sur la poignée');
         assert.deepEqual(railIds(), ['demo', 'unparent', 'casse', 'absent', '__settings']);
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolOrder'), 'demo,unparent,casse,absent');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolOrder'), 'demo,unparent,casse,absent');
         keydown(grip('absent'), 'ArrowDown');
         assert.deepEqual(rows(), ['demo', 'unparent', 'casse', 'absent'], 'dernier : ↓ inerte');
         doc.dispatchEvent(new t.win.KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, cancelable: true }));
@@ -121,7 +121,7 @@ module.exports = function (test) {
         ptr('pointermove', 5);
         ptr('pointerup', 5);
         assert.deepEqual(rows(), ['absent', 'demo', 'unparent', 'casse']);
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolOrder'), 'absent,demo,unparent,casse');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolOrder'), 'absent,demo,unparent,casse');
         assert.strictEqual(t.hub.status.text, 'Ordre des outils enregistré');
         const again = setup({ win: t.win });
         assert.deepEqual(again.hub.tools().map((x) => x.id), ['absent', 'demo', 'unparent', 'casse']);
@@ -136,7 +136,7 @@ module.exports = function (test) {
         eye('unparent').click();
         assert.deepEqual(t.hub.hidden(), ['unparent']);
         assert.deepEqual(shownRail(), ['demo', 'casse', 'absent', '__settings']);
-        assert.strictEqual(t.win.localStorage.getItem('siming.hiddenTools'), 'unparent');
+        assert.strictEqual(t.win.localStorage.getItem('simini.hiddenTools'), 'unparent');
         assert.ok(doc.querySelector('.s-order-row[data-tool="unparent"]').classList.contains('is-off'));
         assert.strictEqual(t.$('[data-pane=tools] .s-counter').textContent, '4 · 1 masqué');
         assert.deepEqual(Array.from(doc.querySelectorAll('[data-role=tool-key]')).map((k) => k.textContent), ['', '1', '2', '3']);
@@ -161,7 +161,7 @@ module.exports = function (test) {
         assert.deepEqual(['tools', 'keys', 'general'].map((id) => pane(id).hidden), [false, true, true]);
         doc.querySelectorAll('[data-role=settings-tabs] .s-seg-btn')[1].click();
         assert.deepEqual(['tools', 'keys', 'general'].map((id) => pane(id).hidden), [true, false, true]);
-        assert.strictEqual(t.win.localStorage.getItem('siming.settingsTab'), 'keys');
+        assert.strictEqual(t.win.localStorage.getItem('simini.settingsTab'), 'keys');
         const search = t.$('[data-role=keys-search] input');
         search.value = 'cassé';
         search.dispatchEvent(new t.win.Event('input'));
@@ -179,8 +179,8 @@ module.exports = function (test) {
         const win = makeDom(SCRIPTS);
         const extra = [1, 2, 3, 4, 5, 6].map((n) => ({ id: 'x' + n, name: 'Outil ' + n, icon: 'ancre', version: '1.0.0', script: 'tools/x.js' }));
         const many = Object.assign({}, LIST, { tools: LIST.tools.concat(extra) });
-        win.SIMING.registerTool('demo', { mount() { return {}; } });
-        win.SIMING.startHub({ root: win.document.getElementById('app'), list: many, bridge: win.SIMING.createBridge(() => {}) });
+        win.SIMINI.registerTool('demo', { mount() { return {}; } });
+        win.SIMINI.startHub({ root: win.document.getElementById('app'), list: many, bridge: win.SIMINI.createBridge(() => {}) });
         const ts = win.document.querySelector('[data-role=tools-search]');
         assert.strictEqual(ts.hidden, false);
         assert.deepEqual(Array.from(win.document.querySelectorAll('[data-role=tool-key]')).map((k) => k.textContent).slice(8), ['9', ''], '10e outil : pas de chiffre');
@@ -192,9 +192,9 @@ module.exports = function (test) {
 
     test('hub : moveItem et fold', () => {
         const t = setup();
-        assert.deepEqual(t.win.SIMING.moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
-        assert.deepEqual(t.win.SIMING.moveItem(['a', 'b', 'c'], 0, 9), ['b', 'c', 'a']);
-        assert.strictEqual(t.win.SIMING.fold('Élastique Déjà'), 'elastique deja');
+        assert.deepEqual(t.win.SIMINI.moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+        assert.deepEqual(t.win.SIMINI.moveItem(['a', 'b', 'c'], 0, 9), ['b', 'c', 'a']);
+        assert.strictEqual(t.win.SIMINI.fold('Élastique Déjà'), 'elastique deja');
     });
 
     test('hub : Réglages › raccourcis : capture, conflit signalé, infobulle du rail, Retour, Échap, rétablir', () => {
@@ -240,7 +240,7 @@ module.exports = function (test) {
         assert.strictEqual(again.$('[data-role=shortcuts] [data-action="hub.show.demo"]').textContent, '2');
         assert.strictEqual(again.$('[data-role=shortcuts] [data-action="hub.show.unparent"]').textContent, '1');
         assert.strictEqual(again.$('.s-rail-btn[data-tool=demo]').title, 'Démo (2)');
-        assert.strictEqual(t.win.localStorage.getItem('siming.keys'), '{}');
+        assert.strictEqual(t.win.localStorage.getItem('simini.keys'), '{}');
     });
 
     test('hub : outil cassé ou sans script isolé, les autres fonctionnent', async () => {
@@ -262,14 +262,14 @@ module.exports = function (test) {
     test('hub : « Ouvrir dans un panneau » et aide', () => {
         const t = setup();
         t.hub.views.get('unparent').querySelector('[data-role=open-standalone]').click();
-        assert.deepEqual(t.opened, ['com.siming.tool.unparent']);
+        assert.deepEqual(t.opened, ['com.simini.tool.unparent']);
         t.hub.views.get('demo').querySelector('[data-role=help]').click();
         const dlg = t.$('[data-role=dialog]');
         assert.ok(/Démo 0\.1\.0/.test(dlg.querySelector('.s-dialog-title').textContent));
         assert.strictEqual(dlg.querySelector('.s-dialog-msg').textContent, 'aide démo');
         t.win.document.querySelector('[data-role=dialog-ok]').click();
         // Aide en fiches : en-tête de l'outil, groupes, fiches (picto, numéro, touches), Échap ferme
-        t.win.SIMING.toolDefs.demo.help = { intro: 'Pour essayer.', groups: [
+        t.win.SIMINI.toolDefs.demo.help = { intro: 'Pour essayer.', groups: [
             { title: 'Gestes', items: [{ icon: 'ancre', name: 'Ancrer', text: 'Place l\'ancrage.', keys: [{ k: ['Alt', 'clic'], t: 'au centre' }] }, { step: 2, name: 'Ensuite' }] },
         ], footer: 'Un Ctrl+Z par geste.' };
         t.hub.views.get('demo').querySelector('[data-role=help]').click();
@@ -310,9 +310,9 @@ module.exports = function (test) {
     test('thème : setPanelColor décale les gris, borné à ±16', () => {
         const t = setup();
         const style = t.win.document.documentElement.style;
-        assert.strictEqual(t.win.SIMING.setPanelColor(35, 35, 35), 0);
+        assert.strictEqual(t.win.SIMINI.setPanelColor(35, 35, 35), 0);
         assert.strictEqual(style.getPropertyValue('--bg-panel'), 'rgb(35, 35, 35)');
-        assert.strictEqual(t.win.SIMING.setPanelColor(60, 60, 60), 16);
+        assert.strictEqual(t.win.SIMINI.setPanelColor(60, 60, 60), 16);
         assert.strictEqual(style.getPropertyValue('--bg-panel'), 'rgb(51, 51, 51)');
         const handlers = [];
         let color = { red: 40, green: 40, blue: 40 };
@@ -320,7 +320,7 @@ module.exports = function (test) {
             getHostEnvironment: () => ({ appSkinInfo: { panelBackgroundColor: { color } } }),
             addEventListener: (name, fn) => handlers.push([name, fn]),
         };
-        t.win.SIMING.applyTheme(cs);
+        t.win.SIMINI.applyTheme(cs);
         assert.strictEqual(style.getPropertyValue('--bg-panel'), 'rgb(40, 40, 40)');
         assert.strictEqual(handlers[0][0], 'com.adobe.csxs.events.ThemeColorChanged');
         color = { red: 30, green: 30, blue: 30 };
@@ -338,12 +338,12 @@ module.exports = function (test) {
         assert.strictEqual(pane.querySelector('[data-role=psd-bin] input').value, '02_ASSET');
         assert.strictEqual(pane.querySelectorAll('[data-role=psd-steps] input:checked').length, 5);
         // un réglage change : relu quand les réglages sont rafraîchis (ordre ou masquage d'un outil)
-        t.win.localStorage.setItem('siming.psd.bin', 'Dépose');
+        t.win.localStorage.setItem('simini.psd.bin', 'Dépose');
         t.hub.openSettings('psd');
         assert.strictEqual(pane.querySelector('[data-role=psd-bin] input').value, 'Dépose', 'relu à l\'ouverture de l\'onglet');
         pane.querySelector('[data-role=psd-bin] input').value = 'Autre';
         pane.querySelector('[data-role=psd-bin] input').dispatchEvent(new t.win.Event('change', { bubbles: true }));
-        assert.strictEqual(t.win.localStorage.getItem('siming.psd.bin'), 'Autre');
+        assert.strictEqual(t.win.localStorage.getItem('simini.psd.bin'), 'Autre');
     });
 
     test('hub : sans js/psd/settings.js, pas d\'onglet « Import PSD »', () => {
@@ -363,7 +363,7 @@ module.exports = function (test) {
         assert.deepEqual(visible(t.hub), ['__settings']);
         assert.strictEqual(t.$('[data-pane=psd]').hidden, false);
         assert.strictEqual(t.$('[data-pane=tools]').hidden, true);
-        assert.strictEqual(t.win.localStorage.getItem('siming.settingsTab'), 'psd');
+        assert.strictEqual(t.win.localStorage.getItem('simini.settingsTab'), 'psd');
         assert.ok(t.$('[data-role=settings-tabs] .s-seg-btn:nth-child(4)').classList.contains('is-on'));
         t.$('.s-rail-btn[data-tool=demo]').click();
         t.win.demoCtx.openSettings();
@@ -375,15 +375,15 @@ module.exports = function (test) {
     test('hub : outil « hubOnly » sans bouton « panneau », ctx.claude = accès au service Claude', () => {
         const win = makeDom(SCRIPTS);
         const { sandbox } = loadHost();
-        win.SIMING.registerTool('seul', { help: '', mount(view, ctx) { win.seulCtx = ctx; return {}; } });
+        win.SIMINI.registerTool('seul', { help: '', mount(view, ctx) { win.seulCtx = ctx; return {}; } });
         const env = { marque: 1, on() {}, emit() {} };
-        const list = { version: '1.0.0', repository: 'OWNER/siming', tools: [
+        const list = { version: '1.0.0', repository: 'OWNER/simi-ni', tools: [
             { id: 'unparent', name: 'Unparent', icon: 'delier', version: '2.0.0', script: 'tools/unparent.js' },
             { id: 'seul', name: 'Hub seul', icon: 'aide', version: '0.1.0', script: 'tools/seul.js', hubOnly: true },
         ] };
-        const hub = win.SIMING.startHub({
+        const hub = win.SIMINI.startHub({
             root: win.document.getElementById('app'), list, claude: env,
-            bridge: win.SIMING.createBridge(hostEvalScript(sandbox)), openExtension: () => {},
+            bridge: win.SIMINI.createBridge(hostEvalScript(sandbox)), openExtension: () => {},
         });
         assert.ok(hub.views.get('unparent').querySelector('[data-role=open-standalone]'));
         assert.strictEqual(hub.views.get('seul').querySelector('[data-role=open-standalone]'), null);

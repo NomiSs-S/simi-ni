@@ -9,7 +9,7 @@ const { zip, crc32 } = require('../tools/zip');
 const R = require('../tools/release');
 const M = require('../tools/manifest');
 
-const LIST = { version: '1.0.0', repository: 'simon/siming', tools: [] };
+const LIST = { version: '1.0.0', repository: 'simon/simini', tools: [] };
 
 /** Lecture minimale d'un zip « store » : [{ name, data, mode }]. */
 function readZip(buf) {
@@ -42,11 +42,11 @@ module.exports = function (test) {
 
     test('zip : contenu, noms UTF-8 et droits exécutables conservés', () => {
         const buf = zip([
-            { name: 'SIMING-Installer.command', data: Buffer.from('#!/bin/bash\necho é\n'), mode: 0o755 },
+            { name: 'Simi-ni-Installer.command', data: Buffer.from('#!/bin/bash\necho é\n'), mode: 0o755 },
             { name: 'LISEZ-MOI.txt', data: Buffer.from('notice'), mode: 0o644 },
         ]);
         const files = readZip(buf);
-        assert.deepEqual(files.map((f) => f.name), ['SIMING-Installer.command', 'LISEZ-MOI.txt']);
+        assert.deepEqual(files.map((f) => f.name), ['Simi-ni-Installer.command', 'LISEZ-MOI.txt']);
         assert.strictEqual(files[0].mode, 0o755);
         assert.strictEqual(files[1].mode, 0o644);
         assert.strictEqual(files[0].data.toString(), '#!/bin/bash\necho é\n');
@@ -55,7 +55,7 @@ module.exports = function (test) {
     test('installeur Windows : dépôt rempli, CRLF, ASCII, API GitHub', () => {
         const { bat } = R.installers(LIST);
         assert.ok(!bat.includes('__REPO__'));
-        assert.ok(bat.includes("$Repo = 'simon/siming'"));
+        assert.ok(bat.includes("$Repo = 'simon/simini'"));
         assert.ok(!/[^\r]\n/.test(bat), 'CRLF partout');
         assert.ok(/^[\x00-\x7F]*$/.test(bat), 'console Windows : ASCII uniquement');
         assert.ok(bat.includes('#POWERSHELL#'));
@@ -77,8 +77,8 @@ module.exports = function (test) {
 
     test('installeur Windows : chemin par variable, pré-versions exclues, erreurs rattrapées', () => {
         const { bat } = R.installers(LIST);
-        assert.ok(bat.includes('set "SIMING_SELF=%~f0"'), 'chemin passé par une variable');
-        assert.ok(bat.includes('$env:SIMING_SELF'));
+        assert.ok(bat.includes('set "SIMINI_SELF=%~f0"'), 'chemin passé par une variable');
+        assert.ok(bat.includes('$env:SIMINI_SELF'));
         assert.ok(!bat.includes("'%~f0'"), 'pas de %~f0 entre apostrophes (dossier avec apostrophe)');
         assert.ok(bat.includes('$r.prerelease'), 'pré-versions exclues');
         assert.ok(bat.includes('releases?per_page=100'));
@@ -91,7 +91,7 @@ module.exports = function (test) {
         const { cmd } = R.installers(LIST);
         assert.ok(cmd.startsWith('#!/bin/bash\n'));
         assert.ok(!cmd.includes('\r'));
-        assert.ok(cmd.includes('REPO="simon/siming"'));
+        assert.ok(cmd.includes('REPO="simon/simini"'));
         assert.ok(cmd.includes('https://api.github.com/repos/$REPO/releases'));
         assert.ok(!cmd.includes('--install'), 'plus d\'installation par UPIA');
         assert.ok(cmd.includes('USER_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions"'));
@@ -139,19 +139,19 @@ module.exports = function (test) {
     });
 
     test('writeInstallers : .bat et zip macOS exécutable dans le dossier donné', () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-dist-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-dist-'));
         R.writeInstallers(LIST, dir);
-        assert.ok(fs.existsSync(path.join(dir, 'SIMING-Installer-Windows.bat')));
-        const files = readZip(fs.readFileSync(path.join(dir, 'SIMING-Installer-macOS.zip')));
-        assert.strictEqual(files[0].name, 'SIMING-Installer.command');
+        assert.ok(fs.existsSync(path.join(dir, 'Simi-ni-Installer-Windows.bat')));
+        const files = readZip(fs.readFileSync(path.join(dir, 'Simi-ni-Installer-macOS.zip')));
+        assert.strictEqual(files[0].name, 'Simi-ni-Installer.command');
         assert.deepEqual(fs.readdirSync(dir).filter((n) => / /.test(n)), [], 'aucun espace dans les noms');
         assert.strictEqual(files[0].mode, 0o755);
     });
 
     test('publication : dépôt à renseigner, outil de signature obligatoire', () => {
-        assert.throws(() => R.checkRepository({ repository: 'OWNER/siming' }), /repository/);
+        assert.throws(() => R.checkRepository({ repository: 'OWNER/simi-ni' }), /repository/);
         assert.throws(() => R.checkRepository({ repository: 'pas un dépôt' }), /repository/);
-        R.checkRepository({ repository: 'simon/siming' });
+        R.checkRepository({ repository: 'simon/simini' });
         const saved = process.env.ZXPSIGNCMD;
         delete process.env.ZXPSIGNCMD;
         try {
@@ -162,7 +162,7 @@ module.exports = function (test) {
     });
 
     test('publication : fichiers « ._ » de macOS retirés avant de signer, le reste intact', () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-dot-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-dot-'));
         fs.mkdirSync(path.join(dir, 'host', 'tools'), { recursive: true });
         for (const f of ['host/tools/mcp.jsx', 'host/tools/._mcp.jsx', '._index.html', 'index.html']) fs.writeFileSync(path.join(dir, f), 'x');
         const removed = R.removeAppleDouble(dir).map((p) => p.split(path.sep).join('/')).sort();
@@ -171,7 +171,7 @@ module.exports = function (test) {
     });
 
     test('publication : --dry-run régénère le manifeste sans signer', () => {
-        const zxp = path.join(R.DIST, 'SIMING-' + M.readList().version + '.zxp');
+        const zxp = path.join(R.DIST, 'Simi-ni-' + M.readList().version + '.zxp');
         const before = fs.existsSync(zxp);
         R.main(['--dry-run']);
         assert.ok(fs.existsSync(M.MANIFEST));

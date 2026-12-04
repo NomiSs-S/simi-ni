@@ -13,7 +13,7 @@ Python (`~/Library/Application Support/SIMI/outils/vision/` sur Mac, `%APPDATA%\
 sur Windows), qui donne le Python et le dossier des scripts, et les deux existent. Chez les collègues,
 l'outil n'apparaît pas dans le hub ; son panneau isolé (Fenêtre › Extensions) dit qu'il n'est pas installé.
 
-`SIMING.requirements` / `SIMING.availableTools` sont génériques : un autre outil lourd pourra s'en servir.
+`SIMINI.requirements` / `SIMINI.availableTools` sont génériques : un autre outil lourd pourra s'en servir.
 
 ## Le geste
 

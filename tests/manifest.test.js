@@ -8,7 +8,7 @@ const { ROOT } = require('./helpers');
 const M = require('../tools/manifest');
 
 const LIST = {
-    version: '1.2.0', repository: 'simon/siming',
+    version: '1.2.0', repository: 'simon/simini',
     tools: [
         { id: 'unparent', name: 'Unparent', icon: 'delier', version: '2.0.0', script: 'tools/unparent.js' },
         { id: 'ancre', name: 'Ancre & point', icon: 'ancre', version: '1.0.0', script: 'tools/ancre.js' },
@@ -26,11 +26,11 @@ module.exports = function (test) {
     test('manifeste : bundle, hub et un panneau par outil, version unique', () => {
         const doc = parseXml(M.buildManifest(LIST));
         const root = doc.documentElement;
-        assert.strictEqual(root.getAttribute('ExtensionBundleId'), 'com.siming');
+        assert.strictEqual(root.getAttribute('ExtensionBundleId'), 'com.simini');
         assert.strictEqual(root.getAttribute('ExtensionBundleVersion'), '1.2.0');
         assert.strictEqual(root.getAttribute('ExtensionBundleName'), 'SIMING');
         const ids = Array.from(doc.querySelectorAll('ExtensionList > Extension')).map((e) => e.getAttribute('Id'));
-        assert.deepEqual(ids, ['com.siming.hub', 'com.siming.tool.unparent', 'com.siming.tool.ancre', 'com.siming.mcp']);
+        assert.deepEqual(ids, ['com.simini.hub', 'com.simini.tool.unparent', 'com.simini.tool.ancre', 'com.simini.mcp']);
         for (const e of doc.querySelectorAll('ExtensionList > Extension')) assert.strictEqual(e.getAttribute('Version'), '1.2.0');
     });
 
@@ -38,11 +38,11 @@ module.exports = function (test) {
         const doc = parseXml(M.buildManifest(LIST));
         const dispatch = Array.from(doc.querySelectorAll('DispatchInfoList > Extension'));
         const byId = (id) => dispatch.find((e) => e.getAttribute('Id') === id);
-        assert.strictEqual(byId('com.siming.hub').querySelector('MainPath').textContent, './client/index.html');
-        assert.strictEqual(byId('com.siming.tool.unparent').querySelector('MainPath').textContent, './client/tool.html');
-        for (const e of dispatch) assert.strictEqual(e.querySelector('ScriptPath').textContent, './host/siming.jsx');
-        assert.strictEqual(byId('com.siming.hub').querySelector('Menu').textContent, 'SIMING');
-        assert.strictEqual(byId('com.siming.tool.ancre').querySelector('Menu').textContent, 'SIMING – Ancre & point');
+        assert.strictEqual(byId('com.simini.hub').querySelector('MainPath').textContent, './client/index.html');
+        assert.strictEqual(byId('com.simini.tool.unparent').querySelector('MainPath').textContent, './client/tool.html');
+        for (const e of dispatch) assert.strictEqual(e.querySelector('ScriptPath').textContent, './host/simini.jsx');
+        assert.strictEqual(byId('com.simini.hub').querySelector('Menu').textContent, 'SIMING');
+        assert.strictEqual(byId('com.simini.tool.ancre').querySelector('Menu').textContent, 'SIMING – Ancre & point');
         assert.strictEqual(doc.querySelector('Host').getAttribute('Name'), 'AEFT');
         assert.strictEqual(doc.querySelector('Host').getAttribute('Version'), '[' + M.MIN_AE + ',99.9]');
         assert.strictEqual(doc.querySelector('RequiredRuntime').getAttribute('Version'), M.CSXS);
@@ -54,8 +54,8 @@ module.exports = function (test) {
 
     test('manifeste : service Claude Code invisible, sans menu, lancé avec After Effects', () => {
         const doc = parseXml(M.buildManifest(LIST));
-        const svc = Array.from(doc.querySelectorAll('DispatchInfoList > Extension')).find((e) => e.getAttribute('Id') === 'com.siming.mcp');
-        assert.ok(svc, 'extension com.siming.mcp');
+        const svc = Array.from(doc.querySelectorAll('DispatchInfoList > Extension')).find((e) => e.getAttribute('Id') === 'com.simini.mcp');
+        assert.ok(svc, 'extension com.simini.mcp');
         assert.strictEqual(svc.querySelector('MainPath').textContent, './client/claude.html');
         assert.strictEqual(svc.querySelector('AutoVisible').textContent, 'false');
         assert.strictEqual(svc.querySelector('UI > Type').textContent, 'Custom');
@@ -69,8 +69,8 @@ module.exports = function (test) {
         const list = Object.assign({}, LIST, { tools: LIST.tools.concat([{ id: 'claude', name: 'Claude', icon: 'bulle', version: '1.0.0', script: 'tools/claude.js', hubOnly: true }]) });
         const doc = parseXml(M.buildManifest(list));
         const ids = Array.from(doc.querySelectorAll('ExtensionList > Extension')).map((e) => e.getAttribute('Id'));
-        assert.deepEqual(ids, ['com.siming.hub', 'com.siming.tool.unparent', 'com.siming.tool.ancre', 'com.siming.mcp']);
-        assert.ok(!/com\.siming\.tool\.claude/.test(M.buildManifest(list)));
+        assert.deepEqual(ids, ['com.simini.hub', 'com.simini.tool.unparent', 'com.simini.tool.ancre', 'com.simini.mcp']);
+        assert.ok(!/com\.simini\.tool\.claude/.test(M.buildManifest(list)));
     });
 
     test('manifeste : tools.json invalide refusé avec un message clair', () => {
@@ -93,7 +93,7 @@ module.exports = function (test) {
         assert.ok(/PlayerDebugMode/.test(bat));
         assert.ok(/CSXS\.%%V/.test(bat) && /\(11 12\)/.test(bat));
         assert.ok(/node tools\\manifest\.js/.test(bat));
-        assert.ok(/mklink \/J/.test(bat) && /com\.siming/.test(bat));
+        assert.ok(/mklink \/J/.test(bat) && /com\.simini/.test(bat));
         assert.ok(/^[\x00-\x7F]*$/.test(bat), 'console Windows : ASCII uniquement');
     });
 
@@ -113,10 +113,10 @@ module.exports = function (test) {
     test('dev-install macOS : remplace un lien cassé ou une copie marquée, respecte tout autre SIMING', function () {
         if (process.platform !== 'darwin') return;   // script macOS (cp, xattr, mktemp)
         const os = require('os');
-        const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-cep-'));
-        const target = path.join(dest, 'com.siming');
+        const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-cep-'));
+        const target = path.join(dest, 'com.simini');
         const run = (args) => spawnSync('bash', [path.join(ROOT, 'tools', 'dev-install.command')].concat(args || []),
-            { encoding: 'utf8', env: Object.assign({}, process.env, { SIMING_CEP_DIR: dest }) });
+            { encoding: 'utf8', env: Object.assign({}, process.env, { SIMINI_CEP_DIR: dest }) });
         const probe = path.join(ROOT, 'extension', 'client', '._probe.txt');   // comme macOS sur un disque exFAT
         fs.writeFileSync(probe, 'x');
         try {
@@ -125,17 +125,17 @@ module.exports = function (test) {
             assert.strictEqual(r.status, 0, r.stderr + r.stdout);
             assert.ok(!fs.lstatSync(target).isSymbolicLink() && fs.statSync(target).isDirectory(), 'vrai dossier');
             assert.ok(fs.existsSync(path.join(target, 'CSXS', 'manifest.xml')));
-            assert.ok(fs.existsSync(path.join(target, 'host', 'siming.jsx')));
-            assert.ok(fs.existsSync(path.join(target, '.siming-dev')));
+            assert.ok(fs.existsSync(path.join(target, 'host', 'simini.jsx')));
+            assert.ok(fs.existsSync(path.join(target, '.simini-dev')));
             assert.ok(!fs.existsSync(path.join(target, 'client', '._probe.txt')), '« ._ » non copié');
             assert.ok(/SIMING \d+\.\d+\.\d+ copié/.test(r.stdout));
             r = run();
             assert.strictEqual(r.status, 0, 'copie marquée remplacée : ' + r.stdout);
-            fs.unlinkSync(path.join(target, '.siming-dev'));
+            fs.unlinkSync(path.join(target, '.simini-dev'));
             r = run();
             assert.notStrictEqual(r.status, 0, 'SIMING venu d\'ailleurs : rien n\'est fait');
             assert.ok(fs.existsSync(path.join(target, 'CSXS', 'manifest.xml')), 'laissé intact');
-            fs.writeFileSync(path.join(target, '.siming-dev'), '');
+            fs.writeFileSync(path.join(target, '.simini-dev'), '');
             r = run(['--link']);
             assert.strictEqual(r.status, 0, r.stdout);
             assert.strictEqual(fs.readlinkSync(target), path.join(ROOT, 'extension'));

@@ -4,10 +4,10 @@ Gratuit. Une seule chose à faire, pour installer comme pour mettre à jour.
 
 ## 1. Récupérer l'installeur (une seule fois)
 
-Sur la page des versions de SIMING : https://github.com/NomiSs-S/siming/releases, télécharge :
+Sur la page des versions de SIMING : https://github.com/NomiSs-S/simi-ni/releases, télécharge :
 
-- **Windows** : `SIMING-Installer-Windows.bat`
-- **macOS** : `SIMING-Installer-macOS.zip`, puis double-clique dessus pour obtenir `SIMING-Installer.command`
+- **Windows** : `Simi-ni-Installer-Windows.bat`
+- **macOS** : `Simi-ni-Installer-macOS.zip`, puis double-clique dessus pour obtenir `Simi-ni-Installer.command`
 
 Range-le où tu veux (Bureau, Documents) : tu le réutiliseras à chaque mise à jour.
 
@@ -24,8 +24,8 @@ Range-le où tu veux (Bureau, Documents) : tu le réutiliseras à chaque mise à
 L'installeur vient d'Internet et n'est pas signé, le système te prévient la première fois :
 
 - **Windows** : « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
-- **macOS 14 (Sonoma) et avant** : clic droit sur `SIMING-Installer.command` → **Ouvrir** → **Ouvrir**.
-- **macOS 15 (Sequoia) et après** : le clic droit ne suffit plus. Double-clique sur `SIMING-Installer.command` (macOS refuse de l'ouvrir), puis va dans **Réglages Système › Confidentialité et sécurité**, descends jusqu'au message sur `SIMING-Installer.command` et clique sur **Ouvrir quand même** (ton mot de passe de session peut être demandé). Relance ensuite l'installeur.
+- **macOS 14 (Sonoma) et avant** : clic droit sur `Simi-ni-Installer.command` → **Ouvrir** → **Ouvrir**.
+- **macOS 15 (Sequoia) et après** : le clic droit ne suffit plus. Double-clique sur `Simi-ni-Installer.command` (macOS refuse de l'ouvrir), puis va dans **Réglages Système › Confidentialité et sécurité**, descends jusqu'au message sur `Simi-ni-Installer.command` et clique sur **Ouvrir quand même** (ton mot de passe de session peut être demandé). Relance ensuite l'installeur.
 
 ## Une préférence à cocher (Boîte à outils)
 
@@ -52,11 +52,11 @@ Bon à savoir :
 - Pour qu'il voie une frame (`capture_frame`), coche la même préférence que pour Copier la
   frame (ci-dessus).
 - Ouvre After Effects **avant** Claude Code. Sinon, dans Claude Code : `/mcp`, puis reconnecte
-  « siming ».
+  « simini ».
 - L'onglet Claude dit « Service introuvable » : redémarre After Effects. « Port déjà pris » :
   **Changer de port**, puis recolle la commande.
-- Nouveau jeton, nouveau port, ou Claude Code connaît déjà « siming » : lance d'abord
-  `claude mcp remove --scope user siming`, puis la nouvelle commande.
+- Nouveau jeton, nouveau port, ou Claude Code connaît déjà « simini » : lance d'abord
+  `claude mcp remove --scope user simini`, puis la nouvelle commande.
 
 ## Revenir à une version précédente
 

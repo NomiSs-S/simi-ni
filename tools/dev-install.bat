@@ -10,11 +10,11 @@ set "DEST=%APPDATA%\Adobe\CEP\extensions"
 if not exist "%DEST%" mkdir "%DEST%"
 rem Copie signee posee par l'installeur (META-INF absent du depot, donc jamais vu a travers
 rem la jonction) : supprimee. Sinon une jonction : rmdir sans /s ne retire que le lien.
-if exist "%DEST%\com.siming\META-INF\signatures.xml" rmdir /s /q "%DEST%\com.siming"
-if exist "%DEST%\com.siming" rmdir "%DEST%\com.siming"
-mklink /J "%DEST%\com.siming" "%CD%\extension" || goto :error
+if exist "%DEST%\com.simini\META-INF\signatures.xml" rmdir /s /q "%DEST%\com.simini"
+if exist "%DEST%\com.simini" rmdir "%DEST%\com.simini"
+mklink /J "%DEST%\com.simini" "%CD%\extension" || goto :error
 echo.
-echo SIMING relie : %DEST%\com.siming
+echo SIMING relie : %DEST%\com.simini
 echo Relance After Effects, puis Fenetre ^> Extensions ^> SIMING.
 pause
 exit /b 0

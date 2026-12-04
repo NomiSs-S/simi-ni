@@ -2,7 +2,7 @@
  * SIMING : pont entre le panneau et le cœur hôte ExtendScript.
  * Seul fichier qui appelle evalScript : à réécrire (même API) pour un passage à UXP.
  *
- *   const bridge = SIMING.createBridge((script, cb) => cs.evalScript(script, cb));
+ *   const bridge = SIMINI.createBridge((script, cb) => cs.evalScript(script, cb));
  *   bridge.call('unparent', 'detach', { compId, targetId, ids }).then((state) => …);
  *
  * Aller : arguments en JSON puis encodeURIComponent (aucun texte brut dans le script).
@@ -11,13 +11,13 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
 
-    SIMING.createBridge = function (evalScript) {
+    SIMINI.createBridge = function (evalScript) {
         return {
             call(toolId, fnName, args) {
                 const encoded = encodeURIComponent(JSON.stringify(args || {}));
-                const script = 'SIMING.call(' + JSON.stringify(String(toolId)) + ',' +
+                const script = 'SIMINI.call(' + JSON.stringify(String(toolId)) + ',' +
                     JSON.stringify(String(fnName)) + ',"' + encoded + '")';
                 return new Promise((resolve, reject) => {
                     evalScript(script, (result) => {

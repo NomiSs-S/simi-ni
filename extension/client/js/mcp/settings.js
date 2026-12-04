@@ -3,9 +3,9 @@
  * commande à coller une fois dans un terminal, nouveau jeton, autre port ; onglet Claude :
  * chemin de Claude Code, modèle, Tester (si js/claude/cli.js est chargé).
  *
- *   SIMING.mcp.settingsPane(pane, { status, env }) -> { refresh() }
+ *   SIMINI.mcp.settingsPane(pane, { status, env }) -> { refresh() }
  *
- * env : accès aux réglages et au service, construit par SIMING.mcp.hubEnv(cs) :
+ * env : accès aux réglages et au service, construit par SIMINI.mcp.hubEnv(cs) :
  *   { fs, path, crypto, file, userData, on(type, fn(data)), emit(type, data), openService(),
  *     spawn, execFile, platform, procEnv, openUrl(url) }   (les derniers : onglet Claude)
  * null hors After Effects (ou sans Node) : le volet l'explique.
@@ -13,15 +13,15 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const mcp = SIMING.mcp;
+    const SIMINI = global.SIMINI;
+    const mcp = SIMINI.mcp;
 
     /** Attentes (ms) : réponse du service, puis son premier état une fois lancé par le hub. */
     mcp.TIMING = { answer: 1500, start: 5000 };
 
     /** Accès du hub aux réglages et au service (Node du panneau + CSInterface), ou null. */
     mcp.hubEnv = function (cs) {
-        const req = SIMING.nodeRequire();
+        const req = SIMINI.nodeRequire();
         if (!cs || !req) return null;
         try {
             const path = req('path');
@@ -76,7 +76,7 @@
     mcp.serviceState = function (cfg, service) {
         if (!cfg.enabled) return { text: 'Éteint : Claude Code ne peut pas agir dans After Effects.', level: 'info' };
         if (service && service.running && service.port === cfg.port) {
-            const calls = service.calls ? ' · ' + SIMING.plural(service.calls, 'appel', 'appels') : '';
+            const calls = service.calls ? ' · ' + SIMINI.plural(service.calls, 'appel', 'appels') : '';
             return { text: 'Actif sur cet ordinateur, port ' + service.port + calls, level: 'ok' };
         }
         if (service && service.error) return { text: service.error, level: 'error' };
@@ -85,7 +85,7 @@
     };
 
     mcp.settingsPane = function (pane, { status, env }) {
-        const ui = SIMING.ui;
+        const ui = SIMINI.ui;
         const h = ui.h;
         const doc = pane.ownerDocument;
         pane.append(ui.sectionTitle('Claude Code'));
@@ -113,7 +113,7 @@
             command, copyBtn,
             h('div', { class: 's-hint', text: 'Déjà relié avec un autre jeton ou un autre port : lance d\'abord « ' + mcp.removeCommand() + ' ».' }),
             h('div', { class: 's-settings-actions' }, tokenBtn),
-            h('div', { class: 's-hint', text: 'Lance After Effects avant Claude Code ; sinon, dans Claude Code : /mcp, puis reconnecte « siming ».' }));
+            h('div', { class: 's-hint', text: 'Lance After Effects avant Claude Code ; sinon, dans Claude Code : /mcp, puis reconnecte « simini ».' }));
 
         pane.append(
             h('div', { class: 's-hint', text: 'Laisse Claude Code (l\'assistant de code d\'Anthropic) lire le projet et agir dans After Effects, comme un script.' }),
@@ -121,17 +121,17 @@
             h('div', { class: 's-hint', text: 'Claude peut tout modifier dans le projet ouvert : garde un œil sur ce qu\'il fait. Chacune de ses actions s\'annule d\'un Ctrl+Z (Cmd+Z). Le service n\'écoute que cet ordinateur et exige le jeton.' }));
 
         // --- Onglet Claude : où trouver Claude Code, quel modèle ---------------------------
-        const cc = SIMING.claude;
+        const cc = SIMINI.claude;
         if (cc && cc.findClaude && env.execFile) {
             const pathField = ui.textField({
                 role: 'claude-path', label: 'Chemin de Claude Code', placeholder: 'Automatique',
-                value: SIMING.settings.get(cc.SETTINGS.path, ''),
-                onCommit: (v) => { SIMING.settings.set(cc.SETTINGS.path, v.trim()); status.set(v.trim() ? 'Chemin de Claude Code enregistré' : 'Claude Code cherché automatiquement', 'ok'); },
+                value: SIMINI.settings.get(cc.SETTINGS.path, ''),
+                onCommit: (v) => { SIMINI.settings.set(cc.SETTINGS.path, v.trim()); status.set(v.trim() ? 'Chemin de Claude Code enregistré' : 'Claude Code cherché automatiquement', 'ok'); },
             });
             const modelField = ui.textField({
                 role: 'claude-model', label: 'Modèle', placeholder: 'Celui du compte',
-                value: SIMING.settings.get(cc.SETTINGS.model, ''),
-                onCommit: (v) => { SIMING.settings.set(cc.SETTINGS.model, v.trim()); status.set(v.trim() ? 'Modèle : ' + v.trim() : 'Modèle du compte', 'ok'); },
+                value: SIMINI.settings.get(cc.SETTINGS.model, ''),
+                onCommit: (v) => { SIMINI.settings.set(cc.SETTINGS.model, v.trim()); status.set(v.trim() ? 'Modèle : ' + v.trim() : 'Modèle du compte', 'ok'); },
             });
             const testBtn = ui.button({ label: 'Tester', role: 'claude-test', onClick: testClaude });
             pane.append(ui.sectionTitle('Onglet Claude'),
@@ -140,11 +140,11 @@
         }
 
         async function testClaude() {
-            const cc2 = SIMING.claude;
+            const cc2 = SIMINI.claude;
             status.set('Recherche de Claude Code…', 'info');
             try {
                 const file = await cc2.findClaude({ fs: env.fs, execFile: env.execFile, platform: env.platform, env: env.procEnv,
-                    configured: SIMING.settings.get(cc2.SETTINGS.path, '') });
+                    configured: SIMINI.settings.get(cc2.SETTINGS.path, '') });
                 if (!file) { status.set('Claude Code introuvable : installe-le, ou indique son chemin', 'error'); return; }
                 const v = await cc2.versionOf({ execFile: env.execFile, file });
                 status.set('Claude Code ' + v + ' (' + file + ')', 'ok');

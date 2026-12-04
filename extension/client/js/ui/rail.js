@@ -5,8 +5,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
     const SLOT = 46;   // bouton 44 + espacement 2
 

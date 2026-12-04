@@ -4,8 +4,8 @@
  * calque texte). Les styles de calque ne sont pas lus : After les importe, l'hôte les recopie.
  * Ni navigateur ni Node : testé tel quel, sans After Effects.
  *
- *   SIMING.psd.read(buffer)             -> { width, height, layers }
- *   SIMING.psd.descriptor(buffer, off)  -> { value, end }   descripteur Photoshop en JSON
+ *   SIMINI.psd.read(buffer)             -> { width, height, layers }
+ *   SIMINI.psd.descriptor(buffer, off)  -> { value, end }   descripteur Photoshop en JSON
  *
  * buffer : ArrayBuffer, Uint8Array ou Buffer Node. Seul le PSD (version 1) est lu : un PSB lève
  * une erreur.
@@ -33,7 +33,7 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
     const HEADER_SIZE = 26;
     const PATH_RECORD_SIZE = 26;
     const FIXED_ONE = 1 << 24;       // virgule fixe 8.24 des tracés
@@ -358,6 +358,6 @@
         return { width, height, layers };
     }
 
-    SIMING.psd = Object.assign(SIMING.psd || {}, { read, descriptor });
-    if (typeof module !== 'undefined' && module.exports) module.exports = SIMING.psd;
+    SIMINI.psd = Object.assign(SIMINI.psd || {}, { read, descriptor });
+    if (typeof module !== 'undefined' && module.exports) module.exports = SIMINI.psd;
 })(typeof window !== 'undefined' ? window : globalThis);

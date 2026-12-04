@@ -4,7 +4,7 @@ const assert = require('assert');
 const { loadHost, makeDom, hostEvalScript, app } = require('./helpers');
 const { FakeComp } = require('./fake-ae');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/animations.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/animations.js'];
 
 async function setup() {
     const comp = new FakeComp(500, 'Anim');
@@ -14,12 +14,12 @@ async function setup() {
     const F = comp.addLayer('Forme', { kind: 'shape' });
     const { sandbox, S } = loadHost();
     const win = makeDom(SCRIPTS);
-    const bridge = win.SIMING.createBridge(hostEvalScript(sandbox));
+    const bridge = win.SIMINI.createBridge(hostEvalScript(sandbox));
     // espion : ce que la vue demande à l'hôte
     const calls = [];
     const call = bridge.call;
     bridge.call = (tool, fn, args) => { calls.push({ tool, fn, args }); return call(tool, fn, args); };
-    const status = win.SIMING.ui.statusLine();
+    const status = win.SIMINI.ui.statusLine();
     const section = win.document.createElement('section');
     section.className = 's-view';
     section.tabIndex = -1;
@@ -27,10 +27,10 @@ async function setup() {
     view.className = 's-view-body';
     section.append(view);
     win.document.body.append(section, status);
-    const keys = win.SIMING.keys;
+    const keys = win.SIMINI.keys;
     keys.attach(win.document);
-    const api = win.SIMING.toolDefs.animations.mount(view, {
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys,
+    const api = win.SIMINI.toolDefs.animations.mount(view, {
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys,
         meta: { id: 'animations', name: 'Animations', icon: 'ressort', version: '0.1.0' },
     });
     await api.ready;

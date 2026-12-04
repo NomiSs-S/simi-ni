@@ -28,7 +28,7 @@
  */
 (function () {
 
-    var S  = $.global.SIMING;
+    var S  = $.global.SIMINI;
     var ae = S.ae;
     var G  = S.geom;
 
@@ -294,7 +294,7 @@
         }
     }
 
-    var commandId = ae.commandId;          // partagés dans SIMING.ae (siming.jsx)
+    var commandId = ae.commandId;          // partagés dans SIMINI.ae (simini.jsx)
     var deselectLayers = ae.deselectLayers;
 
     // Noms de menus : anglais, français (libellé complet ou du sous-menu). Aucun identifiant numérique

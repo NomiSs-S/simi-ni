@@ -3,11 +3,11 @@
 const assert = require('assert');
 const { makeDom } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js'];
 
 function setup() {
     const win = makeDom(SCRIPTS);
-    return { win, ui: win.SIMING.ui, doc: win.document };
+    return { win, ui: win.SIMINI.ui, doc: win.document };
 }
 
 module.exports = function (test) {

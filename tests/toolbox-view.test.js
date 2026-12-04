@@ -7,7 +7,7 @@ const path = require('path');
 const { loadHost, makeDom, hostEvalScript, app } = require('./helpers');
 const { FakeComp, FakeFile, FakeFolder, FootageItem, FileSource } = require('./fake-ae');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/psd/reader.js', 'js/psd/shapes.js', 'js/psd/settings.js', 'js/psd/batch.js', 'js/keys.js', 'tools/toolbox.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/psd/reader.js', 'js/psd/shapes.js', 'js/psd/settings.js', 'js/psd/batch.js', 'js/keys.js', 'tools/toolbox.js'];
 
 /** Comp « Rig » active (1920 × 1080) : A, B, C (100 × 100) en [100, 100], [500, 300], [900, 900]. */
 function rig() {
@@ -33,8 +33,8 @@ async function setup(opts) {
     const win = makeDom(SCRIPTS);
     if (opts.node || opts.modules) win.cep_node = { require: (name) => (name === 'child_process' && opts.node) || (opts.modules && opts.modules[name]) || null };
     const counter = { calls: 0 };
-    const bridge = win.SIMING.createBridge(hostEvalScript(sandbox, counter));
-    const status = win.SIMING.ui.statusLine();
+    const bridge = win.SIMINI.createBridge(hostEvalScript(sandbox, counter));
+    const status = win.SIMINI.ui.statusLine();
     const said = [];   // tous les messages de statut
     const setStatus = status.set;
     status.set = (message, level) => { said.push(message); setStatus(message, level); };
@@ -53,10 +53,10 @@ async function setup(opts) {
     view.className = 's-view-body';
     section.append(view);
     win.document.body.append(section, status);
-    const keys = win.SIMING.keys;
+    const keys = win.SIMINI.keys;
     keys.attach(win.document);
-    const api = win.SIMING.toolDefs.toolbox.mount(view, {
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys, openSettings: opts.openSettings,
+    const api = win.SIMINI.toolDefs.toolbox.mount(view, {
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys, openSettings: opts.openSettings,
         meta: { id: 'toolbox', name: 'Boîte à outils', icon: 'boite', version: '1.0.0' },
     });
     await api.ready;
@@ -95,12 +95,12 @@ module.exports = function (test) {
     test('vue boîte à outils : séquencer avec le mode et l\'écart choisis (mémorisés), Entrée rejoue', async () => {
         const t = await setup({ prepare: (s) => s.comp.select(s.A, s.B, s.C) });
         await t.click(t.$$('[data-role=seq-mode] .s-seg-btn')[1]);   // Inverse
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolbox.mode'), 'reverse');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolbox.mode'), 'reverse');
         t.$('[data-role=seq-gap]').dispatchEvent(new t.win.WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolbox.gap'), '3');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolbox.gap'), '3');
         assert.deepEqual(t.$$('[data-role=seq-mode] .s-seg-btn').map((b) => b.getAttribute('aria-label')), ['Cascade', 'Inverse', 'Aléatoire'], 'pictos seuls, nom pour les lecteurs d\'écran');
         assert.deepEqual(t.$$('[data-role=seq-mode] .s-seg-btn').map((b) => b.getAttribute('data-icon')), ['seqCascade', 'seqReverse', 'seqRandom']);
-        assert.strictEqual(t.$('[data-role=sequence] svg path').getAttribute('d'), t.win.SIMING.ICONS.seqReverse[0].path, 'le bouton montre le mode choisi');
+        assert.strictEqual(t.$('[data-role=sequence] svg path').getAttribute('d'), t.win.SIMINI.ICONS.seqReverse[0].path, 'le bouton montre le mode choisi');
         assert.strictEqual(t.$('[data-role=seq-layers]'), null, 'un seul bouton : plus de Calques / Keyframes');
         await t.click(t.$('[data-role=sequence]'));
         assert.strictEqual(t.status.text, '3 calques séquencés en ordre inverse, écart 3 images · Ctrl+Z pour annuler');
@@ -141,7 +141,7 @@ module.exports = function (test) {
         await b.click(b.$('[data-role=frame]'));
         assert.strictEqual(b.status.level, 'warn');
         assert.ok(/Autoriser les scripts à écrire des fichiers/.test(b.status.text));
-        fs.rmSync(path.join(os.tmpdir(), 'siming-fake-ae'), { recursive: true, force: true });
+        fs.rmSync(path.join(os.tmpdir(), 'simini-fake-ae'), { recursive: true, force: true });
     });
 
     test('vue boîte à outils : format, comp relue quand le pointeur entre dans la vue', async () => {
@@ -169,24 +169,24 @@ module.exports = function (test) {
     test('vue boîte à outils : couleur du fond choisie (mémorisée) puis Alt + clic = couleur de la comp ; null relié', async () => {
         const t = await setup({ prepare: (s) => s.comp.select(s.A, s.B) });
         await t.click(t.$('[data-role=bg-color]'));
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolbox.bgColor'), '#336699');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolbox.bgColor'), '#336699');
         assert.ok(!t.$('[data-role=bg-color]').classList.contains('is-auto'));
         assert.ok(/#336699/.test(t.$('[data-role=bg-color]').title));
         await t.click(t.$('[data-role=background]'));
         assert.ok(/Fond #336699 ajouté/.test(t.status.text), t.status.text);
         await t.click(t.$('[data-role=bg-color]'), { altKey: true });
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolbox.bgColor'), '');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolbox.bgColor'), '');
         assert.ok(t.$('[data-role=bg-color]').classList.contains('is-auto'));
         t.s.comp.select(t.s.A, t.s.B);
         await t.click(t.$('[data-role=null]'));
         assert.strictEqual(t.status.text, 'Null « Contrôle » relié à 2 calques · Ctrl+Z pour annuler');
         t.sandbox.pickedColor = -1;                                  // sélecteur annulé : rien ne change
         await t.click(t.$('[data-role=bg-color]'));
-        assert.strictEqual(t.win.localStorage.getItem('siming.toolbox.bgColor'), '');
+        assert.strictEqual(t.win.localStorage.getItem('simini.toolbox.bgColor'), '');
     });
 
     test('vue boîte à outils : exporter la frame à côté du projet, Alt = la montrer (Node, code de sortie 1 accepté ; sinon l\'hôte)', async () => {
-        const dir = path.join(os.tmpdir(), 'siming-fake-projet-vue');
+        const dir = path.join(os.tmpdir(), 'simini-fake-projet-vue');
         const runs = [];
         const node = { execFile: (file, args, opts, cb) => { runs.push({ file, args }); setTimeout(() => cb(Object.assign(new Error('exit 1'), { code: 1 }), '', ''), 0); } };
         const t = await setup({ node, prepare: (s) => { s.comp.time = 0.4; } });
@@ -208,7 +208,7 @@ module.exports = function (test) {
         assert.strictEqual(h.status.level, 'ok', h.status.text);
         assert.ok(h.sandbox.system.calls.some((c) => c.startsWith('explorer.exe /select, ')), h.sandbox.system.calls.join(' | '));
         fs.rmSync(dir, { recursive: true, force: true });
-        fs.rmSync(path.join(os.tmpdir(), 'siming-fake-ae'), { recursive: true, force: true });
+        fs.rmSync(path.join(os.tmpdir(), 'simini-fake-ae'), { recursive: true, force: true });
     });
 
     test('vue boîte à outils : Alt + clic sur Afficher la source = fichier dans l\'Explorateur ; clic = panneau Projet', async () => {
@@ -274,7 +274,7 @@ module.exports = function (test) {
 
     /** Dossier réel PROJ/02_RESSOURCES/02_ASSET/{1.psd, 2.psd} + projet ; 2.psd est déjà un métrage du projet. */
     function psdTree() {
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-'));
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-'));
         const asset = path.join(root, 'PROJ', '02_RESSOURCES', '02_ASSET');
         const projet = path.join(root, 'PROJ', '03_PROJET');
         fs.mkdirSync(asset, { recursive: true });
@@ -291,9 +291,9 @@ module.exports = function (test) {
     function fakePsd(win, failOn) {
         const reads = [];
         const fsx = { readFile: (p, cb) => { reads.push(p); setTimeout(() => cb(null, Buffer.from(p)), 0); } };
-        win.SIMING.psd.read = (buf) => { if (failOn && String(buf) === failOn) throw new Error('PSD tronqué'); return { file: String(buf) }; };
-        win.SIMING.psd.shapes = (doc) => [{ from: doc.file }];
-        win.SIMING.psd.texts = (doc) => [{ name: 'T:' + path.basename(doc.file), nth: 0 }];
+        win.SIMINI.psd.read = (buf) => { if (failOn && String(buf) === failOn) throw new Error('PSD tronqué'); return { file: String(buf) }; };
+        win.SIMINI.psd.shapes = (doc) => [{ from: doc.file }];
+        win.SIMINI.psd.texts = (doc) => [{ name: 'T:' + path.basename(doc.file), nth: 0 }];
         return { fsx, reads };
     }
 
@@ -304,18 +304,18 @@ module.exports = function (test) {
             const t = await setup({ modules: holder, batch: { imported: [{ name: '1', compId: 1 }, { name: '2', compId: 2 }], status: { text: '2 PSD importés · Ctrl+Z pour annuler', level: 'ok' } } });
             const psd = fakePsd(t.win);
             holder.fs = psd.fsx;
-            t.win.localStorage.setItem('siming.labels.rules', JSON.stringify({ words: [], types: { shape: 5 } }));
+            t.win.localStorage.setItem('simini.labels.rules', JSON.stringify({ words: [], types: { shape: 5 } }));
             const sectionsBefore = t.$$('.s-stack').length;
             assert.ok(t.$('[data-role=layers-section] [data-role=psd-import]'), 'bouton dans la section Calques');
             assert.strictEqual(t.$('[data-role=psd-import] .s-action-label').textContent, 'Importer les PSD');
-            assert.strictEqual(t.$('[data-role=psd-import] svg path').getAttribute('d'), t.win.SIMING.ICONS.importer[0].path);
+            assert.strictEqual(t.$('[data-role=psd-import] svg path').getAttribute('d'), t.win.SIMINI.ICONS.importer[0].path);
             await t.click(t.$('[data-role=psd-import]'));
             assert.ok(t.$('[data-role=psd-pane]'));
             assert.ok(t.$$('.s-stack').filter((e) => e.getAttribute('data-role') !== 'psd-pane').every((e) => e.hidden), 'le contenu de la boîte est caché');
             // carte du dossier : son nom en titre, chemin complet en infobulle ; un clic la change
             assert.strictEqual(t.$('[data-role=psd-folder] .s-card-title').textContent, path.basename(tree.asset));
             assert.ok(t.$('[data-role=psd-folder]').title.startsWith(tree.asset + '\n'));
-            assert.strictEqual(t.$('[data-role=psd-folder] .s-card-icon svg path').getAttribute('d'), t.win.SIMING.ICONS.dossier[0].path);
+            assert.strictEqual(t.$('[data-role=psd-folder] .s-card-icon svg path').getAttribute('d'), t.win.SIMINI.ICONS.dossier[0].path);
             assert.deepEqual(t.$$('[data-role=psd-list] .s-check-row:not(.is-all)').map((r) => r.querySelector('.s-row-name').textContent), ['1.psd', '2.psd']);
             assert.deepEqual(t.$$('[data-role=psd-list] .s-check-row:not(.is-all) input').map((i) => i.checked), [true, false]);
             assert.strictEqual(t.$$('[data-role=psd-list] .s-check-row:not(.is-all)')[1].querySelector('.s-pill').textContent, 'déjà importé');
@@ -363,7 +363,7 @@ module.exports = function (test) {
             await t.click(t.$('[data-role=psd-import]'));
             await t.click(t.$('[data-role=primary]'));
             assert.strictEqual(t.batches[0].rules, null);
-            t.win.localStorage.setItem('siming.labels.rules', '{pas du json');
+            t.win.localStorage.setItem('simini.labels.rules', '{pas du json');
             await t.click(t.$('[data-role=psd-import]'));
             await t.click(t.$('[data-role=primary]'));
             assert.strictEqual(t.batches[1].rules, null);
@@ -451,7 +451,7 @@ module.exports = function (test) {
 
     test('vue boîte à outils : clic sur la carte du dossier relance la liste sur le dossier choisi ; annulé, rien ne change', async () => {
         const tree = psdTree();
-        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-b-'));
+        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-b-'));
         try {
             for (const n of ['b.psd', 'a.psd', 'x.txt']) fs.writeFileSync(path.join(other, n), 'x');
             const t = await setup();
@@ -471,7 +471,7 @@ module.exports = function (test) {
 
     test('vue boîte à outils : la fenêtre de dossier de CEP (Explorateur) passe avant celle d\'After, ouverte sur le dossier courant', async () => {
         const tree = psdTree();
-        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-c-'));
+        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-c-'));
         try {
             fs.writeFileSync(path.join(other, 'z.psd'), 'x');
             const t = await setup();
@@ -584,9 +584,9 @@ module.exports = function (test) {
             const t = await setup({ modules: holder });
             const psd = fakePsd(t.win);
             holder.fs = psd.fsx;
-            t.win.localStorage.setItem('siming.psd.bin', 'Import/PSD');
-            t.win.localStorage.setItem('siming.psd.step.anchors', '0');
-            t.win.localStorage.setItem('siming.psd.step.crop', '0');
+            t.win.localStorage.setItem('simini.psd.bin', 'Import/PSD');
+            t.win.localStorage.setItem('simini.psd.step.anchors', '0');
+            t.win.localStorage.setItem('simini.psd.step.crop', '0');
             await t.click(t.$('[data-role=psd-import]'));
             await t.click(t.$('[data-role=check-all] input'));
             await t.click(t.$('[data-role=primary]'));
@@ -614,7 +614,7 @@ module.exports = function (test) {
         const tree = psdTree();
         try {
             const t = await setup();   // aucun module Node
-            t.win.localStorage.setItem('siming.psd.step.shapes', '0');
+            t.win.localStorage.setItem('simini.psd.step.shapes', '0');
             await t.click(t.$('[data-role=psd-import]'));
             await t.click(t.$('[data-role=primary]'));
             assert.strictEqual(t.batches.length, 1);
@@ -631,11 +631,11 @@ module.exports = function (test) {
             fs.mkdirSync(autre, { recursive: true });
             for (const n of ['z.psd', 'y.psd']) fs.writeFileSync(path.join(autre, n), 'x');
             const t = await setup();
-            t.win.localStorage.setItem('siming.psd.sourcePath', 'Mes/PSD');
+            t.win.localStorage.setItem('simini.psd.sourcePath', 'Mes/PSD');
             await t.click(t.$('[data-role=psd-import]'));
             assert.deepEqual(t.lists[0], { sourcePath: 'Mes/PSD' });
             assert.strictEqual(t.$('[data-role=psd-folder]').classList.contains('is-empty'), true, 'introuvable : carte vide');
-            t.win.localStorage.setItem('siming.psd.sourcePath', '02_RESSOURCES/Autre');
+            t.win.localStorage.setItem('simini.psd.sourcePath', '02_RESSOURCES/Autre');
             t.view.closest('.s-view').dispatchEvent(new t.win.Event('pointerenter'));
             await t.api.idle();
             assert.deepEqual(t.lists[1], { sourcePath: '02_RESSOURCES/Autre' });
@@ -648,14 +648,14 @@ module.exports = function (test) {
 
     test('vue boîte à outils : un dossier choisi à la main n\'est pas remplacé quand le réglage change', async () => {
         const tree = psdTree();
-        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-d-'));
+        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-d-'));
         try {
             fs.writeFileSync(path.join(other, 'm.psd'), 'x');
             const t = await setup();
             await t.click(t.$('[data-role=psd-import]'));
             FakeFolder.selectResult = new FakeFolder(other);
             await t.click(t.$('[data-role=psd-folder]'));
-            t.win.localStorage.setItem('siming.psd.sourcePath', 'Ailleurs');
+            t.win.localStorage.setItem('simini.psd.sourcePath', 'Ailleurs');
             t.view.closest('.s-view').dispatchEvent(new t.win.Event('pointerenter'));
             await t.api.idle();
             assert.deepEqual(t.$$('[data-role=psd-list] .s-check-row:not(.is-all) .s-row-name').map((e) => e.textContent), ['m.psd']);
@@ -681,7 +681,7 @@ module.exports = function (test) {
 
     test('vue boîte à outils : I3, le dossier trouvé automatiquement n\'est pas gardé (un autre projet ouvert = sa propre liste) ; un dossier choisi à la main l\'est', async () => {
         const tree = psdTree();
-        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-e-'));
+        const other = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-e-'));
         try {
             fs.writeFileSync(path.join(other, 'm.psd'), 'x');
             const t = await setup();
@@ -710,10 +710,10 @@ module.exports = function (test) {
         await unsaved.click(unsaved.$('[data-role=psd-import]'));
         assert.strictEqual(subtitle(unsaved), 'Projet non enregistré');
         const tree = psdTree();
-        const gone = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-vue-psd-f-'));
+        const gone = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-vue-psd-f-'));
         try {
             const t = await setup();
-            t.win.localStorage.setItem('siming.psd.sourcePath', 'Mes/PSD');
+            t.win.localStorage.setItem('simini.psd.sourcePath', 'Mes/PSD');
             await t.click(t.$('[data-role=psd-import]'));
             assert.strictEqual(subtitle(t), 'Mes/PSD introuvable depuis le projet', 'le réglage, pas « 02_ASSET »');
             const found = await setup();
@@ -752,7 +752,7 @@ module.exports = function (test) {
             assert.ok(gear);
             assert.strictEqual(gear.title, 'Réglages de l\'import');
             assert.strictEqual(gear.getAttribute('aria-label'), 'Réglages de l\'import');
-            assert.strictEqual(gear.querySelector('svg path').getAttribute('d'), t.win.SIMING.ICONS.reglages[0].path);
+            assert.strictEqual(gear.querySelector('svg path').getAttribute('d'), t.win.SIMINI.ICONS.reglages[0].path);
             assert.ok(gear.classList.contains('s-icon-btn'), 'cible de 32 px');
             await t.click(gear);
             assert.deepEqual(opened, ['psd']);

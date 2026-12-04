@@ -1,21 +1,21 @@
 /*
  * SIMING : hub (panneau principal). Rail, une vue par outil, Réglages, statut commun,
- * raccourcis clavier (registre SIMING.keys : « Afficher <outil> » = chiffre de sa place).
- *   SIMING.startHub({ root, list, bridge, openExtension, claude }) -> hub
- *   claude : accès du hub au service Claude Code (SIMING.mcp.hubEnv), null hors After Effects.
+ * raccourcis clavier (registre SIMINI.keys : « Afficher <outil> » = chiffre de sa place).
+ *   SIMINI.startHub({ root, list, bridge, openExtension, claude }) -> hub
+ *   claude : accès du hub au service Claude Code (SIMINI.mcp.hubEnv), null hors After Effects.
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
     const SETTINGS = '__settings';
     const SEARCH_FROM = 7;   // champ de recherche des outils à partir de ce nombre d'outils
 
     /** Outils dans l'ordre choisi (réglage « toolOrder » : ids séparés par des virgules).
      *  Ids inconnus ignorés ; outils absents du réglage à la fin, dans l'ordre de tools.json. */
-    SIMING.orderTools = function (tools, order) {
+    SIMINI.orderTools = function (tools, order) {
         const out = [];
         for (const id of String(order || '').split(',')) {
             const t = tools.find((x) => x.id === id.trim());
@@ -29,11 +29,11 @@
     const parseIds = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
     /** Texte sans accents ni majuscules, pour les recherches. */
-    SIMING.fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    SIMINI.fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
     /** Monte un outil dans `view` (en-tête + corps). Renvoie l'API du montage ou null. */
-    SIMING.mountTool = function (view, meta, ctx, opts) {
-        const def = SIMING.toolDefs[meta.id];
+    SIMINI.mountTool = function (view, meta, ctx, opts) {
+        const def = SIMINI.toolDefs[meta.id];
         if (!def) {
             view.append(h('div', { class: 's-error', text: 'Outil « ' + meta.name + ' » introuvable : ' + meta.script }));
             return null;
@@ -57,11 +57,11 @@
         }
     };
 
-    SIMING.startHub = function ({ root, list, bridge, openExtension, claude }) {
-        const keys = SIMING.keys;
+    SIMINI.startHub = function ({ root, list, bridge, openExtension, claude }) {
+        const keys = SIMINI.keys;
         const doc = global.document;
-        let tools = SIMING.orderTools(list.tools, SIMING.settings.get('toolOrder', ''));
-        let hidden = parseIds(SIMING.settings.get('hiddenTools', '')).filter((id) => list.tools.some((t) => t.id === id));
+        let tools = SIMINI.orderTools(list.tools, SIMINI.settings.get('toolOrder', ''));
+        let hidden = parseIds(SIMINI.settings.get('hiddenTools', '')).filter((id) => list.tools.some((t) => t.id === id));
         if (hidden.length >= list.tools.length) hidden = [];   // jamais tout masquer
         const shown = () => tools.filter((t) => !hidden.includes(t.id));
         const status = ui.statusLine({ right: 'v' + list.version });
@@ -74,13 +74,13 @@
 
         // openSettings(onglet?) : ouvre Réglages (sur cet onglet) ; un outil l'utilise pour ses propres réglages
         // claude : accès au service Claude Code (onglet Claude), null hors After Effects
-        const ctx = { bridge, ui, status, settings: SIMING.settings, keys, claude: claude || null, openSettings: (tab) => hub.openSettings(tab) };
+        const ctx = { bridge, ui, status, settings: SIMINI.settings, keys, claude: claude || null, openSettings: (tab) => hub.openSettings(tab) };
         for (const meta of list.tools) {
             const view = h('section', { class: 's-view', 'data-tool': meta.id, tabindex: '-1', hidden: true });
             stack.append(view);
             views.set(meta.id, view);
-            mounted[meta.id] = SIMING.mountTool(view, meta, ctx, {
-                onOpenStandalone: openExtension && !meta.hubOnly ? () => openExtension('com.siming.tool.' + meta.id) : null,
+            mounted[meta.id] = SIMINI.mountTool(view, meta, ctx, {
+                onOpenStandalone: openExtension && !meta.hubOnly ? () => openExtension('com.simini.tool.' + meta.id) : null,
             });
         }
 
@@ -97,13 +97,13 @@
             if (!views.has(id) || hidden.includes(id)) id = shown().length ? shown()[0].id : SETTINGS;
             views.forEach((v, key) => { v.hidden = key !== id; });
             rail.setActive(id);
-            if (id !== SETTINGS) SIMING.settings.set('lastTool', id);
+            if (id !== SETTINGS) SIMINI.settings.set('lastTool', id);
             hub.current = id;
         }
 
         function startTool() {
-            const pref = SIMING.settings.get('startTool', 'last');
-            const id = pref === 'last' ? SIMING.settings.get('lastTool', '') : pref;
+            const pref = SIMINI.settings.get('startTool', 'last');
+            const id = pref === 'last' ? SIMINI.settings.get('lastTool', '') : pref;
             if (id && id !== SETTINGS && views.has(id) && !hidden.includes(id)) return id;
             return shown().length ? shown()[0].id : SETTINGS;
         }
@@ -137,8 +137,8 @@
         }
 
         function setOrder(ids) {
-            tools = SIMING.orderTools(list.tools, ids.join(','));
-            SIMING.settings.set('toolOrder', tools.map((t) => t.id).join(','));
+            tools = SIMINI.orderTools(list.tools, ids.join(','));
+            SIMINI.settings.set('toolOrder', tools.map((t) => t.id).join(','));
             apply();
         }
 
@@ -147,7 +147,7 @@
             if (off) next.push(id);
             if (next.length >= list.tools.length) return false;
             hidden = next;
-            SIMING.settings.set('hiddenTools', hidden.join(','));
+            SIMINI.settings.set('hiddenTools', hidden.join(','));
             apply();
             return true;
         }
@@ -175,10 +175,10 @@
      *   Claude     : laisser Claude Code agir dans After Effects (si js/mcp/settings.js est chargé).
      *  tools() / hidden() : état courant ; onOrder(ids), onHidden(id, masqué) ; onKeys() après un raccourci. */
     function buildSettings(view, { list, status, tools, hidden, onOrder, onHidden, onKeys, claude }) {
-        const keys = SIMING.keys;
+        const keys = SIMINI.keys;
         const doc = view.ownerDocument;
-        const withClaude = !!(SIMING.mcp && SIMING.mcp.settingsPane);
-        const withPsd = !!(SIMING.psdSettings && SIMING.psdSettings.pane);
+        const withClaude = !!(SIMINI.mcp && SIMINI.mcp.settingsPane);
+        const withPsd = !!(SIMINI.psdSettings && SIMINI.psdSettings.pane);
         const TABS = [{ id: 'tools', label: 'Outils' }, { id: 'keys', label: 'Raccourcis' }, { id: 'general', label: 'Général' }]
             .concat(withPsd ? [{ id: 'psd', label: 'Import PSD' }] : [])
             .concat(withClaude ? [{ id: 'claude', label: 'Claude' }] : []);
@@ -197,7 +197,7 @@
             tabs.select(TABS.findIndex((t) => t.id === id));
             if (id === 'psd' && psdPane) psdPane.refresh();   // réglages relus à chaque ouverture de l'onglet
             for (const k of Object.keys(panes)) panes[k].hidden = k !== id;
-            SIMING.settings.set('settingsTab', id);
+            SIMINI.settings.set('settingsTab', id);
         }
 
         // --- Outils : ordre, masquer, touche ------------------------------------------
@@ -214,7 +214,7 @@
             const map = keys.bindings();
             toolsTitle.counter.textContent = ts.length + (off.length ? ' · ' + off.length + ' masqué' + (off.length > 1 ? 's' : '') : '');
             toolSearch.hidden = ts.length < SEARCH_FROM;
-            const q = SIMING.fold(toolQuery.trim());
+            const q = SIMINI.fold(toolQuery.trim());
             const filtering = !toolSearch.hidden && q !== '';
             const rows = ts.map((t) => {
                 const isOff = off.includes(t.id);
@@ -238,7 +238,7 @@
                     h('span', { class: 's-order-name', text: t.name, title: t.name + ' ' + t.version }),
                     h('span', { class: 's-kbd' + (b && !isOff ? '' : ' is-empty'), 'data-role': 'tool-key', text: b && !isOff ? b.label : '' }),
                     eye);
-                row.hidden = filtering && !SIMING.fold(t.name).includes(q);
+                row.hidden = filtering && !SIMINI.fold(t.name).includes(q);
                 return row;
             });
             toolList.replaceChildren(...rows);
@@ -284,12 +284,12 @@
             const all = keys.actions();
             const groups = [keys.HUB_GROUP].concat(tools().map((t) => t.name));
             for (const a of all) if (!groups.includes(a.group)) groups.push(a.group);
-            const q = SIMING.fold(keyQuery.trim());
+            const q = SIMINI.fold(keyQuery.trim());
             const nodes = [];
             for (const g of groups) {
-                const groupHit = q && SIMING.fold(g).includes(q);
-                const acts = all.filter((a) => a.group === g && (!q || groupHit || SIMING.fold(a.label).includes(q)
-                    || (map[a.id] && SIMING.fold(map[a.id].label).includes(q))));
+                const groupHit = q && SIMINI.fold(g).includes(q);
+                const acts = all.filter((a) => a.group === g && (!q || groupHit || SIMINI.fold(a.label).includes(q)
+                    || (map[a.id] && SIMINI.fold(map[a.id].label).includes(q))));
                 if (!acts.length) continue;
                 nodes.push(h('div', { class: 's-keys-group' }, h('span', { class: 's-keys-group-name', text: g }), h('span', { class: 's-counter', text: String(acts.length) })));
                 for (const a of acts) nodes.push(keyRow(a, map[a.id]));
@@ -301,7 +301,7 @@
         // --- Général : lancement, à propos ----------------------------------------------
         const startSelect = ui.select({
             role: 'start-tool', label: 'Outil au lancement',
-            onChange: (v) => { SIMING.settings.set('startTool', v); status.set('Au lancement : ' + startSelect.options[startSelect.selectedIndex].text, 'ok'); },
+            onChange: (v) => { SIMINI.settings.set('startTool', v); status.set('Au lancement : ' + startSelect.options[startSelect.selectedIndex].text, 'ok'); },
         });
         const about = h('dl', { class: 's-about', 'data-role': 'about' },
             h('dt', { text: 'SIMING' }), h('dd', { text: list.version }),
@@ -312,21 +312,21 @@
             h('div', { class: 's-hint', text: 'Mise à jour : relance l\'installeur SIMING, il propose la dernière version.' }));
         function renderStart() {
             const off = hidden();
-            const current = SIMING.settings.get('startTool', 'last');
+            const current = SIMINI.settings.get('startTool', 'last');
             const options = [{ value: 'last', label: 'Dernier outil utilisé' }]
                 .concat(tools().filter((t) => !off.includes(t.id)).map((t) => ({ value: t.id, label: t.name })));
             startSelect.setOptions(options, options.some((o) => o.value === current) ? current : 'last');
         }
 
         // --- Import PSD : dossiers et étapes de Boîte à outils › Importer les PSD ------------
-        const psdPane = withPsd ? SIMING.psdSettings.pane(panes.psd, { status }) : null;
+        const psdPane = withPsd ? SIMINI.psdSettings.pane(panes.psd, { status }) : null;
 
         // --- Claude : service MCP pour Claude Code ---------------------------------------
-        if (withClaude) SIMING.mcp.settingsPane(panes.claude, { status, env: claude || null });
+        if (withClaude) SIMINI.mcp.settingsPane(panes.claude, { status, env: claude || null });
 
         const refresh = () => { renderTools(); renderKeys(); renderStart(); };
         refresh();
-        selectTab(SIMING.settings.get('settingsTab', 'tools'));
+        selectTab(SIMINI.settings.get('settingsTab', 'tools'));
         return { refresh, selectTab };
     }
 })(window);

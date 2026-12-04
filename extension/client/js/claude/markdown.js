@@ -3,13 +3,13 @@
  * par textContent). Paragraphes, retours à la ligne, **gras**, `code`, blocs ```…```,
  * listes « - » et « 1. ».
  *
- *   SIMING.claude.renderMarkdown(doc, texte) -> DocumentFragment
+ *   SIMINI.claude.renderMarkdown(doc, texte) -> DocumentFragment
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
-    const claude = SIMING.claude = SIMING.claude || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
+    const claude = SIMINI.claude = SIMINI.claude || {};
 
     const BULLET = /^\s*[-*•]\s+(.*)$/;
     const NUMBER = /^\s*\d+[.)]\s+(.*)$/;

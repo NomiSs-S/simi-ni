@@ -3,7 +3,7 @@
  * Faux modèle de propriétés After Effects pour les tests : propriétés, keyframes,
  * groupes, effets. Comme pour les calques, chaque accès renvoie une POIGNÉE NEUVE
  * sur un état partagé (comparer deux poignées avec === est faux, comme en ExtendScript).
- * Sous-ensemble de l'API ExtendScript utilisé par SIMING ; les règles d'AE qui
+ * Sous-ensemble de l'API ExtendScript utilisé par SIMINI ; les règles d'AE qui
  * piègent sont imitées (longueur des tableaux d'ease, setValue avec keyframes,
  * influence hors 0,1–100, dimensions séparées).
  */

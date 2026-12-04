@@ -6,8 +6,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     const HELP = {
@@ -112,7 +112,7 @@
             if (s.pending) pendingGroups = s.pending;
             const t = s.target;
             card.set(t
-                ? { title: t.name, subtitle: SIMING.plural(s.entries.length, 'enfant', 'enfants') + ' · ' + s.comp.name, empty: false, color: t.color }
+                ? { title: t.name, subtitle: SIMINI.plural(s.entries.length, 'enfant', 'enfants') + ' · ' + s.comp.name, empty: false, color: t.color }
                 : { title: 'Prendre le calque sélectionné', subtitle: 'Sélectionne un parent dans la timeline, puis clique ici', empty: true });
             banner.set(s.plan.banner);
             primary.set(s.plan.primary ? { label: s.plan.primary.label, enabled: true } : { label: 'Détacher', enabled: false });
@@ -133,7 +133,7 @@
             if (s.report && s.report.skipped && s.report.skipped.length) {
                 ui.dialog({
                     title: 'Calques ignorés',
-                    message: SIMING.plural(s.report.skipped.length, 'calque n\'a pas été traité :', 'calques n\'ont pas été traités :'),
+                    message: SIMINI.plural(s.report.skipped.length, 'calque n\'a pas été traité :', 'calques n\'ont pas été traités :'),
                     items: s.report.skipped,
                 });
             }
@@ -167,7 +167,7 @@
                         class: 's-btn s-pending-btn', type: 'button', 'data-role': 'pending-item',
                         disabled: true, 'data-unavailable': '',
                         title: 'Composition « ' + g.compName + ' » : le parent « ' + g.parentName + ' » n\'existe plus (' +
-                               SIMING.plural(g.ids.length, 'enfant détaché', 'enfants détachés') + '). Rattache-les à la main.',
+                               SIMINI.plural(g.ids.length, 'enfant détaché', 'enfants détachés') + '). Rattache-les à la main.',
                     },
                     h('span', { class: 's-pending-name', text: 'parent « ' + g.parentName + ' » introuvable' }),
                     h('span', { class: 's-pending-comp', text: g.compName })));
@@ -178,11 +178,11 @@
                     title: 'Composition « ' + g.compName + ' »',
                     onclick: () => run('restorePending', Object.assign(ids(), { pendingCompId: g.compId, ids: g.ids, parentName: g.parentName })),
                 },
-                h('span', { class: 's-pending-name', text: 'Rattacher ' + SIMING.plural(g.ids.length, 'enfant', 'enfants') + ' à « ' + g.parentName + ' »' }),
+                h('span', { class: 's-pending-name', text: 'Rattacher ' + SIMINI.plural(g.ids.length, 'enfant', 'enfants') + ' à « ' + g.parentName + ' »' }),
                 h('span', { class: 's-pending-comp', text: g.compName })));
             });
             if (groups.length > MAX_PENDING) {
-                pending.append(h('div', { class: 's-hint', text: '+ ' + SIMING.plural(groups.length - MAX_PENDING, 'autre parent', 'autres parents') + ' en attente' }));
+                pending.append(h('div', { class: 's-hint', text: '+ ' + SIMINI.plural(groups.length - MAX_PENDING, 'autre parent', 'autres parents') + ' en attente' }));
             }
         }
 
@@ -194,5 +194,5 @@
         };
     }
 
-    SIMING.registerTool('unparent', { help: HELP, mount });
+    SIMINI.registerTool('unparent', { help: HELP, mount });
 })(window);

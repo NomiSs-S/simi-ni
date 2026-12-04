@@ -1,22 +1,22 @@
 /*
- * SIMING : service Claude Code. Tourne dans l'extension invisible com.siming.mcp (page
+ * SIMING : service Claude Code. Tourne dans l'extension invisible com.simini.mcp (page
  * claude.html), démarrée avec After Effects ou à la demande du hub.
  *
  * Lit les réglages (écrits par Réglages › Claude du hub), ouvre ou ferme le serveur MCP
- * local, et dialogue avec le hub par événements CEP (SIMING.mcp.EVENTS) :
+ * local, et dialogue avec le hub par événements CEP (SIMINI.mcp.EVENTS) :
  *   reçoit  reload (relire les réglages), ping (renvoyer l'état), tab (onglet Claude actif),
  *           answer (réponse à une question) ;
  *   publie  state (après chaque changement), activity (après chaque appel de Claude),
  *           ask (question de Claude pour l'onglet actif).
  *
- *   SIMING.mcp.startService({ cs, req, readJson? }) -> Promise(service)
+ *   SIMINI.mcp.startService({ cs, req, readJson? }) -> Promise(service)
  *   service : { apply(), state, stop() }
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const mcp = SIMING.mcp;
+    const SIMINI = global.SIMINI;
+    const mcp = SIMINI.mcp;
 
     /** Promesse rejetée si p ne répond pas à temps : After Effects bloqué (boîte de dialogue, rendu). */
     mcp.withTimeout = function (p, ms) {
@@ -64,12 +64,12 @@
         const o = opts || {};
         let cs = o.cs;
         if (!cs) { try { cs = new global.CSInterface(); } catch (e) { cs = null; } }
-        const req = o.req || SIMING.nodeRequire();
+        const req = o.req || SIMINI.nodeRequire();
         if (!cs || !req) return null;   // hors After Effects ou sans Node : rien à servir
         const fs = req('fs'), http = req('http'), path = req('path');
         const file = mcp.configFile(path, cs.getSystemPath(global.SystemPath.USER_DATA));
-        const bridge = SIMING.createBridge((script, cb) => cs.evalScript(script, cb));
-        const readJson = o.readJson || SIMING.readJson;
+        const bridge = SIMINI.createBridge((script, cb) => cs.evalScript(script, cb));
+        const readJson = o.readJson || SIMINI.readJson;
         let version = '0.0.0';
         try { version = readJson('tools.json').version; } catch (e) { /* version inconnue */ }
 
@@ -87,7 +87,7 @@
         const publish = () => emit(mcp.EVENTS.state, state);
 
         try {
-            await bridge.call('siming', 'init', { root: cs.getSystemPath(global.SystemPath.EXTENSION) });
+            await bridge.call('simini', 'init', { root: cs.getSystemPath(global.SystemPath.EXTENSION) });
         } catch (e) {
             hostError = 'Cœur hôte : ' + e.message;
         }
@@ -108,7 +108,7 @@
         }
 
         // Questions de Claude (ask_user) : relayées à l'onglet Claude actif seulement
-        // (en-tête X-Siming-Client) ; un Claude Code de terminal n'a personne pour répondre.
+        // (en-tête X-Simini-Client) ; un Claude Code de terminal n'a personne pour répondre.
         let activeTab = '';
         let askSeq = 0;
         const pending = new Map();   // id -> { resolve, timer }
@@ -144,7 +144,7 @@
         // Gestes du panneau (js/mcp/gestures.js) : fs de Node pour lire les PSD, réglages du panneau
         const handle = mcp.createHandler({
             call, capture, version, ask,
-            env: { fs, settings: SIMING.settings },
+            env: { fs, settings: SIMINI.settings },
             onActivity: (a) => { state.calls++; emit(mcp.EVENTS.activity, a); },
         });
 

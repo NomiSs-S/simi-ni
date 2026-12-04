@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Crée UNE FOIS le certificat auto-signé de SIMING :   node tools/make-cert.js
- * Variables : ZXPSIGNCMD (chemin de ZXPSignCmd), SIMING_CERT_PASSWORD, SIMING_CERT (facultatif).
+ * Variables : ZXPSIGNCMD (chemin de ZXPSignCmd), SIMINI_CERT_PASSWORD, SIMINI_CERT (facultatif).
  * Le certificat et son mot de passe restent hors du dépôt : les sauvegarder, car toutes
  * les mises à jour doivent être signées avec le même certificat.
  * ZXPSignCmd (gratuit) : https://github.com/Adobe-CEP/CEP-Resources/tree/master/ZXPSignCMD
@@ -12,15 +12,15 @@ const path = require('path');
 const { runZxpSign } = require('./release');
 
 const tool = process.env.ZXPSIGNCMD;
-const pwd = process.env.SIMING_CERT_PASSWORD;
-const cert = process.env.SIMING_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
+const pwd = process.env.SIMINI_CERT_PASSWORD;
+const cert = process.env.SIMINI_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
 
 if (!tool || !fs.existsSync(tool)) {
     console.error('ZXPSIGNCMD doit pointer vers ZXPSignCmd (https://github.com/Adobe-CEP/CEP-Resources/tree/master/ZXPSignCMD).');
     process.exit(1);
 }
 if (!pwd) {
-    console.error('Définis SIMING_CERT_PASSWORD (mot de passe du certificat, à garder précieusement).');
+    console.error('Définis SIMINI_CERT_PASSWORD (mot de passe du certificat, à garder précieusement).');
     process.exit(1);
 }
 if (fs.existsSync(cert)) {

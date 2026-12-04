@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { makeDom } = require('./helpers');
 
-const load = () => makeDom(['js/siming.js', 'js/claude/observe.js']).SIMING.claude;
+const load = () => makeDom(['js/simini.js', 'js/claude/observe.js']).SIMINI.claude;
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
 const COMP = { id: 42, name: 'MAIN_16x9', width: 1920, height: 1080, duration: 20, frameRate: 25, numLayers: 2 };

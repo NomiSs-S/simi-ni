@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { makeDom, loadClientScripts } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/keys.js'];
+const SCRIPTS = ['js/simini.js', 'js/keys.js'];
 
 function setup() {
     const win = makeDom(SCRIPTS);
@@ -13,7 +13,7 @@ function setup() {
         (target || doc).dispatchEvent(e);
         return e;
     };
-    return { win, keys: win.SIMING.keys, doc, press };
+    return { win, keys: win.SIMINI.keys, doc, press };
 }
 
 module.exports = function (test) {
@@ -65,12 +65,12 @@ module.exports = function (test) {
         assert.strictEqual(keys.binding('y.go').label, '1', 'libellé déduit du code');
         keys.setBinding('hub.show.b', null);
         assert.strictEqual(keys.binding('hub.show.b'), null, 'délié');
-        const stored = JSON.parse(win.localStorage.getItem('siming.keys'));
+        const stored = JSON.parse(win.localStorage.getItem('simini.keys'));
         assert.deepEqual(stored['x.go'], { code: 'Digit1', label: '1' });
         assert.strictEqual(stored['hub.show.b'], null);
         // Rechargement de la page : les choix sont relus et les conflits toujours résolus
         loadClientScripts(win, ['js/keys.js']);
-        const k2 = win.SIMING.keys;
+        const k2 = win.SIMINI.keys;
         k2.register({ id: 'hub.show.a', label: 'Afficher A', group: k2.HUB_GROUP, defaultKey: 'Digit1', run: noop });
         k2.register({ id: 'x.go', label: 'Go', group: 'X', run: noop });
         assert.strictEqual(k2.binding('x.go').code, 'Digit1');
@@ -78,15 +78,15 @@ module.exports = function (test) {
         k2.reset();
         assert.strictEqual(k2.binding('hub.show.a').code, 'Digit1');
         assert.strictEqual(k2.binding('x.go'), null);
-        assert.strictEqual(win.localStorage.getItem('siming.keys'), '{}');
+        assert.strictEqual(win.localStorage.getItem('simini.keys'), '{}');
         k2.unregisterGroup(k2.HUB_GROUP);
         assert.deepEqual(k2.actions().map((a) => a.id), ['x.go']);
         assert.throws(() => k2.setBinding('nope', null), /Action inconnue/);
         assert.throws(() => k2.register({ id: 'bad' }), /Action invalide/);
-        win.localStorage.setItem('siming.keys', '{pas du json');
+        win.localStorage.setItem('simini.keys', '{pas du json');
         loadClientScripts(win, ['js/keys.js']);
-        win.SIMING.keys.register({ id: 'x.go', label: 'Go', group: 'X', defaultKey: 'KeyG', run: noop });
-        assert.strictEqual(win.SIMING.keys.binding('x.go').code, 'KeyG', 'mémoire illisible : défauts');
+        win.SIMINI.keys.register({ id: 'x.go', label: 'Go', group: 'X', defaultKey: 'KeyG', run: noop });
+        assert.strictEqual(win.SIMINI.keys.binding('x.go').code, 'KeyG', 'mémoire illisible : défauts');
     });
 
     test('raccourcis : écouteur unique, when(), champs, boutons (Entrée / Espace), dialogue, déjà traitée', () => {

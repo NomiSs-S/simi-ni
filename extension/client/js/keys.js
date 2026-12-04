@@ -1,12 +1,12 @@
 /*
  * SIMING : raccourcis clavier du panneau. Un registre d'actions (hub et outils), des
- * liaisons par défaut ou choisies dans Réglages (localStorage « siming.keys »), un
+ * liaisons par défaut ou choisies dans Réglages (localStorage « simini.keys »), un
  * seul écouteur clavier par page.
  *
- *   SIMING.keys.register({ id, label, group, defaultKey, run, when })
- *   SIMING.keys.attach(document)        -> détacher()
- *   SIMING.keys.record(document, cb, onProgress)  -> annuler()   cb({ code, label }) ; cb(null) = aucun ; cb(false) = annulé
- *   SIMING.keys.interest(os)            frappes à réclamer à After Effects ; onChange(cb) quand elles changent
+ *   SIMINI.keys.register({ id, label, group, defaultKey, run, when })
+ *   SIMINI.keys.attach(document)        -> détacher()
+ *   SIMINI.keys.record(document, cb, onProgress)  -> annuler()   cb({ code, label }) ; cb(null) = aucun ; cb(false) = annulé
+ *   SIMINI.keys.interest(os)            frappes à réclamer à After Effects ; onChange(cb) quand elles changent
  *
  * Une frappe est identifiée par le `code` physique de la touche (KeyA, Digit1,
  * Numpad5…) précédé des modificateurs Ctrl+Alt+Shift+Meta : indépendant de la
@@ -20,7 +20,7 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
     const HUB_GROUP = 'Panneau';
     const STORE = 'keys';
 
@@ -183,18 +183,18 @@
     }
     function onChange(cb) { listeners.push(cb); }
 
-    // --- Mémoire (localStorage via SIMING.settings) ------------------------------
+    // --- Mémoire (localStorage via SIMINI.settings) ------------------------------
     function load() {
         if (overrides) return overrides;
         overrides = {};
         try {
-            const raw = SIMING.settings.get(STORE, '');
+            const raw = SIMINI.settings.get(STORE, '');
             const parsed = raw ? JSON.parse(raw) : null;
             if (parsed && typeof parsed === 'object') overrides = parsed;
         } catch (e) { overrides = {}; }
         return overrides;
     }
-    function save() { SIMING.settings.set(STORE, JSON.stringify(load())); }
+    function save() { SIMINI.settings.set(STORE, JSON.stringify(load())); }
 
     // --- Registre ------------------------------------------------------------------
     function byId(id) { return actions.find((a) => a.id === id) || null; }
@@ -332,7 +332,7 @@
         return () => finish(false);
     }
 
-    SIMING.keys = {
+    SIMINI.keys = {
         HUB_GROUP, describe, label, labelFor,
         register, unregister, unregisterGroup, actions: () => actions.slice(),
         bindings, binding, setBinding, reset,

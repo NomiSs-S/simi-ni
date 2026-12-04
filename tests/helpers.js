@@ -7,7 +7,7 @@ const { FakeComp, app, createSandbox, runFile } = require('./fake-ae');
 
 const ROOT   = path.join(__dirname, '..');
 const EXT    = path.join(ROOT, 'extension');
-const HOST   = path.join(EXT, 'host', 'siming.jsx');
+const HOST   = path.join(EXT, 'host', 'simini.jsx');
 const CLIENT = path.join(EXT, 'client');
 
 /** Scène de référence (comp 100 « Comp 1 », active) : P parent ; A et B liés ;
@@ -72,12 +72,12 @@ function labelScene() {
 function loadHost() {
     const sandbox = createSandbox();
     runFile(sandbox, HOST);
-    return { sandbox, S: sandbox.SIMING };
+    return { sandbox, S: sandbox.SIMINI };
 }
 
 /** Appelle le routeur comme le fait le pont, renvoie l'enveloppe décodée. */
 function callHost(sandbox, tool, fn, args) {
-    const script = 'SIMING.call(' + JSON.stringify(tool) + ',' + JSON.stringify(fn) + ',"' +
+    const script = 'SIMINI.call(' + JSON.stringify(tool) + ',' + JSON.stringify(fn) + ',"' +
         encodeURIComponent(JSON.stringify(args || {})) + '")';
     return JSON.parse(decodeURIComponent(vm.runInContext(script, sandbox)));
 }

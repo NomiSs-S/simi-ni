@@ -11,15 +11,15 @@
 #   tools/dev-install.command --link   lien vers le dépôt : une modification compte dès qu'on
 #                                      recharge le panneau, mais le disque doit rester branché
 #                                      sous le même nom
-# SIMING_CEP_DIR : autre dossier d'extensions (tests) ; PlayerDebugMode n'est alors pas touché.
+# SIMINI_CEP_DIR : autre dossier d'extensions (tests) ; PlayerDebugMode n'est alors pas touché.
 set -e
 cd "$(dirname "$0")/.."
 SRC="$(pwd)/extension"
-DEST="${SIMING_CEP_DIR:-$HOME/Library/Application Support/Adobe/CEP/extensions}"
-TARGET="$DEST/com.siming"
-MARK=".siming-dev"   # présent dans une copie de développement : l'installeur officiel la retire
+DEST="${SIMINI_CEP_DIR:-$HOME/Library/Application Support/Adobe/CEP/extensions}"
+TARGET="$DEST/com.simini"
+MARK=".simini-dev"   # présent dans une copie de développement : l'installeur officiel la retire
 
-if [ -z "$SIMING_CEP_DIR" ]; then
+if [ -z "$SIMINI_CEP_DIR" ]; then
   for v in 11 12; do defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1; done
 fi
 node tools/manifest.js
@@ -50,13 +50,13 @@ if [ "$1" = "--link" ]; then
   echo "Le disque doit rester branché sous le même nom, sinon SIMING disparaît d'After Effects."
 else
   TMP="$(mktemp -d)"
-  cp -R "$SRC" "$TMP/com.siming"
+  cp -R "$SRC" "$TMP/com.simini"
   # Fichiers « ._ » et .DS_Store de macOS : jamais dans l'extension (After Effects évaluerait
   # un ._outil.jsx comme du code), ni attributs étendus (quarantaine, provenance).
-  find "$TMP/com.siming" \( -name '._*' -o -name '.DS_Store' \) -delete
-  xattr -cr "$TMP/com.siming" 2>/dev/null || true
-  touch "$TMP/com.siming/$MARK"
-  mv "$TMP/com.siming" "$TARGET"
+  find "$TMP/com.simini" \( -name '._*' -o -name '.DS_Store' \) -delete
+  xattr -cr "$TMP/com.simini" 2>/dev/null || true
+  touch "$TMP/com.simini/$MARK"
+  mv "$TMP/com.simini" "$TARGET"
   rmdir "$TMP" 2>/dev/null || true
   version=$(sed -n 's/.*ExtensionBundleVersion="\([^"]*\)".*/\1/p' "$TARGET/CSXS/manifest.xml" | head -n 1)
   echo
@@ -64,7 +64,7 @@ else
   echo "Après une modification du code : relance ce script, puis After Effects."
 fi
 
-if [ -d "/Library/Application Support/Adobe/CEP/extensions/com.siming" ]; then
+if [ -d "/Library/Application Support/Adobe/CEP/extensions/com.simini" ]; then
   echo "Attention : un SIMING installé par l'installeur est aussi dans /Library/Application Support/Adobe/CEP/extensions."
   echo "After Effects en verrait deux : supprime ce dossier (mot de passe demandé)."
 fi

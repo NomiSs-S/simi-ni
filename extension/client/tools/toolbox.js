@@ -2,7 +2,7 @@
  * SIMING : vue de la Boîte à outils (gestes rares mais utiles, un clic chacun).
  * Toute la logique After Effects est côté hôte (host/tools/toolbox.jsx). Comme Quick Tools :
  * pas de bouton principal, le dernier geste est cerclé d'accent et Entrée le rejoue ; chaque
- * geste est une action du registre de raccourcis (SIMING.keys), réglable dans Réglages.
+ * geste est une action du registre de raccourcis (SIMINI.keys), réglable dans Réglages.
  * Alt + clic donne la variante d'un geste (montrer le fichier, dupliquer au lieu de modifier) ;
  * Entrée rejoue la variante choisie. La comp active (format, couleur de fond) est relue à
  * chaque geste et quand le pointeur entre dans la vue.
@@ -18,8 +18,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     const HELP = {
@@ -86,9 +86,9 @@
         let psdStart = null;    // sans dossier de PSD : le dossier du projet, où ouvrir la fenêtre de choix
         let psdPicked = null;   // dossier choisi à la main, gardé ; sinon la liste est cherchée depuis le projet à chaque ouverture
         let psdSourceUsed = null;   // réglage « Dossier des PSD » qui a trouvé la liste affichée ; null si choisie à la main
-        const psdSettings = SIMING.psdSettings;
+        const psdSettings = SIMINI.psdSettings;
         const settings = ctx.settings;
-        const keys = ctx.keys || SIMING.keys;
+        const keys = ctx.keys || SIMINI.keys;
         const pref = (key, fallback) => {
             const v = parseFloat(settings.get('toolbox.' + key, fallback));
             return isNaN(v) ? fallback : v;
@@ -375,7 +375,7 @@
         }
 
         /**
-         * Lit les PSD cochés un par un (Node du panneau, SIMING.psd.readItems de js/psd/batch.js, partagé avec le geste
+         * Lit les PSD cochés un par un (Node du panneau, SIMINI.psd.readItems de js/psd/batch.js, partagé avec le geste
          * psdimport / import de Claude Code) pour en tirer formes et calques texte, puis les importe d'un
          * seul appel à l'hôte. Un PSD que le panneau ne sait pas lire (ou sans Node) est importé quand même, sans
          * formes : shapesError dit pourquoi, l'hôte le signale dans la fenêtre « Éléments ignorés ».
@@ -384,7 +384,7 @@
             const paths = psd.list.checked();
             if (!paths.length) return;
             const cfg = psdSettings.read(settings);
-            const items = await SIMING.psd.readItems(paths, {
+            const items = await SIMINI.psd.readItems(paths, {
                 dirs: psd.dirs, steps: cfg.steps,
                 onRead: async (i, n) => {
                     ctx.status.set('Lecture des PSD… (' + i + ' / ' + n + ')', 'info');
@@ -393,7 +393,7 @@
             });
             ctx.status.set('Import des PSD…', 'info');
             await painted();
-            const r = await psdCall('importBatch', { items, rules: SIMING.labelRules(settings), bin: cfg.bin, steps: cfg.steps });
+            const r = await psdCall('importBatch', { items, rules: SIMINI.labelRules(settings), bin: cfg.bin, steps: cfg.steps });
             closePsd();
             render(r);
         }
@@ -402,7 +402,7 @@
          *  à l'hôte de le faire. Renvoie true si c'est lancé. */
         async function launch(program, hostFallback) {
             try {
-                await SIMING.runProgram(program.file, program.args, { anyExit: !!program.anyExit });
+                await SIMINI.runProgram(program.file, program.args, { anyExit: !!program.anyExit });
                 return true;
             } catch (e) {
                 if (e.code !== 'NO_NODE') { ctx.status.set('Lancement impossible : ' + e.message, 'error'); return false; }
@@ -435,7 +435,7 @@
             const f = await renderFrame();
             if (!f) return;
             try {
-                await SIMING.runProgram(f.st.copy.file, f.st.copy.args);
+                await SIMINI.runProgram(f.st.copy.file, f.st.copy.args);
             } catch (e) {
                 if (e.code !== 'NO_NODE') { ctx.status.set('Copie impossible : ' + e.message, 'error'); return; }
                 const r = await call('copyImage', { path: f.path });
@@ -470,7 +470,7 @@
             if (skipped && skipped.length) {
                 ui.dialog({
                     title: 'Éléments ignorés',
-                    message: SIMING.plural(skipped.length, 'élément n\'a pas été traité :', 'éléments n\'ont pas été traités :'),
+                    message: SIMINI.plural(skipped.length, 'élément n\'a pas été traité :', 'éléments n\'ont pas été traités :'),
                     items: skipped,
                 });
             }
@@ -517,5 +517,5 @@
         };
     }
 
-    SIMING.registerTool('toolbox', { help: HELP, mount });
+    SIMINI.registerTool('toolbox', { help: HELP, mount });
 })(window);

@@ -19,7 +19,7 @@
  */
 (function () {
 
-    var S  = $.global.SIMING;
+    var S  = $.global.SIMINI;
     var ae = S.ae;
 
     var TOOL_NAME = 'Unparent';

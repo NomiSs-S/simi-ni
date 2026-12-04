@@ -10,36 +10,36 @@
  *  4. à la fin, l'hôte importe (importer) : précomp RUSH_<rush> qui remplace le rush.
  *
  * L'outil n'apparaît que sur une machine où les outils VFX sont installés
- * (SIMING.vfx.config() : fichier simi-vfx.json écrit par vfx/installer.sh).
+ * (SIMINI.vfx.config() : fichier simi-vfx.json écrit par vfx/installer.sh).
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     // --- Configuration de la machine (partagée avec le démarrage : outil masqué sans elle) ----
 
-    SIMING.vfx = SIMING.vfx || {};
-    SIMING.requirements = SIMING.requirements || {};
-    SIMING.requirements.vfx = () => !!SIMING.vfx.config();
+    SIMINI.vfx = SIMINI.vfx || {};
+    SIMINI.requirements = SIMINI.requirements || {};
+    SIMINI.requirements.vfx = () => !!SIMINI.vfx.config();
 
     /** Chemin du fichier simi-vfx.json selon le système (même dossier que l'environnement Python). */
-    SIMING.vfx.configPath = function (platform, home, appData) {
+    SIMINI.vfx.configPath = function (platform, home, appData) {
         if (platform === 'win32') return (appData || (home + '\\AppData\\Roaming')) + '\\SIMI\\outils\\vision\\simi-vfx.json';
         return home + '/Library/Application Support/SIMI/outils/vision/simi-vfx.json';
     };
 
     /** { python, scripts } si les outils VFX sont installés ici (Node du panneau), sinon null. */
-    SIMING.vfx.config = function (req) {
-        req = req || SIMING.nodeRequire();
+    SIMINI.vfx.config = function (req) {
+        req = req || SIMINI.nodeRequire();
         if (!req) return null;
         try {
             const fs = req('fs');
             const os = req('os');
             const proc = global.process || (global.cep_node && global.cep_node.process) || {};
-            const p = SIMING.vfx.configPath(os.platform(), os.homedir(), (proc.env || {}).APPDATA);
+            const p = SIMINI.vfx.configPath(os.platform(), os.homedir(), (proc.env || {}).APPDATA);
             const c = JSON.parse(fs.readFileSync(p, 'utf8'));
             if (!c || !c.python || !c.scripts) return null;
             if (!fs.existsSync(c.python) || !fs.existsSync(c.scripts + '/lancer_roto.py')) return null;
@@ -50,7 +50,7 @@
     };
 
     /** « SAM suit l'objet · 34 % · 2 min » */
-    SIMING.vfx.progressText = function (etat, now) {
+    SIMINI.vfx.progressText = function (etat, now) {
         if (!etat) return 'Démarrage…';
         const pct = Math.round(100 * Math.max(0, Math.min(1, etat.avancement || 0)));
         const min = etat.depuis ? Math.floor(Math.max(0, now / 1000 - etat.depuis) / 60) : 0;
@@ -75,8 +75,8 @@
 
     function mount(view, ctx) {
         const settings = ctx.settings;
-        const req = ctx.nodeRequire ? ctx.nodeRequire() : SIMING.nodeRequire();
-        const cfg = ctx.vfxConfig !== undefined ? ctx.vfxConfig : SIMING.vfx.config(req);
+        const req = ctx.nodeRequire ? ctx.nodeRequire() : SIMINI.nodeRequire();
+        const cfg = ctx.vfxConfig !== undefined ? ctx.vfxConfig : SIMINI.vfx.config(req);
         const timers = ctx.timers || global;
         const now = ctx.now || (() => Date.now());
         let busy = null;
@@ -115,7 +115,7 @@
 
         function setProgress(etat) {
             bar.firstChild.style.width = Math.round(100 * Math.max(0, Math.min(1, (etat && etat.avancement) || 0))) + '%';
-            barText.textContent = SIMING.vfx.progressText(etat, now());
+            barText.textContent = SIMINI.vfx.progressText(etat, now());
         }
 
         function watch(job) {
@@ -189,7 +189,7 @@
                 const jpg = fs.existsSync(p) ? fs.readdirSync(p).filter((f) => /_relecture\.jpg$/.test(f)) : [];
                 if (jpg.length) {
                     planche.hidden = false;
-                    planche.onclick = () => SIMING.runProgram(global.navigator && /Win/.test(global.navigator.platform) ? 'explorer.exe' : 'open',
+                    planche.onclick = () => SIMINI.runProgram(global.navigator && /Win/.test(global.navigator.platform) ? 'explorer.exe' : 'open',
                         [path.join(p, jpg[0])], { anyExit: true });
                 }
             } catch (e) {
@@ -213,5 +213,5 @@
         };
     }
 
-    SIMING.registerTool('vfx', { help: HELP, mount });
+    SIMINI.registerTool('vfx', { help: HELP, mount });
 })(window);

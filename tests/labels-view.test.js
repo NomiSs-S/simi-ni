@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { loadHost, makeDom, hostEvalScript, labelScene } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/labels.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/labels.js'];
 
 async function setup(opts) {
     opts = opts || {};
@@ -13,8 +13,8 @@ async function setup(opts) {
     const win = makeDom(SCRIPTS);
     for (const [k, v] of Object.entries(opts.storage || {})) win.localStorage.setItem(k, v);
     const counter = { calls: 0 };
-    const bridge = win.SIMING.createBridge(hostEvalScript(sandbox, counter));
-    const status = win.SIMING.ui.statusLine();
+    const bridge = win.SIMINI.createBridge(hostEvalScript(sandbox, counter));
+    const status = win.SIMINI.ui.statusLine();
     const section = win.document.createElement('section');
     section.className = 's-view';
     section.tabIndex = -1;
@@ -22,10 +22,10 @@ async function setup(opts) {
     view.className = 's-view-body';
     section.append(view);
     win.document.body.append(section, status);
-    const keys = win.SIMING.keys;
+    const keys = win.SIMINI.keys;
     keys.attach(win.document);
-    const api = win.SIMING.toolDefs.labels.mount(view, {
-        bridge, ui: win.SIMING.ui, status, settings: win.SIMING.settings, keys,
+    const api = win.SIMINI.toolDefs.labels.mount(view, {
+        bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys,
         meta: { id: 'labels', name: 'Libellés', icon: 'etiquette', version: '1.0.0' },
     });
     await api.ready;
@@ -38,7 +38,7 @@ async function setup(opts) {
     const pick = async (v) => { picker().querySelector('[data-label="' + v + '"]').click(); await api.idle(); };
     const row = (name) => $$('.s-lrow').find((r) => r.querySelector('.s-row-name').textContent === name);
     const groups = () => $$('.s-lgroup').map((g) => g.querySelector('.s-lgroup-name').textContent + ' ' + g.querySelector('.s-counter').textContent);
-    const rules = () => JSON.parse(win.localStorage.getItem('siming.labels.rules'));
+    const rules = () => JSON.parse(win.localStorage.getItem('simini.labels.rules'));
     return { s, win, doc, view, section, api, status, counter, keys, $, $$, click, key, picker, pick, row, groups, rules };
 }
 
@@ -57,7 +57,7 @@ module.exports = function (test) {
         assert.deepEqual(t.keys.actions().filter((a) => a.group === 'Libellés').map((a) => a.id), ['labels.apply', 'labels.analyze', 'labels.quick']);
         await t.click(t.$$('[data-role=scope] .s-seg-btn')[1]);
         assert.strictEqual(t.$('[data-role=analyze] .s-card-title').textContent, 'Analyser la composition');
-        assert.strictEqual(t.win.localStorage.getItem('siming.labels.scope'), 'comp');
+        assert.strictEqual(t.win.localStorage.getItem('simini.labels.scope'), 'comp');
         assert.strictEqual(t.counter.calls, 1, 'seulement init : rien d\'automatique');
     });
 
@@ -80,7 +80,7 @@ module.exports = function (test) {
     });
 
     test('vue libellés : corriger une ligne à la main (couleur, Ne pas changer), Échap ferme le sélecteur', async () => {
-        const t = await setup({ storage: { 'siming.labels.scope': 'comp' } });
+        const t = await setup({ storage: { 'simini.labels.scope': 'comp' } });
         await t.click(t.$('[data-role=analyze]'));
         assert.strictEqual(t.$('[data-role=primary]').textContent, 'Appliquer 13 libellés');
         await t.click(t.row('Titre'));
@@ -105,7 +105,7 @@ module.exports = function (test) {
     });
 
     test('vue libellés : plusieurs calques à la fois (Ctrl, Maj, nom de groupe), une couleur pour toute la sélection en un geste', async () => {
-        const t = await setup({ storage: { 'siming.labels.scope': 'comp' } });
+        const t = await setup({ storage: { 'simini.labels.scope': 'comp' } });
         await t.click(t.$('[data-role=analyze]'));
         const ev = (type, target, init) => target.dispatchEvent(new t.win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, button: 0 }, init)));
         const modClick = (name, mod) => { const r = t.row(name); ev('pointerdown', r, { [mod]: true }); ev('click', r, { [mod]: true, detail: 1 }); };
@@ -142,7 +142,7 @@ module.exports = function (test) {
     });
 
     test('vue libellés : la pastille d\'un groupe change la règle (gardée), ré-analyse en gardant les choix à la main', async () => {
-        const t = await setup({ storage: { 'siming.labels.scope': 'comp' } });
+        const t = await setup({ storage: { 'simini.labels.scope': 'comp' } });
         await t.click(t.$('[data-role=analyze]'));
         await t.click(t.row('Plan 01.mov'));
         await t.pick(3);
@@ -162,7 +162,7 @@ module.exports = function (test) {
         await t.click(t.$('[data-role=analyze]'));
         await t.click(t.$$('[data-role=labels-tabs] .s-seg-btn')[1]);
         assert.strictEqual(t.$('[data-pane=layers]').hidden, true);
-        assert.strictEqual(t.win.localStorage.getItem('siming.labels.tab'), 'rules');
+        assert.strictEqual(t.win.localStorage.getItem('simini.labels.tab'), 'rules');
         assert.deepEqual(t.$$('[data-role=word-input]').map((i) => i.value), ['logo', 'fond, bg, background, arrière-plan']);
         assert.strictEqual(t.$$('[data-role=type-swatch]').length, 12);
         assert.strictEqual(t.$('[data-type=video] .s-swatch-name').textContent, 'Fuchsia');
@@ -191,7 +191,7 @@ module.exports = function (test) {
 
     test('vue libellés : mots-clés réordonnés par priorité (poignée au clavier et au glisser), « mot* » expliqué', async () => {
         const stored = JSON.stringify({ words: [{ words: 'logo', label: 9 }, { words: 'client', label: 5 }, { words: 'bg', label: 1 }], types: {} });
-        const t = await setup({ storage: { 'siming.labels.rules': stored }, prepare: (s) => s.comp.select(s.L.logo) });
+        const t = await setup({ storage: { 'simini.labels.rules': stored }, prepare: (s) => s.comp.select(s.L.logo) });
         await t.click(t.$('[data-role=analyze]'));
         assert.deepEqual(t.groups(), ['Mot-clé « logo » 1'], 'LOGO_client.png : logo passe avant client');
         await t.click(t.$$('[data-role=labels-tabs] .s-seg-btn')[1]);
@@ -220,7 +220,7 @@ module.exports = function (test) {
 
     test('vue libellés : règles gardées d\'un lancement à l\'autre, Entrée applique, analyser et appliquer', async () => {
         const stored = JSON.stringify({ words: [], types: { text: 7, bidon: 3 } });
-        const t = await setup({ storage: { 'siming.labels.rules': stored }, prepare: (s) => s.comp.select(s.L.title, s.L.logo) });
+        const t = await setup({ storage: { 'simini.labels.rules': stored }, prepare: (s) => s.comp.select(s.L.title, s.L.logo) });
         assert.strictEqual(t.api.getRules().types.text, 7);
         assert.strictEqual(t.api.getRules().types.shape, 8, 'nature absente : défaut');
         assert.deepEqual(t.api.getRules().words, []);

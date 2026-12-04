@@ -9,8 +9,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     /** Les recettes, dans l'ordre des boutons ; `on` : ce qu'elles animent. */
@@ -49,7 +49,7 @@
         let busy = null;
         let last = null;   // { el, replay } : dernier geste, rejoué par Entrée
         const settings = ctx.settings;
-        const keys = ctx.keys || SIMING.keys;
+        const keys = ctx.keys || SIMINI.keys;
         const labelRow = (label, hint) => h('div', { class: 's-label-row' }, ui.sectionTitle(label),
             hint ? h('span', { class: 's-label-hint', text: hint }) : null);
 
@@ -140,7 +140,7 @@
             if (skipped && skipped.length) {
                 ui.dialog({
                     title: 'Calques ignorés',
-                    message: SIMING.plural(skipped.length, 'calque n\'a pas été animé :', 'calques n\'ont pas été animés :'),
+                    message: SIMINI.plural(skipped.length, 'calque n\'a pas été animé :', 'calques n\'ont pas été animés :'),
                     items: skipped,
                 });
             }
@@ -155,5 +155,5 @@
         };
     }
 
-    SIMING.registerTool('animations', { help: HELP, mount });
+    SIMINI.registerTool('animations', { help: HELP, mount });
 })(window);

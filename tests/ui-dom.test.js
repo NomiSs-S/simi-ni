@@ -6,7 +6,7 @@ const path = require('path');
 const { makeDom, CLIENT } = require('./helpers');
 const { buildIconsSource, OUT } = require('../tools/build-icons');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js'];
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js'];
 
 module.exports = function (test) {
     test('icônes : icons.js est à jour avec docs/design/icons.json', () => {
@@ -16,7 +16,7 @@ module.exports = function (test) {
 
     test('icônes : les 57 icônes de la charte sont présentes', () => {
         const win = makeDom(SCRIPTS);
-        const names = Object.keys(win.SIMING.ICONS);
+        const names = Object.keys(win.SIMINI.ICONS);
         assert.strictEqual(names.length, 57);
         for (const n of ['lier', 'delier', 'cibler', 'rafraichir', 'reglages', 'aide', 'menu', 'plus', 'eclair', 'keyframe', 'ressort', 'etiquette', 'panneau', 'alignLeft', 'distBottom',
             'boite', 'appareil', 'fond', 'source', 'texte', 'exporter', 'decliner', 'zone', 'rogner', 'figer', 'seqCascade', 'seqReverse', 'seqRandom', 'rognerDuree', 'importer', 'dossier', 'bulle']) {
@@ -26,7 +26,7 @@ module.exports = function (test) {
 
     test('h : classe, texte, attributs, écouteurs, enfants imbriqués, valeurs vides ignorées', () => {
         const win = makeDom(SCRIPTS);
-        const { h } = win.SIMING.ui;
+        const { h } = win.SIMINI.ui;
         let clicks = 0;
         const el = h('button', { class: 's-btn', type: 'button', 'data-role': 'x', disabled: false, hidden: true, title: null, onclick: () => clicks++ },
             'a', [h('span', { text: '<b>b</b>' }), ['c', null, false]], undefined);
@@ -44,7 +44,7 @@ module.exports = function (test) {
 
     test('icon : tracés, pointillés, taille, icône inconnue vide', () => {
         const win = makeDom(SCRIPTS);
-        const { icon } = win.SIMING.ui;
+        const { icon } = win.SIMINI.ui;
         const lier = icon('lier');
         assert.strictEqual(lier.getAttribute('class'), 's-icon');
         assert.strictEqual(lier.getAttribute('width'), '16');

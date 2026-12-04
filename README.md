@@ -21,8 +21,8 @@ Le panneau se range même très étroit : ce qui ne tient plus côte à côte pa
 
 ## Installation
 
-Télécharger l'installeur (Windows `SIMING-Installer-Windows.bat`, macOS
-`SIMING-Installer-macOS.zip` qui contient `SIMING-Installer.command`), fermer After
+Télécharger l'installeur (Windows `Simi-ni-Installer-Windows.bat`, macOS
+`Simi-ni-Installer-macOS.zip` qui contient `Simi-ni-Installer.command`), fermer After
 Effects, double-cliquer. L'installeur propose la dernière version (ou une autre)
 et l'installe. Pour mettre à jour : même geste. Détail : `docs/INSTALLATION.md`.
 
@@ -181,7 +181,7 @@ SIMING peut laisser [Claude Code](https://claude.com/claude-code) agir dans Afte
    puis relancer Claude Code.
 3. Demander à Claude ce qu'on veut faire dans After Effects.
 
-Ce que Claude peut faire (outils MCP du serveur `siming`) :
+Ce que Claude peut faire (outils MCP du serveur `simini`) :
 
 | Outil | Rôle |
 |---|---|
@@ -190,18 +190,18 @@ Ce que Claude peut faire (outils MCP du serveur `siming`) :
 | `get_properties` | arbre des propriétés d'un calque : matchNames, valeurs, keyframes, expressions |
 | `run_extendscript` | exécuter du code ExtendScript : tout ce qu'un script peut faire |
 | `capture_frame` | voir une frame rendue, pour vérifier le résultat |
-| `siming_tool` | jouer un geste de Quick Tools, de la Boîte à outils ou des Animations ; lister et importer les PSD, poser les libellés |
+| `simini_tool` | jouer un geste de Quick Tools, de la Boîte à outils ou des Animations ; lister et importer les PSD, poser les libellés |
 | `ask_user` | poser une question dans l'onglet Claude (sans onglet ouvert : « personne pour répondre ») |
 
 Chaque action de Claude forme **un seul groupe d'annulation** « Claude : … » : Ctrl+Z (Cmd+Z) la
 défait d'un coup. Claude peut tout modifier dans le projet ouvert, comme un script : garde un œil
 sur ce qu'il fait.
 
-Comment ça marche : une extension invisible de SIMING (`com.siming.mcp`, lancée avec After
+Comment ça marche : une extension invisible de SIMING (`com.simini.mcp`, lancée avec After
 Effects ou par le hub) fait tourner un petit serveur MCP sur `http://127.0.0.1:47821/mcp`. Il
 n'écoute que l'ordinateur, refuse les requêtes de navigateur et exige un jeton (rangé dans les
 réglages de l'utilisateur, renouvelable). Si After Effects n'était pas ouvert au lancement de
-Claude Code : `/mcp` dans Claude Code, puis reconnecter `siming`. Détail : `docs/INSTALLATION.md`.
+Claude Code : `/mcp` dans Claude Code, puis reconnecter `simini`. Détail : `docs/INSTALLATION.md`.
 
 ## Onglet Claude : principe
 

@@ -1,9 +1,9 @@
 // Essai reel de l'outil Animations dans After Effects (projet d'essai cree pour l'occasion, jamais enregistre).
-// Lancer :  AfterFX.exe -r <depot>\tools\ae-check-animations.jsx   puis lire  <dossier temporaire>\siming-animations.txt
+// Lancer :  AfterFX.exe -r <depot>\tools\ae-check-animations.jsx   puis lire  <dossier temporaire>\simini-animations.txt
 // La derniere ligne utile est TOTAL ERREURS : 0.
 (function () {
     var ici = new File($.fileName).parent;
-    var OUT = new File(Folder.temp.fsName + "/siming-animations.txt");
+    var OUT = new File(Folder.temp.fsName + "/simini-animations.txt");
     var lines = [];
     function log(s) { lines.push(String(s)); }
     function flush() { OUT.encoding = "UTF-8"; OUT.open("w"); OUT.write(lines.join("\n")); OUT.close(); }
@@ -50,8 +50,8 @@
     var totalErr = 0;
     try {
         app.beginSuppressDialogs();
-        $.evalFile(new File(ici.parent.fsName + "/extension/host/siming.jsx"));
-        var S = $.global.SIMING;
+        $.evalFile(new File(ici.parent.fsName + "/extension/host/simini.jsx"));
+        var S = $.global.SIMINI;
         var tool = S.getTool("animations");
         if (!tool) { log("ECHEC : outil animations non charge"); flush(); return; }
         var core = tool._core;

@@ -3,12 +3,12 @@
 const assert = require('assert');
 const { makeDom } = require('./helpers');
 
-const load = () => makeDom(['js/siming.js', 'js/claude/stream.js', 'js/claude/markdown.js']);
+const load = () => makeDom(['js/simini.js', 'js/claude/stream.js', 'js/claude/markdown.js']);
 const plainEvents = (x) => JSON.parse(JSON.stringify(x));
 
 // Lignes relevées sur Claude Code 2.1.185 (raccourcies)
 const LINES = {
-    init: { type: 'system', subtype: 'init', cwd: 'C:\\x', session_id: 'sess-1', tools: ['mcp__siming__get_comp'], model: 'claude-opus-5-5', permissionMode: 'default' },
+    init: { type: 'system', subtype: 'init', cwd: 'C:\\x', session_id: 'sess-1', tools: ['mcp__simini__get_comp'], model: 'claude-opus-5-5', permissionMode: 'default' },
     status: { type: 'system', subtype: 'status', status: 'requesting' },
     hook: { type: 'system', subtype: 'hook_started', hook_name: 'x' },
     delta: { type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Je regarde' } }, session_id: 'sess-1' },
@@ -17,7 +17,7 @@ const LINES = {
     assistant: { type: 'assistant', message: { content: [
         { type: 'thinking', thinking: '…' },
         { type: 'text', text: 'Je regarde la comp.' },
-        { type: 'tool_use', id: 'toolu_1', name: 'mcp__siming__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } },
+        { type: 'tool_use', id: 'toolu_1', name: 'mcp__simini__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } },
     ] }, session_id: 'sess-1' },
     toolResult: { type: 'user', message: { role: 'user', content: [
         { type: 'tool_result', tool_use_id: 'toolu_1', content: [{ type: 'text', text: '{"value":1}' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }], is_error: false },
@@ -30,14 +30,14 @@ const LINES = {
 
 module.exports = function (test) {
     test('flux Claude : init, texte au fil de l\'eau, bloc texte, outil, résultat, fin ; le reste ignoré', () => {
-        const C = load().SIMING.claude;
+        const C = load().SIMINI.claude;
         const ev = (k) => plainEvents(C.parseEvent(LINES[k]));
         assert.deepEqual(ev('init'), [{ type: 'init', sessionId: 'sess-1', model: 'claude-opus-5-5' }]);
         assert.deepEqual(ev('delta'), [{ type: 'delta', text: 'Je regarde' }]);
         for (const k of ['status', 'hook', 'thinking', 'start', 'rate']) assert.deepEqual(ev(k), [], k);
         assert.deepEqual(ev('assistant'), [
             { type: 'text', text: 'Je regarde la comp.' },
-            { type: 'tool', id: 'toolu_1', name: 'mcp__siming__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } },
+            { type: 'tool', id: 'toolu_1', name: 'mcp__simini__run_extendscript', input: { code: 'return 1;', undoName: 'Logo en bas' } },
         ]);
         assert.deepEqual(ev('toolResult'), [{ type: 'toolResult', id: 'toolu_1', isError: false, text: '{"value":1}', images: [{ data: 'AAAA', mimeType: 'image/png' }] }]);
         assert.deepEqual(ev('toolError'), [{ type: 'toolResult', id: 'toolu_2', isError: true, text: 'Erreur : boum', images: [] }]);
@@ -48,7 +48,7 @@ module.exports = function (test) {
     });
 
     test('flux Claude : lignes coupées entre deux paquets rassemblées, lignes illisibles ignorées', () => {
-        const C = load().SIMING.claude;
+        const C = load().SIMINI.claude;
         const lines = [];
         const push = C.lineSplitter((l) => lines.push(l));
         const a = JSON.stringify(LINES.delta), b = JSON.stringify(LINES.result);
@@ -62,19 +62,19 @@ module.exports = function (test) {
     });
 
     test('flux Claude : libellés humains des outils', () => {
-        const C = load().SIMING.claude;
-        assert.strictEqual(C.toolLabel('mcp__siming__get_comp', {}), 'Lit la comp');
-        assert.strictEqual(C.toolLabel('mcp__siming__capture_frame', {}), 'Capture l\'image');
-        assert.strictEqual(C.toolLabel('mcp__siming__run_extendscript', { undoName: 'Logo en bas' }), 'Claude : Logo en bas');
-        assert.strictEqual(C.toolLabel('mcp__siming__run_extendscript', {}), 'Exécute un script');
-        assert.strictEqual(C.toolLabel('mcp__siming__siming_tool', { tool: 'quicktools', action: 'ease' }), 'Geste quicktools / ease');
-        assert.strictEqual(C.toolLabel('mcp__siming__ask_user', {}), 'Pose une question');
+        const C = load().SIMINI.claude;
+        assert.strictEqual(C.toolLabel('mcp__simini__get_comp', {}), 'Lit la comp');
+        assert.strictEqual(C.toolLabel('mcp__simini__capture_frame', {}), 'Capture l\'image');
+        assert.strictEqual(C.toolLabel('mcp__simini__run_extendscript', { undoName: 'Logo en bas' }), 'Claude : Logo en bas');
+        assert.strictEqual(C.toolLabel('mcp__simini__run_extendscript', {}), 'Exécute un script');
+        assert.strictEqual(C.toolLabel('mcp__simini__simini_tool', { tool: 'quicktools', action: 'ease' }), 'Geste quicktools / ease');
+        assert.strictEqual(C.toolLabel('mcp__simini__ask_user', {}), 'Pose une question');
         assert.strictEqual(C.toolLabel('Bash', {}), 'Bash');
     });
 
     test('Markdown réduit : paragraphes, gras, code, blocs, listes ; jamais d\'HTML brut', () => {
         const win = load();
-        const frag = win.SIMING.claude.renderMarkdown(win.document, 'Bonjour **toi**, voici `comp.layer(1)`.\n\n- un\n- deux\n\n1. premier\n2. second\n\n```\nvar a = 1;\n<b>x</b>\n```\n\n<script>alert(1)</script> fin');
+        const frag = win.SIMINI.claude.renderMarkdown(win.document, 'Bonjour **toi**, voici `comp.layer(1)`.\n\n- un\n- deux\n\n1. premier\n2. second\n\n```\nvar a = 1;\n<b>x</b>\n```\n\n<script>alert(1)</script> fin');
         const box = win.document.createElement('div');
         box.append(frag);
         const ps = box.querySelectorAll(':scope > p');
@@ -88,7 +88,7 @@ module.exports = function (test) {
         assert.strictEqual(box.querySelector('b'), null);
         assert.strictEqual(ps[1].textContent, '<script>alert(1)</script> fin');
         const lines = win.document.createElement('div');
-        lines.append(win.SIMING.claude.renderMarkdown(win.document, 'ligne 1\nligne 2'));
+        lines.append(win.SIMINI.claude.renderMarkdown(win.document, 'ligne 1\nligne 2'));
         assert.strictEqual(lines.querySelectorAll('br').length, 1, 'retour à la ligne gardé');
     });
 };

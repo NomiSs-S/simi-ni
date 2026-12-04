@@ -1,29 +1,29 @@
 /*
- * SIMING : gestes de Claude Code qui passent par le panneau (outils de SIMING.mcp.PANEL_TOOLS). Ils font ce que font
- * les boutons, avec le même code : une étape côté panneau (lecture des PSD par Node : SIMING.psd.readItems ; réglages
- * du panneau : SIMING.psdSettings, SIMING.labelRules) autour des fonctions de l'hôte (psdimport.list, importBatch ;
+ * SIMING : gestes de Claude Code qui passent par le panneau (outils de SIMINI.mcp.PANEL_TOOLS). Ils font ce que font
+ * les boutons, avec le même code : une étape côté panneau (lecture des PSD par Node : SIMINI.psd.readItems ; réglages
+ * du panneau : SIMINI.psdSettings, SIMINI.labelRules) autour des fonctions de l'hôte (psdimport.list, importBatch ;
  * labels.analyze, apply). Chargé par claude.html (service MCP) après protocol.js ; testé sans After Effects.
  *
- *   SIMING.mcp.PANEL_GESTURES.psdimport.list(args, ctx)   -> { folder, files, status }
- *   SIMING.mcp.PANEL_GESTURES.psdimport.import(args, ctx) -> { folder, imported, totals, status, report }
- *   SIMING.mcp.PANEL_GESTURES.labels.apply(args, ctx)     -> { comp, changed, status, report? }
- *     ctx : { call(tool, fn, args, { timeoutMs }?), timeoutMs, fs? (Node), settings? (défaut SIMING.settings) }
- *   SIMING.mcp.resolvePsdFiles(files, wanted) -> { items: [{ path, dir }], missing: [raison…] } (fonction pure)
+ *   SIMINI.mcp.PANEL_GESTURES.psdimport.list(args, ctx)   -> { folder, files, status }
+ *   SIMINI.mcp.PANEL_GESTURES.psdimport.import(args, ctx) -> { folder, imported, totals, status, report }
+ *   SIMINI.mcp.PANEL_GESTURES.labels.apply(args, ctx)     -> { comp, changed, status, report? }
+ *     ctx : { call(tool, fn, args, { timeoutMs }?), timeoutMs, fs? (Node), settings? (défaut SIMINI.settings) }
+ *   SIMINI.mcp.resolvePsdFiles(files, wanted) -> { items: [{ path, dir }], missing: [raison…] } (fonction pure)
  *
- * Réglages : ceux du panneau qui fait tourner le service (localStorage de l'extension com.siming.mcp) ; s'il ne
+ * Réglages : ceux du panneau qui fait tourner le service (localStorage de l'extension com.simini.mcp) ; s'il ne
  * partage pas celui du hub, les valeurs par défaut s'appliquent (02_RESSOURCES/02_ASSET, 02_ASSET, toutes les
  * étapes, règles de Libellés par défaut).
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const mcp = SIMING.mcp;
+    const SIMINI = global.SIMINI;
+    const mcp = SIMINI.mcp;
 
     /** Attente minimale de l'import (un lot de PSD lourds prend plusieurs minutes dans After Effects). */
     mcp.IMPORT_TIMEOUT = 600 * 1000;
 
-    const settingsOf = (ctx) => (ctx && ctx.settings) || SIMING.settings;
+    const settingsOf = (ctx) => (ctx && ctx.settings) || SIMINI.settings;
     const keyOf = (p) => String(p).replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
     const isAbsolute = (p) => /^([A-Za-z]:)?[\\/]/.test(String(p));
     const relOf = (f) => (f.dir ? f.dir + '/' : '') + f.name;
@@ -64,7 +64,7 @@
 
     /** psdimport.list sur folder, sinon sur le réglage « Dossier des PSD » ; sans dossier : erreur qui dit quoi faire. */
     async function listPsds(args, ctx) {
-        const a = (args && args.folder) ? { folder: String(args.folder) } : { sourcePath: SIMING.psdSettings.read(settingsOf(ctx)).sourcePath };
+        const a = (args && args.folder) ? { folder: String(args.folder) } : { sourcePath: SIMINI.psdSettings.read(settingsOf(ctx)).sourcePath };
         const l = await ctx.call('psdimport', 'list', a);
         const files = Array.isArray(l.files) ? l.files : [];
         if (!l.folder) {
@@ -81,7 +81,7 @@
 
         async import(args, ctx) {
             const settings = settingsOf(ctx);
-            const cfg = SIMING.psdSettings.read(settings);
+            const cfg = SIMINI.psdSettings.read(settings);
             const l = await listPsds(args, ctx);
             const wanted = Array.isArray(args && args.files) ? args.files.filter((s) => typeof s === 'string' && s.trim()) : [];
             const none = (status, skipped) => ({ folder: l.folder || null, imported: [], totals: { psds: 0, comps: 0, layers: 0 }, status, report: { skipped: skipped || [] } });
@@ -100,7 +100,7 @@
                 if (!items.length) {
                     return none({
                         text: l.files.length
-                            ? 'Aucun PSD à importer : ' + SIMING.plural(l.files.length, 'PSD du dossier est déjà importé', 'PSD du dossier sont déjà importés') + ' (files : les réimporter)'
+                            ? 'Aucun PSD à importer : ' + SIMINI.plural(l.files.length, 'PSD du dossier est déjà importé', 'PSD du dossier sont déjà importés') + ' (files : les réimporter)'
                             : 'Aucun PSD dans ' + l.folder,
                         level: 'warn',
                     });
@@ -108,15 +108,15 @@
             }
             const dirs = {};
             for (const it of items) dirs[it.path] = it.dir;
-            const read = await SIMING.psd.readItems(items.map((it) => it.path), { dirs, steps: cfg.steps, fs: ctx.fs });
-            const r = await ctx.call('psdimport', 'importBatch', { items: read, rules: SIMING.labelRules(settings), bin: cfg.bin, steps: cfg.steps },
+            const read = await SIMINI.psd.readItems(items.map((it) => it.path), { dirs, steps: cfg.steps, fs: ctx.fs });
+            const r = await ctx.call('psdimport', 'importBatch', { items: read, rules: SIMINI.labelRules(settings), bin: cfg.bin, steps: cfg.steps },
                 { timeoutMs: Math.max(ctx.timeoutMs || 0, mcp.IMPORT_TIMEOUT) });
             const imported = Array.isArray(r.imported) ? r.imported : [];
             const totals = { psds: imported.length, comps: 0, layers: 0 };
             for (const i of imported) { totals.comps += i.comps || 0; totals.layers += i.layers || 0; }
             const status = { text: r.status.text, level: r.status.level };
             if (missing.length) {
-                status.text += ' · ' + SIMING.plural(missing.length, 'PSD introuvable', 'PSD introuvables');
+                status.text += ' · ' + SIMINI.plural(missing.length, 'PSD introuvable', 'PSD introuvables');
                 if (status.level === 'ok') status.level = 'warn';
             }
             const skipped = missing.concat((r.report && r.report.skipped) || []);
@@ -129,7 +129,7 @@
         async apply(args, ctx) {
             const settings = settingsOf(ctx);
             const scope = (args && args.scope === 'comp') ? 'comp' : 'selection';
-            const rules = SIMING.labelRules(settings);
+            const rules = SIMINI.labelRules(settings);
             const a = await ctx.call('labels', 'analyze', { scope, rules });
             if (!a.comp || !a.entries.length) {
                 const text = (a.comp && scope === 'selection')

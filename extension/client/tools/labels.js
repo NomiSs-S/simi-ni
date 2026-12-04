@@ -3,13 +3,13 @@
  * Rien n'est automatique : la carte analyse la sélection ou la composition (hôte :
  * host/tools/labels.jsx), le récapitulatif groupe les calques par règle et se corrige à
  * la main, le bouton principal pose les étiquettes. Les règles se règlent dans l'onglet
- * Règles et se gardent dans les réglages du panneau (siming.labels.rules).
+ * Règles et se gardent dans les réglages du panneau (simini.labels.rules).
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
     const KEEP = -1;
 
@@ -39,7 +39,7 @@
 
     function mount(view, ctx) {
         const settings = ctx.settings;
-        const keys = ctx.keys || SIMING.keys;
+        const keys = ctx.keys || SIMINI.keys;
         let state = null;          // dernier état renvoyé par l'hôte
         let defaults = null;       // règles par défaut (hôte)
         let types = [];            // natures [{ id, name }]
@@ -249,7 +249,7 @@
             if (skipped && skipped.length) {
                 ui.dialog({
                     title: 'Calques ignorés',
-                    message: SIMING.plural(skipped.length, 'calque n\'a pas été traité :', 'calques n\'ont pas été traités :'),
+                    message: SIMINI.plural(skipped.length, 'calque n\'a pas été traité :', 'calques n\'ont pas été traités :'),
                     items: skipped,
                 });
             }
@@ -259,7 +259,7 @@
         function renderCard() {
             const n = state && state.comp ? state.entries.length : 0;
             if (n) {
-                card.set({ title: state.comp.name, subtitle: SIMING.plural(n, 'calque analysé', 'calques analysés') + ' · clic = relancer', empty: false });
+                card.set({ title: state.comp.name, subtitle: SIMINI.plural(n, 'calque analysé', 'calques analysés') + ' · clic = relancer', empty: false });
             } else {
                 card.set(scope === 'comp'
                     ? { title: 'Analyser la composition', subtitle: 'Tous les calques de la composition active', empty: true }
@@ -270,7 +270,7 @@
 
         function renderPrimary() {
             const n = changes().length;
-            primary.set(n ? { label: 'Appliquer ' + SIMING.plural(n, 'libellé', 'libellés'), enabled: !busy } : { label: 'Appliquer', enabled: false });
+            primary.set(n ? { label: 'Appliquer ' + SIMINI.plural(n, 'libellé', 'libellés'), enabled: !busy } : { label: 'Appliquer', enabled: false });
         }
 
         /** Groupes [clé de règle, calques] : mots-clés dans l'ordre, puis natures. */
@@ -291,7 +291,7 @@
             if (!entries.length) { list.replaceChildren(); return; }
             const shown = entries.filter((e) => filter === 'all' || listed(e));
             const nListed = entries.filter(listed).length;
-            recapTitle.counter.textContent = SIMING.plural(entries.length, 'calque', 'calques');
+            recapTitle.counter.textContent = SIMINI.plural(entries.length, 'calque', 'calques');
             filterSeg.setLabels([{ label: 'À changer', count: nListed }, { label: 'Tous', count: entries.length }]);
             filterSeg.select(filter === 'all' ? 1 : 0);
             const nodes = [];
@@ -305,7 +305,7 @@
                     ui.labelSwatch({ palette, value: rule.label, allowKeep: true, role: 'rule-swatch', title: 'Couleur de la règle « ' + rule.short + ' »', onChange: (v) => setRule(key, v) }),
                     h('button', {
                         class: 's-lgroup-name', type: 'button', 'data-role': 'group-select', text: rule.name,
-                        title: rule.name + ' · clic = sélectionner ses ' + SIMING.plural(ids.length, 'calque', 'calques') + ' (Ctrl : ajouter)',
+                        title: rule.name + ' · clic = sélectionner ses ' + SIMINI.plural(ids.length, 'calque', 'calques') + ' (Ctrl : ajouter)',
                         onclick: (ev) => select((ev.ctrlKey || ev.metaKey) ? Array.from(selected).concat(ids) : ids),
                     }),
                     h('span', { class: 's-counter', text: String(items.length) })));
@@ -321,7 +321,7 @@
             if (anchor !== undefined) anchorId = anchor;
             renderList();
             if (selected.size > 1) {
-                ctx.status.set(SIMING.plural(selected.size, 'calque sélectionné', 'calques sélectionnés') +
+                ctx.status.set(SIMINI.plural(selected.size, 'calque sélectionné', 'calques sélectionnés') +
                     ' · appuie sur l\'un d\'eux pour choisir leur couleur', 'info');
             }
         }
@@ -359,7 +359,7 @@
                     renderList();
                     renderPrimary();
                     if (targets.length > 1) {
-                        ctx.status.set(SIMING.plural(targets.length, 'calque', 'calques') + ' → ' + ui.labelName(palette, v) +
+                        ctx.status.set(SIMINI.plural(targets.length, 'calque', 'calques') + ' → ' + ui.labelName(palette, v) +
                             ' · à poser avec le bouton bleu', 'info');
                     }
                 },
@@ -445,5 +445,5 @@
         };
     }
 
-    SIMING.registerTool('labels', { help: HELP, mount });
+    SIMINI.registerTool('labels', { help: HELP, mount });
 })(window);

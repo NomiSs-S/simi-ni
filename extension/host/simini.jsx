@@ -4,7 +4,7 @@
  * ============================================================================
  *
  *  Chargé par le panneau CEP (ScriptPath du manifeste). Il ne connaît que des
- *  données : le panneau l'appelle par SIMING.call(outil, fonction, argsEncodés)
+ *  données : le panneau l'appelle par SIMINI.call(outil, fonction, argsEncodés)
  *  et reçoit une enveloppe JSON encodée.
  *
  *  Contenu : JSON maison (ExtendScript n'a pas d'objet JSON), helpers After
@@ -15,7 +15,7 @@
  */
 (function () {
 
-    var SIMING = {};
+    var SIMINI = {};
 
     // ------------------------------------------------------------------------
     //  JSON maison
@@ -163,7 +163,7 @@
         return result;
     };
 
-    SIMING.json = json;
+    SIMINI.json = json;
 
     // ------------------------------------------------------------------------
     //  Helpers After Effects
@@ -256,7 +256,7 @@
     /** « #RRGGBB » d'après la valeur brute d'une préférence de couleur d'étiquette :
      *  4 octets ARGB sous forme de caractères (lecture en encodage BINARY), ou
      *  8 chiffres hexadécimaux. null si la forme est inconnue. */
-    SIMING.parseLabelPref = function (raw) {
+    SIMINI.parseLabelPref = function (raw) {
         if (typeof raw !== 'string') return null;
         if (/^[0-9A-Fa-f]{8}$/.test(raw)) return '#' + raw.substring(2).toUpperCase();
         if (raw.length !== 4) return null;
@@ -283,7 +283,7 @@
                 var previous = $.appEncoding;
                 try {
                     $.appEncoding = 'BINARY';    // un caractère par octet, quel que soit l'encodage système
-                    color = SIMING.parseLabelPref(prefs.getPrefAsString(LABEL_SECTION, key));
+                    color = SIMINI.parseLabelPref(prefs.getPrefAsString(LABEL_SECTION, key));
                 } finally {
                     $.appEncoding = previous;
                 }
@@ -461,7 +461,7 @@
         return b;
     };
 
-    SIMING.geom = geom;
+    SIMINI.geom = geom;
 
     /** Transformation 2D d'un calque à l'instant t (Z et rotations X/Y ignorées). */
     ae.readTransform = function (layer, time) {
@@ -592,10 +592,10 @@
         return prop.propertyGroup(prop.propertyDepth);
     };
 
-    SIMING.ae = ae;
+    SIMINI.ae = ae;
 
     /** "1 enfant", "3 enfants". */
-    SIMING.plural = function (n, one, many) {
+    SIMINI.plural = function (n, one, many) {
         return n + ' ' + ((n === 1) ? one : many);
     };
 
@@ -607,18 +607,18 @@
     var loaded = false;
 
     /** Enregistre l'API publique d'un outil (objet de fonctions). */
-    SIMING.registerTool = function (id, api) {
+    SIMINI.registerTool = function (id, api) {
         tools[id] = api;
         return api;
     };
 
-    SIMING.getTool = function (id) {
+    SIMINI.getTool = function (id) {
         return tools.hasOwnProperty(id) ? tools[id] : null;
     };
 
     /** Point d'entrée du panneau : appelle tools[toolId][fnName](args).
      *  Renvoie toujours une enveloppe JSON encodée par encodeURIComponent. */
-    SIMING.call = function (toolId, fnName, encodedArgs) {
+    SIMINI.call = function (toolId, fnName, encodedArgs) {
         var env;
         try {
             var args = encodedArgs ? json.parse(decodeURIComponent(encodedArgs)) : {};
@@ -643,7 +643,7 @@
     //  Chargement des outils hôtes (host/tools/*.jsx)
     // ------------------------------------------------------------------------
 
-    SIMING.loadTools = function (folder) {
+    SIMINI.loadTools = function (folder) {
         loaded = true;
         if (!folder.exists) {
             loadErrors.push('Dossier introuvable : ' + folder.fsName);
@@ -665,27 +665,27 @@
     function status() {
         var ids = [];
         for (var k in tools) {
-            if (tools.hasOwnProperty(k) && k !== 'siming') ids.push(k);
+            if (tools.hasOwnProperty(k) && k !== 'simini') ids.push(k);
         }
         ids.sort();
         return { tools: ids, errors: loadErrors.slice(0) };
     }
 
-    SIMING.registerTool('siming', {
+    SIMINI.registerTool('simini', {
         status: status,
         /** Le panneau donne la racine de l'extension : sert si $.fileName n'a pas suffi. */
         init: function (args) {
-            if (!loaded && args && args.root) SIMING.loadTools(new Folder(args.root + '/host/tools'));
+            if (!loaded && args && args.root) SIMINI.loadTools(new Folder(args.root + '/host/tools'));
             return status();
         }
     });
 
-    $.global.SIMING = SIMING;
+    $.global.SIMINI = SIMINI;
 
     // Le chemin du script n'est fiable qu'au chargement : on charge les outils tout de suite.
     try {
         var me = new File($.fileName);
-        if (/siming\.jsx$/i.test(me.name)) SIMING.loadTools(new Folder(me.parent.absoluteURI + '/tools'));
-    } catch (e) { /* le panneau appellera siming.init avec la racine */ }
+        if (/simini\.jsx$/i.test(me.name)) SIMINI.loadTools(new Folder(me.parent.absoluteURI + '/tools'));
+    } catch (e) { /* le panneau appellera simini.init avec la racine */ }
 
 })();

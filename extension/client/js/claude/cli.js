@@ -2,14 +2,14 @@
  * SIMING : onglet Claude, trouver et lancer Claude Code (abonnement de l'équipe, connexion
  * gardée par Claude Code lui-même). Modules Node passés en argument : testable sans CEP.
  *
- *   SIMING.claude.candidates(platform, env) -> chemins essayés
- *   SIMING.claude.findClaude({ fs, execFile, platform, env, configured }) -> Promise(chemin | null)
- *   SIMING.claude.buildArgs({ port, token, client, resume, model, systemPrompt }) -> arguments
- *   SIMING.claude.createSession({ spawn, file, args, cwd, env }) -> session
+ *   SIMINI.claude.candidates(platform, env) -> chemins essayés
+ *   SIMINI.claude.findClaude({ fs, execFile, platform, env, configured }) -> Promise(chemin | null)
+ *   SIMINI.claude.buildArgs({ port, token, client, resume, model, systemPrompt }) -> arguments
+ *   SIMINI.claude.createSession({ spawn, file, args, cwd, env }) -> session
  *     session : { send(texte) -> bool, stop(), on(type | '*', fn), alive }
  *     événements : ceux de stream.js (ViewEvent), puis { type: 'exit', code, stderr } une fois
- *   SIMING.claude.loginCommand(platform, file) -> { file, args } : terminal qui lance claude
- *   SIMING.claude.SYSTEM_PROMPT : consignes ajoutées à celles du serveur MCP
+ *   SIMINI.claude.loginCommand(platform, file) -> { file, args } : terminal qui lance claude
+ *   SIMINI.claude.SYSTEM_PROMPT : consignes ajoutées à celles du serveur MCP
  *
  * Claude Code tourne sans terminal : claude -p, entrée et sortie en flux JSON, seuls outils
  * ceux du serveur MCP SIMING (--tools "" coupe lecture / écriture de fichiers et shell).
@@ -18,8 +18,8 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING = global.SIMING || {};
-    const claude = SIMING.claude = SIMING.claude || {};
+    const SIMINI = global.SIMINI = global.SIMINI || {};
+    const claude = SIMINI.claude = SIMINI.claude || {};
 
     claude.INSTALL_URL = 'https://docs.claude.com/en/docs/claude-code/setup';
     claude.MAX_STDERR = 4000;
@@ -31,7 +31,7 @@
         '- Un appel run_extendscript par étape logique, avec un undoName parlant : chacun s\'annule d\'un Ctrl+Z (Cmd+Z).',
         '- Pose tes questions avec l\'outil ask_user (choix cliquables quand c\'est possible), jamais en texte libre suivi d\'une action.',
         '- Demande avec ask_user avant une action lourde : enregistrer, fermer ou ouvrir un projet, supprimer des éléments, écrire des fichiers, lancer un rendu.',
-        '- Tu n\'as accès qu\'à After Effects (outils siming) : ni fichiers ni commandes de l\'ordinateur.',
+        '- Tu n\'as accès qu\'à After Effects (outils simini) : ni fichiers ni commandes de l\'ordinateur.',
         '- Réponds en français, brièvement, en tutoyant.',
     ].join('\n');
 
@@ -80,14 +80,14 @@
     };
 
     claude.mcpConfig = function ({ port, token, client }) {
-        return { mcpServers: { siming: { type: 'http', url: 'http://127.0.0.1:' + port + '/mcp',
-            headers: { Authorization: 'Bearer ' + token, 'X-Siming-Client': client } } } };
+        return { mcpServers: { simini: { type: 'http', url: 'http://127.0.0.1:' + port + '/mcp',
+            headers: { Authorization: 'Bearer ' + token, 'X-Simini-Client': client } } } };
     };
 
     claude.buildArgs = function (o) {
         const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
             '--include-partial-messages', '--strict-mcp-config', '--setting-sources', 'project,local',
-            '--tools', '', '--allowedTools', 'mcp__siming__*',
+            '--tools', '', '--allowedTools', 'mcp__simini__*',
             '--mcp-config', JSON.stringify(claude.mcpConfig(o)),
             '--append-system-prompt', o.systemPrompt || claude.SYSTEM_PROMPT];
         if (o.resume) args.push('--resume', String(o.resume));

@@ -7,15 +7,15 @@ const path = require('path');
 const crypto = require('crypto');
 const { loadHost, makeDom, hostEvalScript } = require('./helpers');
 
-const SCRIPTS = ['js/siming.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/ui/rail.js',
+const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/ui/rail.js',
     'js/bridge.js', 'js/keys.js', 'js/mcp/server.js', 'js/mcp/settings.js', 'js/hub.js'];
 
 /** Faux accès du hub : vrais fichiers (dossier temporaire), événements notés. */
 function fakeEnv(win) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-hub-claude-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-hub-claude-'));
     const listeners = {};
     const env = {
-        fs, path, crypto, file: win.SIMING.mcp.configFile(path, dir),
+        fs, path, crypto, file: win.SIMINI.mcp.configFile(path, dir),
         emitted: [], opened: 0,
         on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
         emit(type, data) { env.emitted.push(type); },
@@ -28,18 +28,18 @@ function fakeEnv(win) {
 function setup(opts) {
     const o = opts || {};
     const win = makeDom(SCRIPTS);
-    win.SIMING.mcp.TIMING = { answer: 10, start: 20 };
+    win.SIMINI.mcp.TIMING = { answer: 10, start: 20 };
     const env = o.env === null ? null : fakeEnv(win);
-    if (env && o.cfg) win.SIMING.mcp.writeConfig(fs, path, env.file, o.cfg);
+    if (env && o.cfg) win.SIMINI.mcp.writeConfig(fs, path, env.file, o.cfg);
     const { sandbox } = loadHost();
-    const hub = win.SIMING.startHub({
+    const hub = win.SIMINI.startHub({
         root: win.document.getElementById('app'),
-        list: { version: '1.4.0', repository: 'OWNER/siming', tools: [{ id: 'demo', name: 'Démo', icon: 'ancre', version: '0.1.0', script: 'tools/demo.js' }] },
-        bridge: win.SIMING.createBridge(hostEvalScript(sandbox)), openExtension: null, claude: env,
+        list: { version: '1.4.0', repository: 'OWNER/simi-ni', tools: [{ id: 'demo', name: 'Démo', icon: 'ancre', version: '0.1.0', script: 'tools/demo.js' }] },
+        bridge: win.SIMINI.createBridge(hostEvalScript(sandbox)), openExtension: null, claude: env,
     });
     const $ = (sel) => win.document.querySelector(sel);
     const pane = $('[data-pane=claude]');
-    const cfg = () => win.SIMING.mcp.readConfig(fs, env.file);
+    const cfg = () => win.SIMINI.mcp.readConfig(fs, env.file);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     return { win, hub, env, $, pane, cfg, wait };
 }
@@ -69,7 +69,7 @@ module.exports = function (test) {
         const cfg = t.cfg();
         assert.strictEqual(cfg.enabled, true);
         assert.ok(/^[0-9a-f]{48}$/.test(cfg.token));
-        assert.deepEqual(t.env.emitted, ['com.siming.mcp.reload']);
+        assert.deepEqual(t.env.emitted, ['com.simini.mcp.reload']);
         assert.strictEqual(t.$('[data-role=claude-setup]').hidden, false);
         assert.ok(t.$('[data-role=claude-command]').textContent.includes('Bearer ' + cfg.token));
         assert.ok(t.$('[data-role=claude-command]').textContent.includes('http://127.0.0.1:47821/mcp'));
@@ -82,15 +82,15 @@ module.exports = function (test) {
 
     test('Réglages › Claude : état du service (actif, appels), activité dans la ligne de statut', () => {
         const t = setup({ cfg: { enabled: true, port: 47821, token: 'ab'.repeat(24) } });
-        assert.deepEqual(t.env.emitted, ['com.siming.mcp.ping'], 'à l\'ouverture : demande l\'état');
-        t.env.fire('com.siming.mcp.state', { enabled: true, running: true, port: 47821, calls: 2 });
+        assert.deepEqual(t.env.emitted, ['com.simini.mcp.ping'], 'à l\'ouverture : demande l\'état');
+        t.env.fire('com.simini.mcp.state', { enabled: true, running: true, port: 47821, calls: 2 });
         const row = t.$('[data-role=claude-state]');
         assert.strictEqual(row.getAttribute('data-level'), 'ok');
         assert.strictEqual(row.textContent, 'Actif sur cet ordinateur, port 47821 · 2 appels');
-        t.env.fire('com.siming.mcp.activity', { text: 'Claude : Titre animé', level: 'ok' });
+        t.env.fire('com.simini.mcp.activity', { text: 'Claude : Titre animé', level: 'ok' });
         assert.strictEqual(t.hub.status.text, 'Claude : Titre animé');
         assert.ok(/3 appels/.test(row.textContent));
-        t.env.fire('com.siming.mcp.state', { enabled: true, running: false, error: 'Serveur : boum' });
+        t.env.fire('com.simini.mcp.state', { enabled: true, running: false, error: 'Serveur : boum' });
         assert.deepEqual([row.getAttribute('data-level'), row.textContent], ['error', 'Serveur : boum']);
     });
 
@@ -99,7 +99,7 @@ module.exports = function (test) {
         await t.wait(60);
         assert.strictEqual(t.env.opened, 1, 'extension invisible demandée');
         assert.ok(/Service introuvable/.test(t.$('[data-role=claude-state]').textContent));
-        t.env.fire('com.siming.mcp.state', { enabled: true, running: true, port: 47821, calls: 0 });
+        t.env.fire('com.simini.mcp.state', { enabled: true, running: true, port: 47821, calls: 0 });
         assert.ok(/^Actif/.test(t.$('[data-role=claude-state]').textContent));
     });
 
@@ -108,7 +108,7 @@ module.exports = function (test) {
         const t = setup({ cfg: { enabled: true, port: 47821, token } });
         const portBtn = t.$('[data-role=claude-port]');
         assert.strictEqual(portBtn.hidden, true);
-        t.env.fire('com.siming.mcp.state', { enabled: true, running: false, errorCode: 'EADDRINUSE', error: 'Port 47821 déjà pris par un autre programme' });
+        t.env.fire('com.simini.mcp.state', { enabled: true, running: false, errorCode: 'EADDRINUSE', error: 'Port 47821 déjà pris par un autre programme' });
         assert.strictEqual(portBtn.hidden, false);
         portBtn.click();
         const port = t.cfg().port;
@@ -135,8 +135,8 @@ module.exports = function (test) {
     });
 
     test('Réglages › Claude : état calculé (éteint, actif, erreur, introuvable, démarrage)', () => {
-        const { SIMING } = makeDom(SCRIPTS);
-        const st = SIMING.mcp.serviceState;
+        const { SIMINI } = makeDom(SCRIPTS);
+        const st = SIMINI.mcp.serviceState;
         const on = { enabled: true, port: 5000 };
         assert.strictEqual(st({ enabled: false }, null).level, 'info');
         assert.strictEqual(st(on, { running: true, port: 5000, calls: 1 }).text, 'Actif sur cet ordinateur, port 5000 · 1 appel');
@@ -154,17 +154,17 @@ module.exports = function (test) {
         const runs = [];
         Object.assign(env, { platform: 'win32', procEnv: {}, execFile(file, args, opts, cb) { runs.push([file, args]); setTimeout(() => cb(null, '2.1.185 (Claude Code)\n', ''), 0); } });
         const { sandbox } = loadHost();
-        const hub = win.SIMING.startHub({
+        const hub = win.SIMINI.startHub({
             root: win.document.getElementById('app'), claude: env, openExtension: null,
-            list: { version: '1.6.0', repository: 'OWNER/siming', tools: [{ id: 'demo', name: 'Démo', icon: 'ancre', version: '0.1.0', script: 'tools/demo.js' }] },
-            bridge: win.SIMING.createBridge(hostEvalScript(sandbox)),
+            list: { version: '1.6.0', repository: 'OWNER/simi-ni', tools: [{ id: 'demo', name: 'Démo', icon: 'ancre', version: '0.1.0', script: 'tools/demo.js' }] },
+            bridge: win.SIMINI.createBridge(hostEvalScript(sandbox)),
         });
         const $ = (sel) => win.document.querySelector(sel);
         const commit = (role, v) => { const i = $('[data-role=' + role + '] input'); i.value = v; i.dispatchEvent(new win.Event('change')); };
         commit('claude-path', '  ' + exe + ' ');
         commit('claude-model', 'opus');
-        assert.strictEqual(win.localStorage.getItem('siming.claudeCode.path'), exe);
-        assert.strictEqual(win.localStorage.getItem('siming.claudeCode.model'), 'opus');
+        assert.strictEqual(win.localStorage.getItem('simini.claudeCode.path'), exe);
+        assert.strictEqual(win.localStorage.getItem('simini.claudeCode.model'), 'opus');
         $('[data-role=claude-test]').click();
         for (let i = 0; i < 50 && hub.status.level !== 'ok'; i++) await new Promise((r) => setTimeout(r, 5));
         assert.deepEqual(runs.pop(), [exe, ['--version']]);

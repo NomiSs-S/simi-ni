@@ -22,7 +22,7 @@ function host() {
 /** Arborescence réelle dans le dossier temporaire :
  *  PROJ/02_RESSOURCES/02_ASSET/{1.psd, 2.psd, 10.psd, notes.txt, SOUS/}, PROJ/03_PROJET/p.aep. */
 function tree() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-psd-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-psd-'));
     const asset = path.join(root, 'PROJ', '02_RESSOURCES', '02_ASSET');
     const projet = path.join(root, 'PROJ', '03_PROJET');
     fs.mkdirSync(path.join(asset, 'SOUS'), { recursive: true });
@@ -85,7 +85,7 @@ module.exports = function (test) {
 
     test('Import PSD : RF4, arborescence sans 02_RESSOURCES/02_ASSET -> dossier introuvable', withTree((t) => {
         const { call } = host();
-        const autre = fs.mkdtempSync(path.join(os.tmpdir(), 'siming-psd-autre-'));
+        const autre = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-psd-autre-'));
         try {
             fs.mkdirSync(path.join(autre, 'a', 'b'), { recursive: true });
             fs.writeFileSync(path.join(autre, 'a', 'b', 'p.aep'), 'x');
@@ -149,7 +149,7 @@ module.exports = function (test) {
 
     test('Import PSD : naturalCompare (nombres, casse, zéros en tête départagés) et isPsdName', () => {
         const { sandbox } = host();
-        const core = sandbox.SIMING.getTool('psdimport')._core;
+        const core = sandbox.SIMINI.getTool('psdimport')._core;
         const cmp = core.naturalCompare;
         assert.ok(cmp('2.psd', '10.psd') < 0);
         assert.ok(cmp('a2.psd', 'a10.psd') < 0);
@@ -202,7 +202,7 @@ module.exports = function (test) {
         if (o.rotation) setState(st, 'ADBE Rotate Z', o.rotation);
         if (o.opacity !== undefined) setState(st, 'ADBE Opacity', o.opacity);
         comp.addLayer('Bas');
-        const core = sandbox.SIMING.getTool('psdimport')._core;
+        const core = sandbox.SIMINI.getTool('psdimport')._core;
         return { comp, st, core, run: (shape) => core.replaceWithShape(comp, comp.layer(2), shape) };
     }
 
@@ -734,7 +734,7 @@ module.exports = function (test) {
     // ---- Revue finale : vrais descripteurs jusqu'à l'hôte, taille du métrage, compo active, limite des angles ----
 
     test('Import PSD : C1, « Rectangle » de 7.psd passe les contrôles de l\'hôte, sans style lu (sauté si le fichier manque)', () => {
-        const REAL = process.env.SIMING_PSD_SAMPLES ? process.env.SIMING_PSD_SAMPLES + '/7.psd' : '';
+        const REAL = process.env.SIMINI_PSD_SAMPLES ? process.env.SIMINI_PSD_SAMPLES + '/7.psd' : '';
         if (!fs.existsSync(REAL)) return;
         const reader = require('../extension/client/js/psd/reader.js');
         const shapesOf = require('../extension/client/js/psd/shapes.js');
@@ -831,8 +831,8 @@ module.exports = function (test) {
     //  importBatch : import du lot (compo, formes, textes, libellés), sur le faux importFile
     // ------------------------------------------------------------------------
 
-    const PSD_A = path.join(os.tmpdir(), 'siming-import-test', '1.psd');
-    const PSD_B = path.join(os.tmpdir(), 'siming-import-test', '2.psd');
+    const PSD_A = path.join(os.tmpdir(), 'simini-import-test', '1.psd');
+    const PSD_B = path.join(os.tmpdir(), 'simini-import-test', '2.psd');
     const RULES = { words: [], types: { shape: 5, text: 6, precomp: 7, image: 8 } };
     /** Le PSD par défaut, dont « Rectangle 1 » a des styles de calque (After les importe avec le PSD). */
     const STYLED_RECIPE = { layers: [{ name: '1', group: { layers: [{ name: 'Rectangle 1', styles: ['outerGlow'] }, { name: 'PourQUOI ???', psdText: 'PourQUOI ???' }, { name: 'Calque 0' }] } }] };
@@ -922,7 +922,7 @@ module.exports = function (test) {
         const holder = main.addLayer('Groupe', { source: sub, locked: true });
         setState(holder, 'ADBE Anchor Point', [960, 540]);
         setState(holder, 'ADBE Position', [960, 540]);
-        const core = sandbox.SIMING.getTool('psdimport')._core;
+        const core = sandbox.SIMINI.getTool('psdimport')._core;
         return { sub, main, states, holder, crop: () => core.cropPrecomp(sub, [main.layer(1)]) };
     }
     const valueOf = (st, m) => plain(st.transform.children.find((c) => c.matchName === m).value);

@@ -1,12 +1,12 @@
 /*
  * SIMING : réglages de l'import des PSD (Boîte à outils › Importer les PSD), enregistrés par utilisateur dans
- * SIMING.settings (clés « psd.* »). Une valeur vide ou invalide n'est jamais enregistrée.
+ * SIMINI.settings (clés « psd.* »). Une valeur vide ou invalide n'est jamais enregistrée.
  *
- *   SIMING.psdSettings.DEFAULTS     { sourcePath, bin } : valeurs par défaut des deux chemins
- *   SIMING.psdSettings.STEPS        étapes de l'import : [{ id, label }], toutes faites par défaut
- *   SIMING.psdSettings.checkPath(texte) -> { ok: true, value } | { ok: false, error }
- *   SIMING.psdSettings.read(store?) -> { sourcePath, bin, steps: { texts, shapes, labels, crop, anchors } }
- *   SIMING.psdSettings.pane(el, { status, store? }) -> { refresh() } : l'onglet « Import PSD » de Réglages
+ *   SIMINI.psdSettings.DEFAULTS     { sourcePath, bin } : valeurs par défaut des deux chemins
+ *   SIMINI.psdSettings.STEPS        étapes de l'import : [{ id, label }], toutes faites par défaut
+ *   SIMINI.psdSettings.checkPath(texte) -> { ok: true, value } | { ok: false, error }
+ *   SIMINI.psdSettings.read(store?) -> { sourcePath, bin, steps: { texts, shapes, labels, crop, anchors } }
+ *   SIMINI.psdSettings.pane(el, { status, store? }) -> { refresh() } : l'onglet « Import PSD » de Réglages
  *
  * sourcePath : dossier des PSD, cherché depuis le dossier du projet en remontant. bin : chutier du panneau
  * Projet où l'import range tout (« A/B » = chutiers imbriqués). steps : ce que l'import fait après avoir
@@ -15,7 +15,7 @@
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
+    const SIMINI = global.SIMINI;
     const PREFIX = 'psd.';
 
     const DEFAULTS = { sourcePath: '02_RESSOURCES/02_ASSET', bin: '02_ASSET' };
@@ -54,7 +54,7 @@
 
     /** Réglages courants (défauts pour ce qui manque ou est invalide). */
     function read(store) {
-        const st = store || SIMING.settings;
+        const st = store || SIMINI.settings;
         const out = { steps: {} };
         for (const f of FIELDS) {
             const c = checkPath(st.get(PREFIX + f.key, DEFAULTS[f.key]));
@@ -66,16 +66,16 @@
 
     /** Remet les valeurs par défaut. */
     function reset(store) {
-        const st = store || SIMING.settings;
+        const st = store || SIMINI.settings;
         for (const f of FIELDS) st.set(PREFIX + f.key, DEFAULTS[f.key]);
         for (const s of STEPS) st.set(PREFIX + 'step.' + s.id, '1');
     }
 
     /** Onglet « Import PSD » de Réglages : deux chemins, les étapes, « Rétablir ». */
     function pane(el, { status, store }) {
-        const ui = SIMING.ui;
+        const ui = SIMINI.ui;
         const h = ui.h;
-        const st = store || SIMING.settings;
+        const st = store || SIMINI.settings;
         const fields = {};
         const nodes = [];
         for (const f of FIELDS) {
@@ -122,5 +122,5 @@
         return { refresh };
     }
 
-    SIMING.psdSettings = { DEFAULTS, STEPS, checkPath, read, reset, pane };
+    SIMINI.psdSettings = { DEFAULTS, STEPS, checkPath, read, reset, pane };
 })(window);

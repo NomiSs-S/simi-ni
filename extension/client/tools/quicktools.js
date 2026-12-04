@@ -4,14 +4,14 @@
  * geste appelle l'API, qui renvoie un compte rendu et un statut. La sélection n'est
  * connue qu'au clic : les boutons portent le verbe seul, le statut donne la quantité.
  * Pas de bouton principal : le dernier geste est cerclé d'accent et Entrée le rejoue.
- * Chaque geste est aussi une action du registre de raccourcis (SIMING.keys) : par
+ * Chaque geste est aussi une action du registre de raccourcis (SIMINI.keys) : par
  * défaut Entrée = rejouer, pavé numérique 1–9 = ancrage ; tout se règle dans Réglages.
  */
 (function (global) {
     'use strict';
 
-    const SIMING = global.SIMING;
-    const ui = SIMING.ui;
+    const SIMINI = global.SIMINI;
+    const ui = SIMINI.ui;
     const h = ui.h;
 
     const HELP = {
@@ -60,7 +60,7 @@
         let busy = null;
         let last = null;   // { el, replay } : dernier geste, rejoué par Entrée
         const settings = ctx.settings;
-        const keys = ctx.keys || SIMING.keys;
+        const keys = ctx.keys || SIMINI.keys;
         const pref = (key, fallback) => {
             const v = parseFloat(settings.get('quicktools.' + key, fallback));
             return isNaN(v) ? fallback : v;
@@ -180,7 +180,7 @@
             if (skipped && skipped.length) {
                 ui.dialog({
                     title: 'Éléments ignorés',
-                    message: SIMING.plural(skipped.length, 'élément n\'a pas été traité :', 'éléments n\'ont pas été traités :'),
+                    message: SIMINI.plural(skipped.length, 'élément n\'a pas été traité :', 'éléments n\'ont pas été traités :'),
                     items: skipped,
                 });
             }
@@ -195,5 +195,5 @@
         };
     }
 
-    SIMING.registerTool('quicktools', { help: HELP, mount });
+    SIMINI.registerTool('quicktools', { help: HELP, mount });
 })(window);

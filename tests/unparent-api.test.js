@@ -1,5 +1,5 @@
 'use strict';
-/* API publique d'Unparent, appelée exactement comme par le pont (SIMING.call). */
+/* API publique d'Unparent, appelée exactement comme par le pont (SIMINI.call). */
 const assert = require('assert');
 const { scene, otherComp, loadHost, callHost, app } = require('./helpers');
 
