@@ -662,7 +662,7 @@ section « Renommage SIMING → Simi-ni ».
 - App SIMI (`~/Documents/PRO/SPLASHR/SIMI/app`, **non commité**, à reconstruire pour servir) : serveur « simini » dans
   le `mcp.json` des profils et `SERVEURS_LIBRES`, réglages lus dans `<données>/Simi-ni/claude.json` avec repli sur
   `SIMING/claude.json` tant que Simi-ni n'a pas tourné (`config_simini_dans`, testé), libellés des outils
-  `("simini", …)`, `simini_tool`, consignes et commentaires. `cargo test -p simi_core -p simi_ui` : 183 + 128 + 13,
+  `("simini", …)`, `simini_tool`, consignes et commentaires. `cargo test -p simi_core -p simi_ui` : 324 tests,
   0 échec ; `garde/tests` : 25 OK.
 - Dépôt SIMING_MAX (**non commité**) : `profil/mcp_siming.py` -> `profil/mcp_simini.py` (`Simini`, `ErreurSimini`),
   `profil/lanceur.py` (`config_simini`, même repli, serveur « simini »), `entrainement/nuit.py`, `films.py`,
