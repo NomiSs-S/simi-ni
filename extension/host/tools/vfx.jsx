@@ -4,14 +4,14 @@
  * ============================================================================
  *
  *  Le roto d'un objet dans un rush, par les outils de SIMI (SAM 2.1, relecture,
- *  ViTMatte : dépôt SIMING_MAX, dossier vfx/), lancés par le panneau.
+ *  ViTMatte : dépôt SIMI, dossier vfx/), lancés par le panneau.
  *
  *  1. inspect  : lit le calque sélectionné (un rush, vidéo ou séquence) et le masque
  *                tracé autour de l'objet ; prépare le travail (le cadre, l'image où il est
  *                tracé, le morceau du rush utilisé dans la comp, le dossier
  *                02_RESSOURCES/04_VFX/<RUSH>/ du projet). Ne touche à rien.
  *  2. le panneau écrit le travail, lance Python, suit son avancement ;
- *  3. importer : lit le manifeste écrit par Python (importer_vfx.jsx de SIMING_MAX) :
+ *  3. importer : lit le manifeste écrit par Python (importer_vfx.jsx de SIMI) :
  *                précomp RUSH_<rush> (plaque, objet détouré, cache), qui remplace le rush
  *                dans la comp, même temps et même place. Un seul Ctrl+Z.
  *

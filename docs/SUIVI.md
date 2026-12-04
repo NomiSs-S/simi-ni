@@ -654,32 +654,33 @@ suppression, ordre des dossiers, non-écrasement, une seule fois ; installeurs ;
 `node tools/release.js --dry-run` : « Simi-ni 2.0.0, 7 outil(s) ». **À faire dans After** : `TESTS-MANUELS.md`,
 section « Renommage SIMING → Simi-ni ».
 
-**Hors du dépôt, fait le même jour avec l'accord de Simon (« tu peux tout modifier »)**
+**Hors du dépôt, fait le même jour à la demande de Simon (« tu peux tout modifier », puis « fais toi-même tout ce
+qu'il me reste à faire, et renomme aussi TOUT siming max en Simi »)**
+- Dépôt GitHub renommé : `NomiSs-S/siming` -> **`NomiSs-S/simi-ni`** (`gh repo rename`, GitHub redirige l'ancien nom) ;
+  `origin` de ce dossier mis à jour. Rien n'a été poussé.
 - Claude Code de Simon : serveur `siming` de `~/.claude.json` remplacé par `simini` (`claude mcp add-json` puis
   `claude mcp remove`), même adresse `http://127.0.0.1:47821/mcp`, même jeton. Les sessions déjà ouvertes gardent
-  `mcp__siming__*` jusqu'à leur relance. Tant qu'After fait tourner SIMING 1.7.0, le geste s'appelle
-  `mcp__simini__siming_tool` ; après `dev-install` et relance d'After, `mcp__simini__simini_tool`.
-- App SIMI (`~/Documents/PRO/SPLASHR/SIMI/app`, **non commité**, à reconstruire pour servir) : serveur « simini » dans
-  le `mcp.json` des profils et `SERVEURS_LIBRES`, réglages lus dans `<données>/Simi-ni/claude.json` avec repli sur
-  `SIMING/claude.json` tant que Simi-ni n'a pas tourné (`config_simini_dans`, testé), libellés des outils
-  `("simini", …)`, `simini_tool`, consignes et commentaires. `cargo test -p simi_core -p simi_ui` : 324 tests,
-  0 échec ; `garde/tests` : 25 OK.
-- Dépôt SIMING_MAX (**non commité**) : `profil/mcp_siming.py` -> `profil/mcp_simini.py` (`Simini`, `ErreurSimini`),
-  `profil/lanceur.py` (`config_simini`, même repli, serveur « simini »), `entrainement/nuit.py`, `films.py`,
-  `scripts_ae.py`, leurs tests, `bibliotheque/SKILL.md` (serveur MCP `simini`, `simini_tool`), `socle/*.md`,
-  `entrainement/MAC.md`, commentaires de `vfx/` ; `bibliotheque/mesures/` reconnaît les deux noms (Simi-ni et
-  SIMING) dans les projets mesurés. Tests : profil 47 OK, entrainement OK, synchro OK (`releve` : échecs d'avant,
-  modules Windows, fichiers non touchés). Gardés : journaux, comptes rendus des nuits, brouillons, specs datées.
+  `mcp__siming__*` jusqu'à leur relance.
+- App SIMI (copie du Mac `~/Documents/PRO/SPLASHR/SIMI/app`, commit `06fabce`) : serveur « simini », réglages dans
+  `Simi-ni/claude.json` (repli sur `SIMING/`), dossier du projet `SIMI` par défaut, `renamed_copy` retrouve un chemin
+  sous l'un ou l'autre nom (`SIMING_MAX` <-> `SIMI`). Tests verts. **Reconstruite et installée** dans
+  `/Applications/SIMI.app` (l'ancienne dans la corbeille).
+- Projet SIMI, ex-SIMING_MAX (côté KINGSTON, commit `2faf7bd`) : `profil/mcp_simini.py`, `lanceur.py`, `nuit.py`,
+  `films.py`, `scripts_ae.py`, tests, `bibliotheque/` (SKILL, socle, mesures qui reconnaissent les deux noms),
+  `synchro/` (vise `/Volumes/KINGSTON/PERSO/SIMI`, repli sur l'ancien dossier), chemins de `selection.json` et
+  `essai.json`, `ETAT.md`, `consignes.md`, `MAC.md`. Tests profil, entraînement, synchro verts (`releve` : les mêmes
+  échecs qu'avant, chemins Windows sur Mac). Gardés : journaux, nuits, brouillons, specs datées, données du relevé
+  (`donnees/`, 1 113 fichiers dont le champ `sortie` cite l'ancien chemin : rien ne le relit, le prochain relevé le
+  réécrit). `REPRISE.md`, `vfx/` et la spec VFX du jour (travail non commité d'une autre session) : pas commités.
+- Ce dépôt : `vfx.js`, `vfx.jsx`, `TESTS-MANUELS.md`, `animations-mesures.md` disent SIMI au lieu de SIMING_MAX.
 
-**Reste à faire par Simon**
-1. Quitter After, `tools/dev-install.command`, relancer After ; dérouler `TESTS-MANUELS.md` › Renommage.
-2. Renommer le dépôt GitHub : github.com/NomiSs-S/siming › Settings › General › Repository name : `simi-ni`
-   › Rename (GitHub redirige l'ancien nom), puis dans ce dossier :
-   `git remote set-url origin https://github.com/NomiSs-S/simi-ni.git`. Un autre nom : changer `repository` dans
-   `extension/client/tools.json` et les liens de `README.md`, `docs/INSTALLATION.md`.
-3. Sur le PC : renommer `~/.siming` en `~/.simini` et `siming-cert.p12` en `simini-cert.p12` (sinon `release.js`
-   prend l'ancien en repli) ; relancer `tools/dev-install.bat` (retire la jonction `com.siming`).
-4. Reconstruire l'app SIMI ; relire et commiter SIMI et SIMING_MAX.
+**Pas fait, et pourquoi**
+- Synchro KINGSTON <-> Mac (`synchro.py --conflits mac`) : refusée par le garde-fou de Claude Code (elle remplace et
+  met à la corbeille ~550 fichiers). Les modifications sont faites pour qu'elle passe sans conflit : l'app sur la
+  copie du Mac, le reste sur la KINGSTON. À lancer par Simon (`synchro/SYNCHRONISER.command`).
+- After Effects ouvert avec un projet jamais enregistré et modifié : ni quitté ni relancé sans l'avis de Simon ;
+  `dev-install` attend.
+- Certificat sur le PC (`~/.siming`) : pas joignable depuis le Mac.
 
 ## Pistes
 

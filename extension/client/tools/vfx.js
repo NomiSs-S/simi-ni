@@ -4,7 +4,7 @@
  * Le panneau fait le lien entre After Effects et Python :
  *  1. l'hôte lit le calque sélectionné et son masque (host/tools/vfx.jsx : inspect) ;
  *  2. le panneau écrit le travail dans 02_RESSOURCES/04_VFX/<RUSH>/travail.json et lance
- *     Python (vfx/lancer_roto.py de SIMING_MAX), détaché : After reste libre pendant le calcul ;
+ *     Python (vfx/lancer_roto.py de SIMI), détaché : After reste libre pendant le calcul ;
  *  3. il lit etat.json chaque seconde (barre d'avancement) ; le panneau peut être fermé et
  *     rouvert, le travail en cours est retrouvé (réglage vfx.job) ;
  *  4. à la fin, l'hôte importe (importer) : précomp RUSH_<rush> qui remplace le rush.
@@ -95,7 +95,7 @@
         view.append(banner, h('div', { class: 's-stack' }, hint, primary), running, report, planche);
 
         if (!cfg) {
-            banner.set('Outils VFX non installés sur cette machine (vfx/installer.sh de SIMING_MAX)');
+            banner.set('Outils VFX non installés sur cette machine (vfx/installer.sh de SIMI)');
             primary.set({ enabled: false });
             ctx.status.set('Outils VFX non installés', 'warn');
             return { ready: Promise.resolve(), idle: () => Promise.resolve(), getJob: () => null };

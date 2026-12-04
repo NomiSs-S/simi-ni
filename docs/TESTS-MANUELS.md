@@ -256,7 +256,7 @@ Tests automatiques sur une planche réelle : `SIMINI_PSD_SAMPLES=<dossier conten
 
 ## VFX (1.7.0)
 
-Sur une machine où `vfx/installer.sh` de SIMING_MAX a tourné (sinon l'outil n'est pas dans le hub : le vérifier aussi).
+Sur une machine où `vfx/installer.sh` de SIMI a tourné (sinon l'outil n'est pas dans le hub : le vérifier aussi).
 Un projet **d'essai** enregistré dans `…/03_PROJET/`, à côté de `02_RESSOURCES`, avec un rush (vidéo ou séquence).
 
 - [ ] Hub : l'outil VFX (picto masque) est là ; sans `simi-vfx.json`, il n'y est pas, et son panneau isolé dit « Outils VFX non installés ».

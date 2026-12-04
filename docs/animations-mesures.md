@@ -95,7 +95,7 @@ CIP (du bas) et PZB (du haut) donnent **la même courbe** une fois le temps rame
 
 ## Pour finir les mesures
 
-Hors dépôt, dans le dossier d'essais des presets de `SIMING_MAX` : les images rendues (`frames\`) et leurs fiches `*_info.txt`. Les projets à copier pour les presets manquants se retrouvent par le relevé (le plus récent qui porte le code). Pour chacun :
+Hors dépôt, dans le dossier d'essais des presets de `SIMI` : les images rendues (`frames\`) et leurs fiches `*_info.txt`. Les projets à copier pour les presets manquants se retrouvent par le relevé (le plus récent qui porte le code). Pour chacun :
 
 - 4WS, 8PR, W4O (rebonds de texte) : même méthode que CIP et PZB ; pour 4WS, une quatrième copie en « I » avec seulement la rotation : l'angle se lit par l'axe long de la lettre.
 - PYJ (`grow`, moteur Révélé) : relever le décalage du sélecteur par `valueAtTime`, comme NBO ; lecture directe.
