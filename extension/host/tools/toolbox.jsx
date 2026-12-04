@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Boîte à outils  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Boîte à outils  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Gestes rapides, un clic chacun, un Ctrl+Z chacun :
@@ -271,12 +271,12 @@
     var MSG_WRITE = 'After Effects interdit aux scripts d\'écrire des fichiers : active Préférences › Scripts et expressions › « Autoriser les scripts à écrire des fichiers et à accéder au réseau »';
 
     function frameFolder() {
-        var f = new Folder(Folder.temp.fsName + '/SIMING');
+        var f = new Folder(Folder.temp.fsName + '/Simi-ni');
         if (!f.exists) f.create();
         return f;
     }
 
-    var FRAME_FILE = /[\\\/]SIMING[\\\/]frame-\d+\.png$/;   // dans le dossier temporaire de l'outil
+    var FRAME_FILE = /[\\\/]Simi-ni[\\\/]frame-\d+\.png$/;   // dans le dossier temporaire de l'outil
 
     /** Fichier de frame rendu par cet outil (chemin vérifié), ou null. */
     function frameFile(path) {

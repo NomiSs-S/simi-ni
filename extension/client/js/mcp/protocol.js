@@ -1,5 +1,5 @@
 /*
- * SIMING : protocole MCP du service Claude Code (JSON-RPC 2.0, transport HTTP « streamable »
+ * Simi-ni : protocole MCP du service Claude Code (JSON-RPC 2.0, transport HTTP « streamable »
  * sans flux SSE : chaque POST reçoit sa réponse JSON). Ni navigateur ni Node : testé tel quel.
  *
  *   const handle = SIMINI.mcp.createHandler({ call, capture, version, onActivity, ask, gestures?, env? });
@@ -28,12 +28,12 @@
     mcp.CAPTURE_SIZE = 1568;        // grand côté d'une frame envoyée (taille utile pour Claude)
 
     mcp.INSTRUCTIONS = [
-        'Tu pilotes After Effects, ouvert sur l\'ordinateur de l\'utilisateur, à travers l\'extension SIMING.',
+        'Tu pilotes After Effects, ouvert sur l\'ordinateur de l\'utilisateur, à travers l\'extension Simi-ni.',
         '- Lis d\'abord : get_project (éléments, comp active), get_comp (calques, sélection), get_properties (arbre d\'un calque, matchNames, keyframes).',
         '- Agis avec run_extendscript : du code ExtendScript exécuté d\'un bloc dans After Effects, dans un seul groupe d\'annulation « Claude : <undoName> » (Ctrl+Z ou Cmd+Z l\'annule d\'un coup). Un appel par étape logique, avec un undoName parlant.',
         '- ExtendScript = JavaScript ES3 : var seulement (ni let ni const), pas de fonctions fléchées ni de gabarits `…`, pas de forEach / map / filter / indexOf sur les tableaux, pas de JSON, pas de trim. Calques et éléments du projet sont numérotés à partir de 1. Les matchNames (« ADBE Position ») marchent quelle que soit la langue d\'After Effects, les noms affichés non.',
         '- Vérifie : relis avec get_comp ou get_properties, et regarde l\'image avec capture_frame quand le rendu compte.',
-        '- Les gestes SIMING (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection.',
+        '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection.',
         '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log().',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
         '- SVG : After Effects 2026 peut planter (moteur SVG, polices) en dessinant un SVG importé qui contient du texte. N\'importe que des SVG sans texte (texte retiré ou vectorisé) et recrée les textes en calques texte. Essaie d\'abord un seul fichier.',
@@ -42,12 +42,12 @@
     ].join('\n');
 
     /** Réponses de ask_user quand personne ne répond. */
-    mcp.NOBODY = 'Personne ne peut répondre dans SIMING : décide prudemment ou arrête-toi et explique.';
+    mcp.NOBODY = 'Personne ne peut répondre dans Simi-ni : décide prudemment ou arrête-toi et explique.';
     mcp.NO_ANSWER = 'L\'utilisateur n\'a pas répondu (conversation arrêtée ou onglet fermé) : arrête-toi et explique où tu en es.';
 
     mcp.SYNTAX_HINT = 'Rappel : ExtendScript est en ES3 (var seulement, pas de =>, de gabarits `…`, de let / const, ni de forEach, map, filter, indexOf, JSON, trim).';
 
-    /** Gestes SIMING joignables par simini_tool : outil -> action -> arguments et effet. */
+    /** Gestes Simi-ni joignables par simini_tool : outil -> action -> arguments et effet. */
     mcp.GESTURES = {
         quicktools: {
             ease: '{ mode: "in" | "out" | "both", influence: 0.1-100 } lisse les keyframes sélectionnées (Bézier, vitesse 0). « in » = départ du mouvement (côté sortant de la keyframe), « out » = arrivée',
@@ -153,7 +153,7 @@
         {
             name: 'run_extendscript',
             title: 'Exécuter dans After Effects',
-            description: 'Exécute du code ExtendScript (JavaScript ES3) dans After Effects : tout ce qu\'un script peut faire (créer comps, calques, formes, textes, effets, keyframes, expressions, masques, rendu…). Le code est le corps d\'une fonction : `return` renvoie une valeur (données simples ; un objet d\'After Effects revient décrit par { $type, name, index, id }), `log(…)` écrit une ligne dans le journal rendu avec le résultat. Tout le code forme un seul groupe d\'annulation « Claude : <undoName> ». ES3 : ni let / const, ni =>, ni gabarits, ni forEach / map / filter / indexOf, ni JSON ; index à partir de 1 ; jamais alert / confirm / prompt. Aides SIMING dans la variable globale SIMING : SIMINI.ae.getActiveComp(), SIMINI.ae.findCompById(id), SIMINI.ae.findLayerById(comp, id), SIMINI.ae.layerBox(layer, time)… $.global garde des valeurs d\'un appel à l\'autre.',
+            description: 'Exécute du code ExtendScript (JavaScript ES3) dans After Effects : tout ce qu\'un script peut faire (créer comps, calques, formes, textes, effets, keyframes, expressions, masques, rendu…). Le code est le corps d\'une fonction : `return` renvoie une valeur (données simples ; un objet d\'After Effects revient décrit par { $type, name, index, id }), `log(…)` écrit une ligne dans le journal rendu avec le résultat. Tout le code forme un seul groupe d\'annulation « Claude : <undoName> ». ES3 : ni let / const, ni =>, ni gabarits, ni forEach / map / filter / indexOf, ni JSON ; index à partir de 1 ; jamais alert / confirm / prompt. Aides Simi-ni dans la variable globale Simi-ni : SIMINI.ae.getActiveComp(), SIMINI.ae.findCompById(id), SIMINI.ae.findLayerById(comp, id), SIMINI.ae.layerBox(layer, time)… $.global garde des valeurs d\'un appel à l\'autre.',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -181,8 +181,8 @@
         },
         {
             name: 'simini_tool',
-            title: 'Geste SIMING',
-            description: 'Joue un geste des outils SIMING sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation). Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
+            title: 'Geste Simi-ni',
+            description: 'Joue un geste des outils Simi-ni sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation). Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -198,7 +198,7 @@
         {
             name: 'ask_user',
             title: 'Poser une question',
-            description: 'Pose une question à l\'utilisateur dans l\'onglet Claude de SIMING et attend sa réponse (texte). Utilise-le pour toute question (choix ambigu, accord avant une action lourde) au lieu d\'écrire la question puis d\'agir. options : choix cliquables (label court, description facultative) ; multiple : plusieurs choix permis ; allowText : réponse libre permise (vrai par défaut). Sans onglet ouvert, la réponse dit que personne ne peut répondre.',
+            description: 'Pose une question à l\'utilisateur dans l\'onglet Claude de Simi-ni et attend sa réponse (texte). Utilise-le pour toute question (choix ambigu, accord avant une action lourde) au lieu d\'écrire la question puis d\'agir. options : choix cliquables (label court, description facultative) ; multiple : plusieurs choix permis ; allowText : réponse libre permise (vrai par défaut). Sans onglet ouvert, la réponse dit que personne ne peut répondre.',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -321,7 +321,7 @@
                     // Étape côté panneau (lecture des PSD, réglages) : la fonction du geste appelle l'hôte elle-même
                     // et rend sa réponse entière (liste de fichiers, compos créées, calques changés…).
                     const fn = panel[args.tool] && panel[args.tool][args.action];
-                    if (typeof fn !== 'function') return errorResult('geste ' + args.tool + ' / ' + args.action + ' indisponible : il passe par le panneau SIMING (js/mcp/gestures.js non chargé)');
+                    if (typeof fn !== 'function') return errorResult('geste ' + args.tool + ' / ' + args.action + ' indisponible : il passe par le panneau Simi-ni (js/mcp/gestures.js non chargé)');
                     const timeoutMs = timeoutOf(args);
                     const ctx = Object.assign({}, env || {}, {
                         timeoutMs,
@@ -366,7 +366,7 @@
                     return {
                         protocolVersion: mcp.PROTOCOL_VERSIONS.includes(asked) ? asked : mcp.PROTOCOL_VERSIONS[0],
                         capabilities: { tools: { listChanged: false } },
-                        serverInfo: { name: mcp.SERVER_NAME || 'simini', title: 'SIMING (After Effects)', version: String(version || '0.0.0') },
+                        serverInfo: { name: mcp.SERVER_NAME || 'simini', title: 'Simi-ni (After Effects)', version: String(version || '0.0.0') },
                         instructions: mcp.INSTRUCTIONS,
                     };
                 }

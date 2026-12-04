@@ -1,5 +1,5 @@
 /*
- * SIMING : raccourcis clavier du panneau. Un registre d'actions (hub et outils), des
+ * Simi-ni : raccourcis clavier du panneau. Un registre d'actions (hub et outils), des
  * liaisons par défaut ou choisies dans Réglages (localStorage « simini.keys »), un
  * seul écouteur clavier par page.
  *

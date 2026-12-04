@@ -97,7 +97,7 @@ module.exports = function (test) {
         await until(() => t.env.children.length && t.child().written.length, 'message écrit');
         const c = t.child();
         assert.strictEqual(c.opts.env.MCP_TOOL_TIMEOUT, '900000');
-        assert.ok(c.opts.cwd.endsWith(path.join('SIMING', 'claude-work')));
+        assert.ok(c.opts.cwd.endsWith(path.join('Simi-ni', 'claude-work')));
         assert.ok(fs.existsSync(c.opts.cwd), 'dossier de travail créé');
         const cfg = t.win.SIMINI.mcp.readConfig(fs, t.env.file);
         assert.strictEqual(cfg.enabled, true, 'serveur MCP activé par l\'onglet');

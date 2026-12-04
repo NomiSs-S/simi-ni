@@ -1,5 +1,5 @@
 #!/bin/bash
-# SIMING - installation et mise à jour (macOS). Double-cliquer ce fichier.
+# Simi-ni - installation et mise à jour (macOS). Double-cliquer ce fichier.
 REPO="__REPO__"
 # Modèle lancé depuis le dépôt (pas rempli par release.js) : dépôt lu dans tools.json.
 if [ "$REPO" = "__""REPO__" ]; then
@@ -10,14 +10,14 @@ fi
 # Creative Cloud, échoue si on n'y est pas connecté (status -631) et sort quand même avec le code 0.
 USER_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions"
 TARGET="$USER_DIR/com.simini"
-# Où UPIA installait SIMING jusqu'à la 1.3.1 : une copie là-bas ferait deux SIMING.
+# Où UPIA installait Simi-ni jusqu'à la 1.3.1 : une copie là-bas ferait deux Simi-ni.
 SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.simini"
 UPIA="/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent"
 
 finish() { echo; read -r -p "  Appuie sur Entrée pour fermer." _; exit "${1:-0}"; }
 
 echo
-echo "  SIMING - installation / mise à jour"
+echo "  Simi-ni - installation / mise à jour"
 echo
 
 installed=""
@@ -28,7 +28,7 @@ for d in "$TARGET" "$SYSTEM_TARGET"; do
     break
   fi
 done
-if [ -n "$installed" ]; then echo "  Version installée : $installed"; else echo "  SIMING n'est pas encore installé."; fi
+if [ -n "$installed" ]; then echo "  Version installée : $installed"; else echo "  Simi-ni n'est pas encore installé."; fi
 
 json=$(curl -fsSL -H "User-Agent: Simi-ni-Installer" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases?per_page=100") || { echo "  Impossible de joindre GitHub."; finish 1; }
 
@@ -92,7 +92,7 @@ xattr -cr "$new" 2>/dev/null || true
 mkdir -p "$USER_DIR" || { echo "  Dossier des extensions impossible à créer : $USER_DIR"; rm -rf "$work"; finish 1; }
 
 # Installation précédente. Un lien (tools/dev-install.command --link) : on ne retire que le lien,
-# jamais rm -r, qui suivrait vers le dépôt. Sinon c'est une copie de SIMING : remplacée.
+# jamais rm -r, qui suivrait vers le dépôt. Sinon c'est une copie de Simi-ni : remplacée.
 if [ -L "$TARGET" ]; then
   rm "$TARGET" && echo "  Lien de développement retiré (tools/dev-install.command pour le remettre)."
 elif [ -e "$TARGET" ]; then
@@ -105,7 +105,7 @@ if ! mv "$new" "$TARGET"; then
 fi
 rm -rf "$work"
 
-# Ancienne installation par UPIA (dossier système) : retirée, sinon After Effects verrait deux SIMING.
+# Ancienne installation par UPIA (dossier système) : retirée, sinon After Effects verrait deux Simi-ni.
 if [ -e "$SYSTEM_TARGET" ] && [ -x "$UPIA" ]; then
   "$UPIA" --remove SIMING >/dev/null 2>&1 || true
 fi
@@ -119,5 +119,5 @@ if [ -e "$SYSTEM_TARGET" ]; then
 fi
 
 echo
-echo "  SIMING $tag installé. Ouvre After Effects > Fenêtre > Extensions > SIMING."
+echo "  Simi-ni $tag installé. Ouvre After Effects > Fenêtre > Extensions > Simi-ni."
 finish 0

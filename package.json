@@ -2,7 +2,7 @@
   "name": "simini",
   "private": true,
   "version": "0.0.0",
-  "description": "SIMING : outils pour After Effects (extension CEP)",
+  "description": "Simi-ni : outils pour After Effects (extension CEP)",
   "scripts": {
     "test": "node tests/run.js"
   },

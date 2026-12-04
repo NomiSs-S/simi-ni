@@ -1,5 +1,5 @@
 @echo off
-rem SIMING - installation et mise a jour (Windows). Double-cliquer ce fichier.
+rem Simi-ni - installation et mise a jour (Windows). Double-cliquer ce fichier.
 rem Chemin passe par une variable : un dossier avec une apostrophe ne casse pas la commande.
 set "SIMINI_SELF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Get-Content -LiteralPath $env:SIMINI_SELF -Raw; $i = $s.IndexOf('#' + 'POWERSHELL#'); Invoke-Expression $s.Substring($i)"
@@ -27,14 +27,14 @@ if ($Repo -eq ('__' + 'REPO__')) {
 # Creative Cloud, echoue si on n'y est pas connecte (status -631) et sort quand meme avec le code 0.
 $UserDir = Join-Path $env:APPDATA 'Adobe\CEP\extensions'
 $Target = Join-Path $UserDir 'com.simini'
-# Ou UPIA installait SIMING jusqu'a la 1.3.1 : une copie la-bas ferait deux SIMING.
+# Ou UPIA installait Simi-ni jusqu'a la 1.3.1 : une copie la-bas ferait deux Simi-ni.
 $SystemTargets = @(
     (Join-Path ${env:CommonProgramFiles(x86)} 'Adobe\CEP\extensions\com.simini'),
     (Join-Path $env:CommonProgramFiles 'Adobe\CEP\extensions\com.simini')
 ) | Select-Object -Unique
 
 Write-Host ''
-Write-Host '  SIMING - installation / mise a jour' -ForegroundColor Cyan
+Write-Host '  Simi-ni - installation / mise a jour' -ForegroundColor Cyan
 Write-Host ''
 
 function Get-InstalledVersion {
@@ -63,7 +63,7 @@ function Remove-SiminiFolder([string]$path) {
 }
 
 $installed = Get-InstalledVersion
-if ($installed) { Write-Host "  Version installee : $installed" } else { Write-Host '  SIMING n''est pas encore installe.' }
+if ($installed) { Write-Host "  Version installee : $installed" } else { Write-Host '  Simi-ni n''est pas encore installe.' }
 
 try {
     $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" -Headers @{ 'User-Agent' = 'Simi-ni-Installer'; 'Accept' = 'application/vnd.github+json' }
@@ -131,7 +131,7 @@ try {
 }
 Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
 
-# Ancienne installation par UPIA (dossier systeme) : retiree, sinon After Effects verrait deux SIMING.
+# Ancienne installation par UPIA (dossier systeme) : retiree, sinon After Effects verrait deux Simi-ni.
 $left = @($SystemTargets | Where-Object { Test-Path -LiteralPath $_ })
 if ($left.Count -gt 0) {
     $upia = Join-Path $env:CommonProgramFiles 'Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe'
@@ -152,4 +152,4 @@ if ($left.Count -gt 0) {
 }
 
 Write-Host ''
-Write-Host "  SIMING $($choice.Tag) installe. Ouvre After Effects > Fenetre > Extensions > SIMING." -ForegroundColor Green
+Write-Host "  Simi-ni $($choice.Tag) installe. Ouvre After Effects > Fenetre > Extensions > Simi-ni." -ForegroundColor Green

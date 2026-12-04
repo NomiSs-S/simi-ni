@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de l'outil VFX (roto d'un objet dans un rush, par les outils de SIMI).
+ * Simi-ni : vue de l'outil VFX (roto d'un objet dans un rush, par les outils de SIMI).
  *
  * Le panneau fait le lien entre After Effects et Python :
  *  1. l'hôte lit le calque sélectionné et son masque (host/tools/vfx.jsx : inspect) ;

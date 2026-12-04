@@ -1,10 +1,10 @@
 #!/bin/bash
-# SIMING - installation de développement sur macOS (machine de l'auteur uniquement).
+# Simi-ni - installation de développement sur macOS (machine de l'auteur uniquement).
 # Active les extensions non signées (PlayerDebugMode), génère le manifeste et COPIE extension/
 # dans le dossier des extensions CEP, sur le disque interne.
 #
 # Pourquoi une copie : le dépôt est sur un disque externe (exFAT). Un lien vers lui faisait
-# disparaître SIMING dès que le disque changeait de nom (« EXT 11 » devenu « KINGSTON »), était
+# disparaître Simi-ni dès que le disque changeait de nom (« EXT 11 » devenu « KINGSTON »), était
 # éjecté ou démonté par la mise en veille.
 #
 #   tools/dev-install.command          copie ; à relancer après chaque modification
@@ -35,9 +35,9 @@ elif [ -e "$TARGET" ]; then
   elif [ -f "$TARGET/META-INF/signatures.xml" ] && [ -f "$TARGET/CSXS/manifest.xml" ]; then
     # Copie signée posée par l'installeur (même dossier depuis la 1.4.0) : remplacée.
     rm -rf "$TARGET"
-    echo "SIMING installé par l'installeur remplacé par la copie de développement."
+    echo "Simi-ni installé par l'installeur remplacé par la copie de développement."
   else
-    echo "Un SIMING qui ne vient pas de ce script est déjà dans $TARGET : rien n'est fait."
+    echo "Un Simi-ni qui ne vient pas de ce script est déjà dans $TARGET : rien n'est fait."
     echo "Retire-le à la main (ou désinstalle-le), puis relance ce script."
     exit 1
   fi
@@ -46,8 +46,8 @@ fi
 if [ "$1" = "--link" ]; then
   ln -s "$SRC" "$TARGET"
   echo
-  echo "SIMING relié : $TARGET -> $SRC"
-  echo "Le disque doit rester branché sous le même nom, sinon SIMING disparaît d'After Effects."
+  echo "Simi-ni relié : $TARGET -> $SRC"
+  echo "Le disque doit rester branché sous le même nom, sinon Simi-ni disparaît d'After Effects."
 else
   TMP="$(mktemp -d)"
   cp -R "$SRC" "$TMP/com.simini"
@@ -60,16 +60,16 @@ else
   rmdir "$TMP" 2>/dev/null || true
   version=$(sed -n 's/.*ExtensionBundleVersion="\([^"]*\)".*/\1/p' "$TARGET/CSXS/manifest.xml" | head -n 1)
   echo
-  echo "SIMING $version copié : $TARGET"
+  echo "Simi-ni $version copié : $TARGET"
   echo "Après une modification du code : relance ce script, puis After Effects."
 fi
 
 if [ -d "/Library/Application Support/Adobe/CEP/extensions/com.simini" ]; then
-  echo "Attention : un SIMING installé par l'installeur est aussi dans /Library/Application Support/Adobe/CEP/extensions."
+  echo "Attention : un Simi-ni installé par l'installeur est aussi dans /Library/Application Support/Adobe/CEP/extensions."
   echo "After Effects en verrait deux : supprime ce dossier (mot de passe demandé)."
 fi
 if pgrep -x "After Effects" >/dev/null; then
   echo "After Effects est ouvert : quitte-le (Cmd + Q) et relance-le."
 else
-  echo "Lance After Effects, puis Fenêtre > Extensions > SIMING."
+  echo "Lance After Effects, puis Fenêtre > Extensions > Simi-ni."
 fi

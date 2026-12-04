@@ -1,5 +1,5 @@
 /*
- * SIMING : service Claude Code. Tourne dans l'extension invisible com.simini.mcp (page
+ * Simi-ni : service Claude Code. Tourne dans l'extension invisible com.simini.mcp (page
  * claude.html), démarrée avec After Effects ou à la demande du hub.
  *
  * Lit les réglages (écrits par Réglages › Claude du hub), ouvre ou ferme le serveur MCP

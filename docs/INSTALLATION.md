@@ -1,10 +1,10 @@
-# Installer SIMING (After Effects)
+# Installer Simi-ni (After Effects)
 
 Gratuit. Une seule chose à faire, pour installer comme pour mettre à jour.
 
 ## 1. Récupérer l'installeur (une seule fois)
 
-Sur la page des versions de SIMING : https://github.com/NomiSs-S/simi-ni/releases, télécharge :
+Sur la page des versions de Simi-ni : https://github.com/NomiSs-S/simi-ni/releases, télécharge :
 
 - **Windows** : `Simi-ni-Installer-Windows.bat`
 - **macOS** : `Simi-ni-Installer-macOS.zip`, puis double-clique dessus pour obtenir `Simi-ni-Installer.command`
@@ -16,8 +16,8 @@ Range-le où tu veux (Bureau, Documents) : tu le réutiliseras à chaque mise à
 1. Quitte After Effects (sur Mac : **Cmd + Q** ; fermer sa fenêtre ne le quitte pas).
 2. Double-clique sur l'installeur.
 3. Appuie sur **Entrée** pour la dernière version (ou tape le numéro d'une autre version).
-4. Attends « SIMING … installé ».
-5. Ouvre After Effects : **Fenêtre › Extensions › SIMING**.
+4. Attends « Simi-ni … installé ».
+5. Ouvre After Effects : **Fenêtre › Extensions › Simi-ni**.
 
 ## Première ouverture de l'installeur
 
@@ -36,11 +36,11 @@ rappelle si ce n'est pas fait.
 
 ## Claude Code dans After Effects (facultatif)
 
-SIMING peut laisser Claude Code lire ton projet et agir dans After Effects. C'est éteint tant
+Simi-ni peut laisser Claude Code lire ton projet et agir dans After Effects. C'est éteint tant
 que tu ne l'actives pas.
 
 1. Installe Claude Code : https://claude.com/claude-code (il te faut un compte Claude).
-2. Dans After Effects : **Fenêtre › Extensions › SIMING**, Réglages (dernier bouton du rail) ›
+2. Dans After Effects : **Fenêtre › Extensions › Simi-ni**, Réglages (dernier bouton du rail) ›
    onglet **Claude** › **Activé**.
 3. **Copier la commande**, puis colle-la dans un terminal (Windows : PowerShell ou Invite de
    commandes ; macOS : Terminal) et valide. Une seule fois.
@@ -66,10 +66,10 @@ Relance l'installeur et tape le numéro de la version voulue.
 
 - « Une ancienne installation reste… » : les versions jusqu'à la 1.3.1 s'installaient ailleurs.
   Accepte la demande de Windows (ou tape ton mot de passe sur Mac) pour la retirer ; sinon
-  After Effects verrait deux SIMING.
+  After Effects verrait deux Simi-ni.
 - « Installation impossible » : quitte After Effects, puis relance l'installeur.
 - « Impossible de joindre GitHub » : vérifie ta connexion Internet, puis relance.
-- SIMING n'apparaît pas dans Fenêtre › Extensions : redémarre After Effects.
+- Simi-ni n'apparaît pas dans Fenêtre › Extensions : redémarre After Effects.
 - Mac, « After Effects est ouvert » alors qu'il semble fermé : il tourne encore sans fenêtre.
   Quitte-le avec Cmd + Q, ou Cmd + Option + Échap › After Effects › **Forcer à quitter** s'il ne
   répond plus. En dernier recours, tape `i` : l'installation se fait et compte au prochain lancement.

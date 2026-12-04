@@ -1,5 +1,5 @@
 /*
- * SIMING : lecture des PSD avant leur import (Boîte à outils › Importer les PSD, et le geste psdimport / import de
+ * Simi-ni : lecture des PSD avant leur import (Boîte à outils › Importer les PSD, et le geste psdimport / import de
  * Claude Code). Chaque PSD est lu par le Node du panneau pour en tirer ses formes et ses calques texte ; l'hôte
  * (psdimport.importBatch) fait le reste. Un PSD que le panneau ne sait pas lire (ou sans Node) est importé quand même,
  * sans formes : shapesError dit pourquoi, l'hôte le signale dans son compte rendu.

@@ -1,5 +1,5 @@
 /*
- * SIMING : espace de noms du panneau (registre des outils, réglages, utilitaires).
+ * Simi-ni : espace de noms du panneau (registre des outils, réglages, utilitaires).
  * Complété par les autres fichiers de js/ (bridge, ui, hub, standalone).
  */
 (function (global) {
@@ -182,7 +182,7 @@
         try {
             list = SIMINI.readJson('tools.json');
         } catch (e) {
-            root.textContent = 'SIMING : liste des outils illisible (' + e.message + ')';
+            root.textContent = 'Simi-ni : liste des outils illisible (' + e.message + ')';
             return null;
         }
 
@@ -215,7 +215,7 @@
             await app.ready;
         } catch (e) {
             // Sans cela, une erreur ici laisse un panneau vide sans explication.
-            root.textContent = 'SIMING : démarrage impossible (' + e.message + ')';
+            root.textContent = 'Simi-ni : démarrage impossible (' + e.message + ')';
             return null;
         }
         SIMINI.claimKeys(cs);

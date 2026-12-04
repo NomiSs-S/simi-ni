@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Quick Tools  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Quick Tools  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Quatre gestes rapides sur la sélection de la timeline :

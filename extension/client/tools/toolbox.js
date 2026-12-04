@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de la Boîte à outils (gestes rares mais utiles, un clic chacun).
+ * Simi-ni : vue de la Boîte à outils (gestes rares mais utiles, un clic chacun).
  * Toute la logique After Effects est côté hôte (host/tools/toolbox.jsx). Comme Quick Tools :
  * pas de bouton principal, le dernier geste est cerclé d'accent et Entrée le rejoue ; chaque
  * geste est une action du registre de raccourcis (SIMINI.keys), réglable dans Réglages.

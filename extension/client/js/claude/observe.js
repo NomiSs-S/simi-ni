@@ -1,5 +1,5 @@
 /*
- * SIMING : onglet Claude, bouton Observer. Différence entre deux photos d'une comp
+ * Simi-ni : onglet Claude, bouton Observer. Différence entre deux photos d'une comp
  * (mcp.snapshot du cœur hôte, paquets réunis) et texte d'observation donné à Claude.
  * Pur : ni DOM ni Node.
  *

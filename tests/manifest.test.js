@@ -28,7 +28,7 @@ module.exports = function (test) {
         const root = doc.documentElement;
         assert.strictEqual(root.getAttribute('ExtensionBundleId'), 'com.simini');
         assert.strictEqual(root.getAttribute('ExtensionBundleVersion'), '1.2.0');
-        assert.strictEqual(root.getAttribute('ExtensionBundleName'), 'SIMING');
+        assert.strictEqual(root.getAttribute('ExtensionBundleName'), 'Simi-ni');
         const ids = Array.from(doc.querySelectorAll('ExtensionList > Extension')).map((e) => e.getAttribute('Id'));
         assert.deepEqual(ids, ['com.simini.hub', 'com.simini.tool.unparent', 'com.simini.tool.ancre', 'com.simini.mcp']);
         for (const e of doc.querySelectorAll('ExtensionList > Extension')) assert.strictEqual(e.getAttribute('Version'), '1.2.0');
@@ -41,8 +41,8 @@ module.exports = function (test) {
         assert.strictEqual(byId('com.simini.hub').querySelector('MainPath').textContent, './client/index.html');
         assert.strictEqual(byId('com.simini.tool.unparent').querySelector('MainPath').textContent, './client/tool.html');
         for (const e of dispatch) assert.strictEqual(e.querySelector('ScriptPath').textContent, './host/simini.jsx');
-        assert.strictEqual(byId('com.simini.hub').querySelector('Menu').textContent, 'SIMING');
-        assert.strictEqual(byId('com.simini.tool.ancre').querySelector('Menu').textContent, 'SIMING – Ancre & point');
+        assert.strictEqual(byId('com.simini.hub').querySelector('Menu').textContent, 'Simi-ni');
+        assert.strictEqual(byId('com.simini.tool.ancre').querySelector('Menu').textContent, 'Simi-ni – Ancre & point');
         assert.strictEqual(doc.querySelector('Host').getAttribute('Name'), 'AEFT');
         assert.strictEqual(doc.querySelector('Host').getAttribute('Version'), '[' + M.MIN_AE + ',99.9]');
         assert.strictEqual(doc.querySelector('RequiredRuntime').getAttribute('Version'), M.CSXS);
@@ -110,7 +110,7 @@ module.exports = function (test) {
         if (!bash.error) assert.strictEqual(bash.status, 0, 'syntaxe bash : ' + bash.stderr);
     });
 
-    test('dev-install macOS : remplace un lien cassé ou une copie marquée, respecte tout autre SIMING', function () {
+    test('dev-install macOS : remplace un lien cassé ou une copie marquée, respecte tout autre Simi-ni', function () {
         if (process.platform !== 'darwin') return;   // script macOS (cp, xattr, mktemp)
         const os = require('os');
         const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-cep-'));
@@ -128,12 +128,12 @@ module.exports = function (test) {
             assert.ok(fs.existsSync(path.join(target, 'host', 'simini.jsx')));
             assert.ok(fs.existsSync(path.join(target, '.simini-dev')));
             assert.ok(!fs.existsSync(path.join(target, 'client', '._probe.txt')), '« ._ » non copié');
-            assert.ok(/SIMING \d+\.\d+\.\d+ copié/.test(r.stdout));
+            assert.ok(/Simi-ni \d+\.\d+\.\d+ copié/.test(r.stdout));
             r = run();
             assert.strictEqual(r.status, 0, 'copie marquée remplacée : ' + r.stdout);
             fs.unlinkSync(path.join(target, '.simini-dev'));
             r = run();
-            assert.notStrictEqual(r.status, 0, 'SIMING venu d\'ailleurs : rien n\'est fait');
+            assert.notStrictEqual(r.status, 0, 'Simi-ni venu d\'ailleurs : rien n\'est fait');
             assert.ok(fs.existsSync(path.join(target, 'CSXS', 'manifest.xml')), 'laissé intact');
             fs.writeFileSync(path.join(target, '.simini-dev'), '');
             r = run(['--link']);

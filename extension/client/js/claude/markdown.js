@@ -1,5 +1,5 @@
 /*
- * SIMING : onglet Claude, Markdown réduit en nœuds DOM (jamais d'HTML brut : tout passe
+ * Simi-ni : onglet Claude, Markdown réduit en nœuds DOM (jamais d'HTML brut : tout passe
  * par textContent). Paragraphes, retours à la ligne, **gras**, `code`, blocs ```…```,
  * listes « - » et « 1. ».
  *

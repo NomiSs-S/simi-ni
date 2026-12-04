@@ -1,12 +1,12 @@
 /*
- * SIMING : onglet Claude du hub (outil « hubOnly » : pas de panneau isolé).
+ * Simi-ni : onglet Claude du hub (outil « hubOnly » : pas de panneau isolé).
  * Fil de discussion avec Claude Code, lancé sans terminal (js/claude/cli.js) avec le serveur
- * MCP SIMING pour seuls outils. Contexte After Effects joint à chaque message, questions de
+ * MCP Simi-ni pour seuls outils. Contexte After Effects joint à chaque message, questions de
  * Claude (ask_user) affichées dans le fil, bouton Observer (photo avant / après d'un geste).
  *
  * ctx.claude : accès Node et service (SIMINI.mcp.hubEnv), null hors After Effects.
- * Fil enregistré dans <USER_DATA>/SIMING/claude-thread.json, repris par --resume.
- * Historique : « Nouvelle conversation » range le fil dans <USER_DATA>/SIMING/claude-history/
+ * Fil enregistré dans <USER_DATA>/Simi-ni/claude-thread.json, repris par --resume.
+ * Historique : « Nouvelle conversation » range le fil dans <USER_DATA>/Simi-ni/claude-history/
  * (un fichier par conversation, HISTORY_MAX au plus) ; le bouton Historique les rouvre.
  */
 (function (global) {
@@ -143,7 +143,7 @@
         const status = ctx.status;
         const doc = view.ownerDocument;
         const clientId = 'tab-' + env.crypto.randomBytes(6).toString('hex');
-        const simini = env.path.join(env.userData, 'SIMING');
+        const simini = env.path.join(env.userData, 'Simi-ni');
         const workDir = env.path.join(simini, 'claude-work');
         const threadFile = env.path.join(simini, 'claude-thread.json');
         const historyDir = env.path.join(simini, 'claude-history');

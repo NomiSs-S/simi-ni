@@ -1,5 +1,5 @@
 /*
- * SIMING : utilitaires DOM du panneau.
+ * Simi-ni : utilitaires DOM du panneau.
  *   ui.h(tag, props, ...enfants)  crée un élément (textes toujours en textContent)
  *   ui.icon(nom, taille)          icône SVG de la charte (couleur = currentColor)
  */

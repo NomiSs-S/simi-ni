@@ -1,5 +1,5 @@
 /*
- * SIMING : onglet Claude, lecture du flux JSON de Claude Code
+ * Simi-ni : onglet Claude, lecture du flux JSON de Claude Code
  * (claude -p --output-format stream-json --verbose --include-partial-messages). Pur.
  *
  *   SIMINI.claude.lineSplitter(onLine) -> (paquet) => void    lignes entières seulement

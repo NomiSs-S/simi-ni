@@ -1,4 +1,4 @@
-# SIMING : conventions du projet
+# Simi-ni : conventions du projet
 
 Bibliothèque d'outils pour After Effects, sous forme d'**extension CEP** : interface
 HTML/CSS/JS dans un panneau (`extension/client/`), cœur ExtendScript qui agit sur le
@@ -68,8 +68,8 @@ version de l'outil dans `tools.json`, jamais le manifeste (généré).
 - Dépôt GitHub public `NomiSs-S/simi-ni`, branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/`, hors dépôt.
 - Ne jamais committer le certificat de signature ni son mot de passe.
 - Le dépôt est sur un disque externe exFAT (`/Volumes/KINGSTON`, autrefois « EXT 11 ») : sur le Mac,
-  SIMING s'installe par **copie** (`tools/dev-install.command`, à relancer après chaque modification),
-  jamais par un lien vers ce disque (SIMING disparaissait d'After Effects). macOS y crée des fichiers
+  Simi-ni s'installe par **copie** (`tools/dev-install.command`, à relancer après chaque modification),
+  jamais par un lien vers ce disque (Simi-ni disparaissait d'After Effects). macOS y crée des fichiers
   `._*` : ignorés par le code et git, retirés par `release.js`.
 
 ## Ajouter un outil

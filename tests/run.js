@@ -59,7 +59,7 @@ function test(name, fn) { queue.push({ name, fn }); }
 (async () => {
     let passed = 0;
     let failed = 0;
-    console.log('SIMING : tests\n');
+    console.log('Simi-ni : tests\n');
     for (const f of FILES) require(f)(test);
     for (const t of queue) {
         app.reset();

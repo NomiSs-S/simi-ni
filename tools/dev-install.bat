@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem SIMING - installation de developpement (machine de l'auteur uniquement).
+rem Simi-ni - installation de developpement (machine de l'auteur uniquement).
 rem Active les extensions non signees (PlayerDebugMode), genere le manifeste
 rem et relie le dossier extension\ au dossier des extensions CEP.
 cd /d "%~dp0.."
@@ -14,8 +14,8 @@ if exist "%DEST%\com.simini\META-INF\signatures.xml" rmdir /s /q "%DEST%\com.sim
 if exist "%DEST%\com.simini" rmdir "%DEST%\com.simini"
 mklink /J "%DEST%\com.simini" "%CD%\extension" || goto :error
 echo.
-echo SIMING relie : %DEST%\com.simini
-echo Relance After Effects, puis Fenetre ^> Extensions ^> SIMING.
+echo Simi-ni relie : %DEST%\com.simini
+echo Relance After Effects, puis Fenetre ^> Extensions ^> Simi-ni.
 pause
 exit /b 0
 :error

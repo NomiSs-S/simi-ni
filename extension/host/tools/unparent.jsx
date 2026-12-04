@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Unparent  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Unparent  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Détache temporairement les enfants d'un calque parent pour modifier ce

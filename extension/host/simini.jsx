@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  SIMING  -  cœur hôte (ExtendScript, ES3)
+ *  Simi-ni  -  cœur hôte (ExtendScript, ES3)
  * ============================================================================
  *
  *  Chargé par le panneau CEP (ScriptPath du manifeste). Il ne connaît que des

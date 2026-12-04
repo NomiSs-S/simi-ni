@@ -1,5 +1,5 @@
 /*
- * SIMING : page d'un outil seul (panneau « SIMING – <Outil> »).
+ * Simi-ni : page d'un outil seul (panneau « Simi-ni – <Outil> »).
  *   SIMINI.startStandalone({ root, list, bridge, toolId }) -> { status, view, mounted, ready }
  */
 (function (global) {
@@ -20,8 +20,8 @@
             return { status, view, mounted: null, ready: Promise.resolve() };
         }
         if (meta.hubOnly) {   // onglet du hub seulement (Claude) : pas de panneau isolé
-            view.append(h('div', { class: 's-error', text: '« ' + meta.name + ' » s\'ouvre dans le panneau SIMING (Fenêtre › Extensions › SIMING).' }));
-            status.set('« ' + meta.name + ' » : dans le panneau SIMING seulement', 'warn');
+            view.append(h('div', { class: 's-error', text: '« ' + meta.name + ' » s\'ouvre dans le panneau Simi-ni (Fenêtre › Extensions › Simi-ni).' }));
+            status.set('« ' + meta.name + ' » : dans le panneau Simi-ni seulement', 'warn');
             return { status, view, mounted: null, ready: Promise.resolve() };
         }
         const mounted = SIMINI.mountTool(view, meta, { bridge, ui, status, settings: SIMINI.settings, keys: SIMINI.keys }, {});

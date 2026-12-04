@@ -1,5 +1,5 @@
 /*
- * SIMING : Réglages › Claude (hub). Interrupteur « Claude Code peut agir », état du service,
+ * Simi-ni : Réglages › Claude (hub). Interrupteur « Claude Code peut agir », état du service,
  * commande à coller une fois dans un terminal, nouveau jeton, autre port ; onglet Claude :
  * chemin de Claude Code, modèle, Tester (si js/claude/cli.js est chargé).
  *

@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Claude Code  -  cœur hôte SIMING (ExtendScript, ES3)
+ *  Claude Code  -  cœur hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Appelé par le service MCP (extension invisible com.simini.mcp), jamais par une
@@ -578,13 +578,13 @@
     //  Frame
     // ------------------------------------------------------------------------
 
-    /** args : { compId, time }. Rend la frame en PNG dans <temp>/SIMING/claude-<n>.png ;
+    /** args : { compId, time }. Rend la frame en PNG dans <temp>/Simi-ni/claude-<n>.png ;
      *  le fichier peut n'être complet qu'après le retour (le service attend sa fin). */
     function frame(args) {
         var c = compOf(args);
         var time = timeOf(args, c);
         if (typeof c.saveFrameToPng !== 'function') throw new Error('Cette version d\'After Effects ne sait pas rendre une frame par script');
-        var folder = new Folder(Folder.temp.fsName + '/SIMING');
+        var folder = new Folder(Folder.temp.fsName + '/Simi-ni');
         if (!folder.exists) folder.create();
         var old = folder.getFiles('claude-*.png');
         for (var i = 0; i < old.length; i++) { try { old[i].remove(); } catch (e0) { /* encore ouvert */ } }

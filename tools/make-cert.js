@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Crée UNE FOIS le certificat auto-signé de SIMING :   node tools/make-cert.js
+ * Crée UNE FOIS le certificat auto-signé de Simi-ni :   node tools/make-cert.js
  * Variables : ZXPSIGNCMD (chemin de ZXPSignCmd), SIMINI_CERT_PASSWORD, SIMINI_CERT (facultatif).
  * Le certificat et son mot de passe restent hors du dépôt : les sauvegarder, car toutes
  * les mises à jour doivent être signées avec le même certificat.
@@ -29,7 +29,7 @@ if (fs.existsSync(cert)) {
 }
 fs.mkdirSync(path.dirname(cert), { recursive: true });
 try {
-    runZxpSign(tool, ['-selfSignedCert', 'FR', 'IDF', 'SIMING', 'SIMING', pwd, cert, '-validityDays', '3650']);
+    runZxpSign(tool, ['-selfSignedCert', 'FR', 'IDF', 'Simi-ni', 'Simi-ni', pwd, cert, '-validityDays', '3650']);
 } catch (e) {
     console.error('Échec : ' + e.message);
     process.exit(1);

@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de l'outil Quick Tools (gestes rapides sur la sélection).
+ * Simi-ni : vue de l'outil Quick Tools (gestes rapides sur la sélection).
  * Toute la logique After Effects est côté hôte (host/tools/quicktools.jsx) : chaque
  * geste appelle l'API, qui renvoie un compte rendu et un statut. La sélection n'est
  * connue qu'au clic : les boutons portent le verbe seul, le statut donne la quantité.

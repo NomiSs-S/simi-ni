@@ -115,7 +115,7 @@ LayerRef.prototype.property = function (x) {
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
 };
 
-/** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par SIMING.
+/** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par Simi-ni.
  *  SUBTRACT et DIVIDE manquent exprès : selon la version d'After Effects, l'énumération ne les a pas. */
 const BlendingMode = {
     NORMAL: 5212, DISSOLVE: 5213, DANCING_DISSOLVE: 5214, DARKEN: 5215, MULTIPLY: 5216, LINEAR_BURN: 5217,

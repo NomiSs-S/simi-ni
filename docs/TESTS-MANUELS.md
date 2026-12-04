@@ -8,16 +8,16 @@ Préparer une comp « Rig » : `Parent` ; trois enfants `A`, `B`, `C` ; un petit
 
 ## Installation
 
-- [ ] `tools/dev-install` (Windows et macOS) : SIMING apparaît dans Fenêtre › Extensions après redémarrage d'AE.
-- [ ] macOS, `tools/dev-install.command` : `~/Library/Application Support/Adobe/CEP/extensions/com.simini` est un vrai dossier (pas un lien), sans fichier `._*` ; éjecter le disque KINGSTON, redémarrer AE : SIMING est toujours là.
+- [ ] `tools/dev-install` (Windows et macOS) : Simi-ni apparaît dans Fenêtre › Extensions après redémarrage d'AE.
+- [ ] macOS, `tools/dev-install.command` : `~/Library/Application Support/Adobe/CEP/extensions/com.simini` est un vrai dossier (pas un lien), sans fichier `._*` ; éjecter le disque KINGSTON, redémarrer AE : Simi-ni est toujours là.
 - [ ] Release signée installée avec l'installeur (Windows et macOS) : le menu de versions s'affiche, « Entrée » installe la dernière, la version installée est indiquée au lancement suivant.
 - [ ] Retour à une version précédente avec l'installeur : la version choisie est bien installée.
 - [ ] AE ouvert pendant l'installation : l'installeur demande de le fermer.
 - [ ] Windows : `Simi-ni-Installer-Windows.bat` lancé depuis un dossier dont le nom contient une apostrophe (ex. `C:\Users\…\l'atelier`) : l'installeur démarre normalement.
 - [ ] macOS 15 (Sequoia) ou plus : premier lancement de `Simi-ni-Installer.command` refusé, puis **Réglages Système › Confidentialité et sécurité › Ouvrir quand même** : l'installeur s'ouvre (procédure de `docs/INSTALLATION.md`).
 - [ ] macOS : `Simi-ni-Installer.command` fonctionne avec le `/bin/bash` 3.2 livré par Apple (liste des versions lue par le heredoc dans `$(...)`).
-- [ ] Installeur (extraction du `.zxp` depuis la 1.4.0), **sans** PlayerDebugMode (Windows : `HKCU\Software\Adobe\CSXS.12`, clé `PlayerDebugMode` absente ou 0 ; macOS : `defaults delete com.adobe.CSXS.12 PlayerDebugMode`) et sans être connecté à Creative Cloud : SIMING s'ouvre (signature acceptée).
-- [ ] Machine où une ancienne version avait été installée par UPIA (dossier `Common Files\Adobe\CEP\extensions\com.simini` ou `/Library/Application Support/Adobe/CEP/extensions/com.simini`) : l'installeur la retire (autorisation ou mot de passe demandé), un seul SIMING dans Fenêtre › Extensions.
+- [ ] Installeur (extraction du `.zxp` depuis la 1.4.0), **sans** PlayerDebugMode (Windows : `HKCU\Software\Adobe\CSXS.12`, clé `PlayerDebugMode` absente ou 0 ; macOS : `defaults delete com.adobe.CSXS.12 PlayerDebugMode`) et sans être connecté à Creative Cloud : Simi-ni s'ouvre (signature acceptée).
+- [ ] Machine où une ancienne version avait été installée par UPIA (dossier `Common Files\Adobe\CEP\extensions\com.simini` ou `/Library/Application Support/Adobe/CEP/extensions/com.simini`) : l'installeur la retire (autorisation ou mot de passe demandé), un seul Simi-ni dans Fenêtre › Extensions.
 
 ## Hub
 
@@ -29,10 +29,10 @@ Préparer une comp « Rig » : `Parent` ; trois enfants `A`, `B`, `C` ; un petit
 - [ ] Touches 1…n (rangée de chiffres, avec ou sans Maj en AZERTY) changent d'outil dans l'ordre du rail (pas dans un champ) ; infobulle du rail « Nom (1) ».
 - [ ] Réglages : cinq onglets Outils / Raccourcis / Général / Import PSD / Claude, le dernier ouvert est retrouvé après fermeture/réouverture. Général : outil au lancement (menu déroulant lisible en thème sombre) respecté après réouverture ; « À propos » liste les versions.
 - [ ] Réglages › Outils : glisser une ligne par sa poignée (la ligne suit la souris, contour bleu) réordonne le rail au relâchement ; ↑ ↓ sur la poignée aussi ; les touches 1…n, les infobulles et la pastille de touche de chaque ligne suivent ; ordre retrouvé après réouverture.
-- [ ] Réglages › Outils : l'œil masque un outil du rail (ligne atténuée, compteur « n · 1 masqué »), les chiffres se décalent ; l'outil masqué reste ouvrable par Fenêtre › Extensions › SIMING – <Outil> ; le dernier outil visible ne peut pas être masqué.
+- [ ] Réglages › Outils : l'œil masque un outil du rail (ligne atténuée, compteur « n · 1 masqué »), les chiffres se décalent ; l'outil masqué reste ouvrable par Fenêtre › Extensions › Simi-ni – <Outil> ; le dernier outil visible ne peut pas être masqué.
 - [ ] Réglages › Raccourcis : la recherche filtre par action, outil ou touche (accents ignorés) ; Échap vide le champ ; « Aucune action ne correspond » si rien.
 - [ ] Réglages › Raccourcis clavier : groupes « Panneau » puis un par outil ; clic sur la touche d'« Afficher Quick Tools », frappe Ctrl+Q : le bouton affiche « Ctrl + Q », l'infobulle du rail aussi, Ctrl+Q change d'outil et la touche 2 ne fait plus rien. Choisir pour « Afficher Unparent » la touche 1 déjà prise : statut orange « Raccourci repris à : … », l'autre action affiche « — ». Retour arrière = « — », Échap = inchangé. « Rétablir » remet 1, 2… Lettre tapée en AZERTY (A) : libellé « A », pas « Q ».
-- [ ] Raccourci choisi dans le hub, puis panneau isolé « SIMING – Quick Tools » : noter s'il s'applique aussi (mémoire `localStorage` partagée entre extensions du bundle ?) ; sinon les touches par défaut.
+- [ ] Raccourci choisi dans le hub, puis panneau isolé « Simi-ni – Quick Tools » : noter s'il s'applique aussi (mémoire `localStorage` partagée entre extensions du bundle ?) ; sinon les touches par défaut.
 - [ ] Changer la luminosité de l'interface d'AE (Préférences › Apparence) : le fond du panneau suit.
 
 - [ ] Pictos : réglages = deux curseurs (rail), « Ouvrir dans un panneau » = fenêtre à barre de titre, à droite de l'aide.
@@ -40,7 +40,7 @@ Préparer une comp « Rig » : `Parent` ; trois enfants `A`, `B`, `C` ; un petit
 
 ## Panneau isolé
 
-- [ ] Bouton « Ouvrir dans un panneau » d'Unparent : le panneau « SIMING – Unparent » s'ouvre et s'ancre.
+- [ ] Bouton « Ouvrir dans un panneau » d'Unparent : le panneau « Simi-ni – Unparent » s'ouvre et s'ancre.
 - [ ] Cliquer de nouveau le bouton quand le panneau est déjà ouvert : noter le comportement (spec § 13).
 - [ ] Le panneau isolé fonctionne comme dans le hub, avec sa propre ligne de statut.
 
@@ -96,7 +96,7 @@ Préparer dans « Rig » : `A` avec une position animée (deux keyframes), `B` a
 - [ ] Pictos de keyframe : moitié droite remplie = Entrée, moitié gauche = Sortie, losange plein = Les deux ; nets à 100 % et 200 % d'échelle d'écran.
 - [ ] Réglages › Raccourcis clavier, groupe « Quick Tools » : 27 gestes ; donner une touche à « Aligner à gauche », revenir à l'outil, la frapper : alignement fait et case cerclée ; donner Pavé 5 à « Appliquer Elastic » : « Ancrage : centre » affiche « — » et Pavé 5 applique Elastic.
 - [ ] Dernier geste cerclé de bleu (un seul à la fois). Changer de sélection, Entrée : le geste est rejoué (alignement : avec Sélection / Comp au moment du rejeu). Aucun geste encore : Entrée ne fait rien. Entrée dans un champ de saisie = valider la saisie seulement.
-- [ ] Panneau isolé « SIMING – Quick Tools » : identique, pavé numérique actif quand le panneau a le focus.
+- [ ] Panneau isolé « Simi-ni – Quick Tools » : identique, pavé numérique actif quand le panneau a le focus.
 
 ## Libellés (1.2.0)
 
@@ -116,7 +116,7 @@ Préparer dans « Pub » : un texte (nom automatique), un texte renommé « Logo
 - [ ] Sélection multiple : Ctrl + clic sur 3 lignes (surlignées en bleu), appuyer sur l'une : « Plusieurs couleurs » si elles diffèrent, la couleur choisie va aux 3. Maj + clic : plage. Clic sur le nom d'un groupe : tout le groupe. Échap : désélectionné. Appuyer sur une ligne hors sélection : seule cette ligne change.
 - [ ] Mot seul (1.3.1) : règle « fond* », calques `Fond`, `FOND`, `fond_txt`, `fond 2` : seuls `Fond` et `FOND` vont dans le groupe « fond* ». Le dossier de projet « Fond » compte aussi (comme pour les autres mots-clés).
 - [ ] Priorité (1.3.1) : onglet Règles, glisser la poignée d'un mot-clé tout en haut (puis ↑ ↓ au clavier, focus sur la poignée) : l'ordre est gardé après fermeture d'AE ; retour à Calques : ré-analyse, un calque qui répond à deux règles prend celle du haut.
-- [ ] Panneau isolé « SIMING – Libellés » : identique ; à 260 px de large, rien ne déborde (pastilles nommées des natures, sélecteur, poignées des mots-clés).
+- [ ] Panneau isolé « Simi-ni – Libellés » : identique ; à 260 px de large, rien ne déborde (pastilles nommées des natures, sélecteur, poignées des mots-clés).
 
 ## Boîte à outils (1.3.0)
 
@@ -139,16 +139,16 @@ Préparer dans « Rig » (1920 × 1080) : trois calques `A`, `B`, `C` animés en
 - [ ] **Alt + clic sur Afficher la source** : image ou vidéo sélectionnée : son fichier sélectionné dans l'Explorateur / le Finder ; fichier manquant : son dossier ouvert (statut orange) ; texte ou forme : message.
 - [ ] **Convertir les expressions en keyframes** : position avec `wiggle(2, 50)` sélectionnée : une keyframe par image sur la durée du calque, le mouvement est identique, l'expression est désactivée (texte gardé, réactivable) ; un seul Ctrl+Z. Calque sélectionné sans propriété : toutes ses expressions. Opacité à expression constante : 2 keyframes. Expression en erreur : listée, laissée telle quelle. Source Text animé par expression : noter le résultat. Comparer avec Animation › Assistant d'images clés › Convertir l'expression en images clés.
 - [ ] Dernier geste cerclé de bleu, Entrée le rejoue (variante Alt comprise) ; Réglages › Raccourcis, groupe « Boîte à outils » : 23 gestes ; donner une touche à « Copier la frame » et la frapper.
-- [ ] Panneau isolé « SIMING – Boîte à outils » : identique ; à 200 px de large, rien n'est rogné, les libellés longs passent sur deux lignes.
+- [ ] Panneau isolé « Simi-ni – Boîte à outils » : identique ; à 200 px de large, rien n'est rogné, les libellés longs passent sur deux lignes.
 
 ## Claude Code (1.4.0)
 
 Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la comp « Rig ».
 
 - [ ] Après `tools/dev-install` (ou l'installeur) et redémarrage d'AE : rien de nouveau dans Fenêtre › Extensions (le service `com.simini.mcp` est invisible) ; Réglages du hub : cinq onglets Outils / Raccourcis / Général / Import PSD / **Claude**, lisibles à 260 px.
-- [ ] Onglet Claude : **Éteint** par défaut, pastille grise « Éteint : … », pas de commande affichée. **Activé** : statut vert « Claude Code peut agir… », état « Démarrage du service… » puis, en 2 s au plus, pastille verte « Actif sur cet ordinateur, port 47821 ». Le fichier `claude.json` existe dans `~/Library/Application Support/SIMING/` (macOS) / `%APPDATA%\SIMING\` (Windows). Noter si l'état reste sur « Démarrage » ou passe à « Service introuvable ».
+- [ ] Onglet Claude : **Éteint** par défaut, pastille grise « Éteint : … », pas de commande affichée. **Activé** : statut vert « Claude Code peut agir… », état « Démarrage du service… » puis, en 2 s au plus, pastille verte « Actif sur cet ordinateur, port 47821 ». Le fichier `claude.json` existe dans `~/Library/Application Support/Simi-ni/` (macOS) / `%APPDATA%\Simi-ni\` (Windows). Noter si l'état reste sur « Démarrage » ou passe à « Service introuvable ».
 - [ ] **Copier la commande** : statut « Commande copiée » ; la coller dans Terminal (macOS), PowerShell et Invite de commandes (Windows) : « Added HTTP MCP server simini » ; `claude mcp list` : `simini` connecté (✓).
-- [ ] Démarrage du service sans le hub : activé, quitter AE, le relancer **sans ouvrir le panneau SIMING**, puis `claude mcp list` : noter si `simini` est connecté (After Effects lance-t-il seul l'extension invisible ?). Sinon, ouvrir le hub une fois : connecté dans les 2 s.
+- [ ] Démarrage du service sans le hub : activé, quitter AE, le relancer **sans ouvrir le panneau Simi-ni**, puis `claude mcp list` : noter si `simini` est connecté (After Effects lance-t-il seul l'extension invisible ?). Sinon, ouvrir le hub une fois : connecté dans les 2 s.
 - [ ] Dans Claude Code : « Quelle est la comp active et ses calques ? » : réponse juste (get_comp). « Crée un texte "Bonjour" centré qui apparaît en fondu sur 1 s » : le texte est là ; Édition montre « Annuler Claude : … » ; **un seul** Ctrl+Z (Cmd+Z) retire tout. La ligne de statut du hub affiche « Claude : … » à chaque action, le compteur d'appels monte.
 - [ ] « Regarde la frame à 1 s » : Claude décrit l'image juste (capture_frame) ; préférence « Autoriser les scripts à écrire des fichiers… » décochée : message qui dit quoi cocher. Noter le délai et la taille de l'image reçue sur une comp 4K.
 - [ ] Gestes : sélectionner des keyframes, « lisse les keyframes sélectionnées à 60 % en entrée et en sortie » : simini_tool (quicktools / ease), même résultat que dans Quick Tools ; « ajoute un null relié aux calques sélectionnés ».
@@ -165,7 +165,7 @@ Il faut Claude Code installé (`claude` dans un terminal). Projet de test : la c
 À faire sur Mac **et** Windows, et une fois sur le poste d'un collègue qui n'a jamais installé Claude Code.
 Projet de test jetable (jamais le projet en cours).
 
-- [ ] Rail du hub : icône bulle « Claude » ; pas de bouton « Ouvrir dans un panneau » dans son en-tête ; Fenêtre › Extensions ne propose pas « SIMING – Claude ».
+- [ ] Rail du hub : icône bulle « Claude » ; pas de bouton « Ouvrir dans un panneau » dans son en-tête ; Fenêtre › Extensions ne propose pas « Simi-ni – Claude ».
 - [ ] Poste **sans Claude Code** : l'onglet affiche « Claude Code introuvable », le bouton ouvre la page d'installation dans le navigateur, « Chercher à nouveau » retrouve Claude Code une fois installé (sans relancer AE). Noter si le chemin trouvé est le bon (Windows : `where claude`, `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd` ; Mac lancé depuis le Dock : `~/.local/bin`, Homebrew, sinon `zsh -lc`).
 - [ ] Réglages › Claude › **Tester** : « Claude Code 2.x (chemin) » ; chemin faux : « introuvable ».
 - [ ] Claude Code **pas connecté** (`claude /logout` avant) : premier message → bouton **Se connecter**, un terminal s'ouvre sur Claude Code (Windows : nouvelle fenêtre cmd ; Mac : Terminal) ; `/login`, compte de l'équipe ; renvoyer le message : réponse. Noter le texte exact de l'erreur reçue si le bouton n'apparaît pas.
@@ -193,7 +193,7 @@ Tests automatiques sur une planche réelle : `SIMINI_PSD_SAMPLES=<dossier conten
 
 **Import de `7.psd` seul** (les autres décochés)
 - [ ] Statut « 1 PSD importé · t texte(s) · f forme(s) · Ctrl+Z pour annuler », sans mention des refus voulus. Compo et dossier « 7 Calques » rangés dans `02_ASSET` du panneau Projet, pas à la racine. **Noter** où `importFile` les met d'abord (racine, ou dossier sélectionné dans le Projet). L'import range dans tous les cas tout élément neuf dont le parent n'est pas neuf : refaire l'essai avec un dossier du Projet sélectionné, plus rien ne doit y rester.
-- [ ] « Rectangle » recréé en calque de forme : coin arrondi **59**, lueur externe **copiée du calque PSD** (mêmes réglages : ouvrir Styles de calque sur la forme et sur l'original, comparer taille, opacité, mode ; plus aucune table de réglages dans SIMING). Il recouvre **exactement** l'original : alterner Ctrl+Z / Ctrl+Maj+Z et comparer (même boîte, au pixel, rien ne saute). La lueur a la taille de Photoshop. Remplissage et contour de la forme sont à **100 %** (l'opacité du fond est dans les options de fusion copiées).
+- [ ] « Rectangle » recréé en calque de forme : coin arrondi **59**, lueur externe **copiée du calque PSD** (mêmes réglages : ouvrir Styles de calque sur la forme et sur l'original, comparer taille, opacité, mode ; plus aucune table de réglages dans Simi-ni). Il recouvre **exactement** l'original : alterner Ctrl+Z / Ctrl+Maj+Z et comparer (même boîte, au pixel, rien ne saute). La lueur a la taille de Photoshop. Remplissage et contour de la forme sont à **100 %** (l'opacité du fond est dans les options de fusion copiées).
 - [ ] Textes convertis en calques texte modifiables (police, contenu) ; libellés posés (texte jaune, forme bleue…, selon les règles de l'outil Libellés).
 - [ ] **Annulation** : un seul Ctrl+Z défait tout (compo, dossiers, formes, textes, libellés). Sinon, **consigner** qu'il en faut deux (les conversions, puis l'import) : repli prévu par la spec, à indiquer dans le statut.
 - [ ] Après coup : une compo ouverte dans un onglet de la Timeline par compo traitée (précompos de groupes comprises) ; la compo qui était active au départ est rouverte. **Noter** si c'est gênant.
@@ -220,10 +220,10 @@ Tests automatiques sur une planche réelle : `SIMINI_PSD_SAMPLES=<dossier conten
 
 **Lot et erreurs**
 - [ ] Les 7 PSD d'un coup : statut « 7 PSD importés · … » (pluriels corrects), un seul Ctrl+Z (ou deux : consigner), durée raisonnable ; progression « Lecture des PSD… (3 / 7) » puis « Import des PSD… » visible. Réimporter `7.psd` : seconde copie (jamais de remplacement), la liste le marque « déjà importé » mais le laisse cochable.
-- [ ] Un fichier `.psd` qu'After refuse (renommer un `.txt`) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible » (« 2 PSD illisibles » au pluriel), rien de ce PSD ne reste dans le projet, et la fenêtre « Éléments ignorés » donne son nom et la raison. Un PSD qu'After importe mais que SIMING ne sait pas lire (un PSB renommé en `.psd`, un fichier tronqué) : importé quand même, sans formes, « · 1 avertissement » et la raison dans la fenêtre ; ses textes et libellés sont faits.
+- [ ] Un fichier `.psd` qu'After refuse (renommer un `.txt`) dans le lot : les autres sont importés, statut orange « · 1 PSD illisible » (« 2 PSD illisibles » au pluriel), rien de ce PSD ne reste dans le projet, et la fenêtre « Éléments ignorés » donne son nom et la raison. Un PSD qu'After importe mais que Simi-ni ne sait pas lire (un PSB renommé en `.psd`, un fichier tronqué) : importé quand même, sans formes, « · 1 avertissement » et la raison dans la fenêtre ; ses textes et libellés sont faits.
 - [ ] Un calque texte **verrouillé** dans Photoshop (si After reporte le verrou) : non converti, signalé dans la fenêtre (« Titre : calque verrouillé »). La forme recréée garde l'**étiquette** du calque PSD (étape « libellés » coupée : même étiquette que l'original).
 - [ ] Un calque verrouillé recréé en forme : le nouveau calque est aussi verrouillé, l'original a disparu.
-- [ ] Panneau isolé « SIMING – Boîte à outils » : la liste tient à 200 px de large, le dernier nom ne déborde pas.
+- [ ] Panneau isolé « Simi-ni – Boîte à outils » : la liste tient à 200 px de large, le dernier nom ne déborde pas.
 
 **Sous-dossiers et réglages de l'import** (1.5.2)
 
@@ -233,7 +233,7 @@ Tests automatiques sur une planche réelle : `SIMINI_PSD_SAMPLES=<dossier conten
 - [ ] Réglages › **Import PSD** (cinq onglets : l'onglet apparaît entre Général et Claude) : Dossier des PSD `02_RESSOURCES/02_ASSET`, Chutier de dépose `02_ASSET`, cinq étapes cochées. Entrée ou sortie du champ enregistre ; une valeur vide, absolue (`/x`, `C:/x`), avec `..` ou un caractère interdit (`a:b`) est refusée : message orange sur la ligne de statut, le champ retrouve sa valeur. « Rétablir » remet tout.
 - [ ] Chutier `Import/PSD` : le prochain import crée `Import > PSD > …` (et plus rien dans `02_ASSET`). Dossier des PSD changé (`02_RESSOURCES/Autre`) : la liste ouverte est relue au retour dans la Boîte à outils ; un dossier choisi à la main (clic sur la carte) n'est pas remplacé. Ouvrir un autre projet sans fermer After, puis la liste : les PSD sont ceux du nouveau projet (le dossier trouvé automatiquement n'est pas gardé).
 - [ ] Choisir à la main un dossier très haut (`C:\` ou le dossier personnel) : la lecture s'arrête (statut orange « lecture arrêtée après 3000 éléments : choisis un dossier plus précis »), After ne se fige pas.
-- [ ] L'icône Réglages en haut de la liste (infobulle « Réglages de l'import ») ouvre Réglages sur l'onglet Import PSD ; la liste reste ouverte au retour. Dans le panneau isolé « SIMING – Boîte à outils » : pas d'icône.
+- [ ] L'icône Réglages en haut de la liste (infobulle « Réglages de l'import ») ouvre Réglages sur l'onglet Import PSD ; la liste reste ouverte au retour. Dans le panneau isolé « Simi-ni – Boîte à outils » : pas d'icône.
 - [ ] Étapes coupées une à une, sur un PSD de référence : sans « textes », aucun texte converti et pas de « · N textes » dans le statut ; sans « formes », les calques PSD restent (et les PSD ne sont pas lus : import plus rapide, pas de « Lecture des PSD… ») ; sans « libellés », étiquettes laissées ; sans « recadrer », précompos à la taille de la planche ; sans « ancres », ancres où After les met. Les autres étapes se font normalement.
 
 ## VFX (1.7.0)

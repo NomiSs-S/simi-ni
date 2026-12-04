@@ -1,9 +1,9 @@
 # Outil VFX : le roto d'un objet dans un rush (1.7.0)
 
-Décidé avec Simon le 04/12/2026 : le geste de roto de SIMI se lance **par un bouton dans SIMING**,
+Décidé avec Simon le 04/12/2026 : le geste de roto de SIMI se lance **par un bouton dans Simi-ni**,
 pas seulement par Claude. Les calculs (SAM 2.1, relecture automatique, ViTMatte, couleur du bord)
 vivent dans le dépôt SIMING_MAX, dossier `vfx/` (design : `SIMING_MAX/docs/2026-12-04-outils-vfx-design.md`,
-mesures : `SIMING_MAX/vfx/MESURES.md`). SIMING ne fait que le lien.
+mesures : `SIMING_MAX/vfx/MESURES.md`). Simi-ni ne fait que le lien.
 
 ## Qui le voit
 
@@ -45,7 +45,7 @@ place.
   couverte) vient de Python avec sa couleur corrigée. Ainsi un décodage vidéo différent entre
   OpenCV et After ne peut pas changer la couleur de l'objet.
 - **Rien ne part en ligne** : les modèles sont déjà sur la machine (`HF_HUB_OFFLINE=1`).
-- Hors du dépôt SIMING : l'environnement Python et les modèles (4,5 Go), jamais dans l'extension.
+- Hors du dépôt Simi-ni : l'environnement Python et les modèles (4,5 Go), jamais dans l'extension.
 
 ## Pas encore
 

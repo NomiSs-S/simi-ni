@@ -103,12 +103,12 @@ function panel(x) {
 function buildManifest(list) {
     validate(list);
     const v = list.version;
-    const panels = [{ id: 'com.simini.hub', name: 'SIMING', page: './client/index.html', size: [340, 640] }]
+    const panels = [{ id: 'com.simini.hub', name: 'Simi-ni', page: './client/index.html', size: [340, 640] }]
         // Un outil « hubOnly » (onglet Claude) vit dans le hub seulement : pas de panneau isolé.
-        .concat(list.tools.filter((t) => !t.hubOnly).map((t) => ({ id: 'com.simini.tool.' + t.id, name: 'SIMING – ' + t.name, page: './client/tool.html', size: [320, 560] })));
+        .concat(list.tools.filter((t) => !t.hubOnly).map((t) => ({ id: 'com.simini.tool.' + t.id, name: 'Simi-ni – ' + t.name, page: './client/tool.html', size: [320, 560] })));
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<ExtensionManifest Version="' + CSXS + '" ExtensionBundleId="com.simini" ExtensionBundleVersion="' + v + '" ExtensionBundleName="SIMING" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+        '<ExtensionManifest Version="' + CSXS + '" ExtensionBundleId="com.simini" ExtensionBundleVersion="' + v + '" ExtensionBundleName="Simi-ni" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
         '  <ExtensionList>',
         panels.concat([SERVICE]).map((x) => '    <Extension Id="' + x.id + '" Version="' + v + '"/>').join('\n'),
         '  </ExtensionList>',

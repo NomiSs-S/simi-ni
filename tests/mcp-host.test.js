@@ -229,7 +229,7 @@ module.exports = function (test) {
         const s = scene();
         s.comp.time = 1;
         const f = call(sandbox, 'frame', { time: 2 });
-        assert.ok(/[\\/]SIMING[\\/]claude-\d+\.png$/.test(f.path), f.path);
+        assert.ok(/[\\/]Simi-ni[\\/]claude-\d+\.png$/.test(f.path), f.path);
         assert.ok(fs.existsSync(f.path));
         assert.deepEqual(s.comp.frames, [2]);
         assert.deepEqual([f.comp.id, f.time, f.frame], [100, 2, 50]);

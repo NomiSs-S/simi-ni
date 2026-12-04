@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de l'outil Animations (entrées et sorties sur la sélection).
+ * Simi-ni : vue de l'outil Animations (entrées et sorties sur la sélection).
  * Toute la logique After Effects est côté hôte (host/tools/animations.jsx) : un clic
  * sur une animation appelle l'API avec la recette, le sens et la durée, qui renvoie un
  * compte rendu et un statut. Outil de gestes rapides : pas de bouton principal, le

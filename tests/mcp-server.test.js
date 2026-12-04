@@ -101,7 +101,7 @@ module.exports = function (test) {
         const mcp = SIMINI.mcp;
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-cfg-'));
         const file = mcp.configFile(path, dir);
-        assert.strictEqual(file, path.join(dir, 'SIMING', 'claude.json'));
+        assert.strictEqual(file, path.join(dir, 'Simi-ni', 'claude.json'));
         assert.deepEqual(mcp.readConfig(fs, file), { enabled: false, port: 47821, token: '' });
         mcp.writeConfig(fs, path, file, { enabled: true, port: 48000, token: TOKEN });
         assert.deepEqual(mcp.readConfig(fs, file), { enabled: true, port: 48000, token: TOKEN });

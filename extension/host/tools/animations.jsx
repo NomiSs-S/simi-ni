@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Animations  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Animations  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Pose une animation d'entrée ou de sortie sur les calques sélectionnés.
@@ -252,14 +252,14 @@
         return mk;
     }
 
-    /** Paramètres SIMING d'un marqueur de calque, ou null. */
+    /** Paramètres Simi-ni d'un marqueur de calque, ou null. */
     function markerInfo(mk, index) {
         var prm = null;
         try { prm = mk.keyValue(index).getParameters(); } catch (e) { prm = null; }
         return (prm && isDirection(prm.simingAnim)) ? prm : null;
     }
 
-    /** Rang du marqueur SIMING de ce sens sur le calque, ou 0. */
+    /** Rang du marqueur Simi-ni de ce sens sur le calque, ou 0. */
     function findMarker(layer, direction) {
         var mk = markersOf(layer);
         if (!mk) return 0;
@@ -270,7 +270,7 @@
         return 0;
     }
 
-    /** Pose le marqueur du sens voulu. Un marqueur SIMING du même sens garde sa place (la durée réglée). */
+    /** Pose le marqueur du sens voulu. Un marqueur Simi-ni du même sens garde sa place (la durée réglée). */
     function setMarker(layer, direction, recipeId, time, frameDuration) {
         var mk = markersOf(layer);
         if (!mk) throw new Error('calque sans marqueurs');
@@ -290,7 +290,7 @@
         mk.setValueAtTime(t, mv);
     }
 
-    /** Reste-t-il un marqueur SIMING d'une recette Pop sur le calque ? */
+    /** Reste-t-il un marqueur Simi-ni d'une recette Pop sur le calque ? */
     function hasPopMarker(layer) {
         var mk = markersOf(layer);
         if (!mk) return false;
@@ -484,7 +484,7 @@
                     }
                 }
             });
-            if (rep.done === 0 && rep.skipped.length === 0) return warn('Aucune animation SIMING sur la sélection');
+            if (rep.done === 0 && rep.skipped.length === 0) return warn('Aucune animation Simi-ni sur la sélection');
             return result('Animations retirées de ' + S.plural(rep.done, 'calque', 'calques'), rep);
         }
     };

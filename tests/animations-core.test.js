@@ -14,7 +14,7 @@ function core() {
 }
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, (msg || '') + ' attendu ' + b + ', obtenu ' + a);
 
-/** Un marqueur SIMING tel que l'expression le voit. */
+/** Un marqueur Simi-ni tel que l'expression le voit. */
 const mark = (time, anim, recipe) => ({ time, parameters: { simingAnim: anim, simingRecipe: recipe } });
 /** Calque de 2 s à 10 s, avec ses marqueurs. */
 const layer = (markers) => ({ inPoint: 2, outPoint: 10, marker: { numKeys: markers.length, key: (i) => markers[i - 1] } });

@@ -252,10 +252,10 @@ module.exports = function (test) {
         assert.ok(/vue démo/.test(t.hub.views.get('demo').textContent));
     });
 
-    test('hub : à propos liste SIMING et chaque outil avec sa version', () => {
+    test('hub : à propos liste Simi-ni et chaque outil avec sa version', () => {
         const t = setup();
         const about = t.$('[data-role=about]').textContent;
-        assert.ok(about.includes('SIMING') && about.includes('1.0.0'));
+        assert.ok(about.includes('Simi-ni') && about.includes('1.0.0'));
         assert.ok(about.includes('Unparent') && about.includes('2.0.0'));
     });
 

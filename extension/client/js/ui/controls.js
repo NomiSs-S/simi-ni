@@ -1,5 +1,5 @@
 /*
- * SIMING : composants de la charte (docs/CHARTE-GRAPHIQUE.md § 6).
+ * Simi-ni : composants de la charte (docs/CHARTE-GRAPHIQUE.md § 6).
  * Chaque fonction crée et renvoie un élément DOM, enrichi de quelques méthodes.
  */
 (function (global) {

@@ -1,5 +1,5 @@
 /*
- * SIMING : lecteur de fichiers Photoshop (.psd). Lit l'en-tête, l'arbre des calques et des
+ * Simi-ni : lecteur de fichiers Photoshop (.psd). Lit l'en-tête, l'arbre des calques et des
  * groupes, et décode les blocs utiles à l'import (formes, remplissages, contours ; la présence d'un
  * calque texte). Les styles de calque ne sont pas lus : After les importe, l'hôte les recopie.
  * Ni navigateur ni Node : testé tel quel, sans After Effects.

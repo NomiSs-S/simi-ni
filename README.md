@@ -1,4 +1,4 @@
-# SIMING
+# Simi-ni
 
 Outils pour Adobe After Effects, réunis dans un panneau : un rail d'outils, une
 vue par outil, une ligne de statut commune. Chaque outil peut aussi s'ouvrir seul
@@ -26,7 +26,7 @@ Télécharger l'installeur (Windows `Simi-ni-Installer-Windows.bat`, macOS
 Effects, double-cliquer. L'installeur propose la dernière version (ou une autre)
 et l'installe. Pour mettre à jour : même geste. Détail : `docs/INSTALLATION.md`.
 
-Ensuite : After Effects › Fenêtre › Extensions › **SIMING**.
+Ensuite : After Effects › Fenêtre › Extensions › **Simi-ni**.
 
 ## Unparent : principe
 
@@ -110,7 +110,7 @@ est cerclé de bleu et **Entrée** le rejoue.
    un clic ouvre l'Explorateur (le Finder sur Mac) sur ce dossier pour en choisir un autre. La case « Tous les PSD » coche ou décoche tout et donne le compte. Un seul Ctrl+Z défait le lot ; la ligne de statut dit combien de PSD, de
    textes et de formes (« 3 PSD importés · 12 textes · 8 formes », un compte à zéro n'y figure pas) et, s'il y a lieu, ce qui a échoué
    (« 1 PSD illisible », « 2 formes en erreur », « 1 avertissement »). La fenêtre « Éléments ignorés » s'ouvre alors et donne la raison, PSD par PSD,
-   calque par calque. Seul un PSD qu'After Effects refuse d'importer est « illisible » (et retiré du projet) ; un PSD que SIMING ne sait pas
+   calque par calque. Seul un PSD qu'After Effects refuse d'importer est « illisible » (et retiré du projet) ; un PSD que Simi-ni ne sait pas
    lire (PSB renommé, fichier abîmé) est importé quand même, sans ses formes, avec un avertissement ; une étape qui échoue sur une compo
    (visualiseur verrouillé…) est sautée pour elle, les autres se font.
    L'icône Réglages en haut de la liste ouvre **Réglages › Import PSD** (voir plus bas) : le dossier des PSD, le
@@ -122,7 +122,7 @@ l'identique), ellipses et autres formes vectorielles (en tracés), avec rempliss
 linéaire à deux couleurs** (posé avec l'effet Dégradé d'After Effects : le lissage de Photoshop aux
 extrémités est la seule différence, de l'ordre d'une dizaine de niveaux sur 255) et contour centré. Les **styles de
 calque** (ombre, lueur, biseautage, satin, incrustations, contour…) ne sont pas recréés : After Effects
-les a déjà importés avec le PSD, modifiables, et SIMING les **copie tels quels** du calque PSD sur la forme
+les a déjà importés avec le PSD, modifiables, et Simi-ni les **copie tels quels** du calque PSD sur la forme
 (Copier puis Coller : le presse-papiers est écrasé). Remplissage et contour de la forme sont alors à 100 %,
 l'opacité du fond de Photoshop étant dans les options de fusion copiées ; sans style, c'est l'opacité du
 fond qui s'applique au remplissage et au contour. Un calque de pixels d'une seule couleur, opaque sur toute sa
@@ -172,7 +172,7 @@ Raccourcis réglables : Appliquer (Entrée), Analyser, Analyser et appliquer.
 
 ## Claude Code : principe
 
-SIMING peut laisser [Claude Code](https://claude.com/claude-code) agir dans After Effects :
+Simi-ni peut laisser [Claude Code](https://claude.com/claude-code) agir dans After Effects :
 « anime le titre de la comp active », « range les calques par nature », « crée les déclinaisons
 9:16 et ajuste les textes qui sortent du cadre »…
 
@@ -197,7 +197,7 @@ Chaque action de Claude forme **un seul groupe d'annulation** « Claude : … »
 défait d'un coup. Claude peut tout modifier dans le projet ouvert, comme un script : garde un œil
 sur ce qu'il fait.
 
-Comment ça marche : une extension invisible de SIMING (`com.simini.mcp`, lancée avec After
+Comment ça marche : une extension invisible de Simi-ni (`com.simini.mcp`, lancée avec After
 Effects ou par le hub) fait tourner un petit serveur MCP sur `http://127.0.0.1:47821/mcp`. Il
 n'écoute que l'ordinateur, refuse les requêtes de navigateur et exige un jeton (rangé dans les
 réglages de l'utilisateur, renouvelable). Si After Effects n'était pas ouvert au lancement de
@@ -207,7 +207,7 @@ Claude Code : `/mcp` dans Claude Code, puis reconnecter `simini`. Détail : `doc
 
 Un onglet du hub (pas de panneau isolé) pour parler à Claude sans quitter After Effects. Il passe par
 **Claude Code**, installé sur l'ordinateur et connecté au compte Claude de l'équipe : rien à payer en plus,
-aucun identifiant ne passe par SIMING.
+aucun identifiant ne passe par Simi-ni.
 
 - Écris ta demande (Entrée envoie, Maj + Entrée va à la ligne) : le projet, la comp active, les calques
   et propriétés sélectionnés partent avec chaque message (résumé sous le message, dépliable).
@@ -222,7 +222,7 @@ aucun identifiant ne passe par SIMING.
 - Claude Code absent : l'onglet propose la page d'installation et un champ pour son chemin. Pas connecté :
   bouton **Se connecter** (un terminal s'ouvre : `/login`, compte de l'équipe).
 
-Claude Code est lancé sans terminal (`claude -p`, flux JSON), avec le serveur MCP SIMING pour seuls outils :
+Claude Code est lancé sans terminal (`claude -p`, flux JSON), avec le serveur MCP Simi-ni pour seuls outils :
 ni fichiers ni commandes de l'ordinateur. L'onglet active le serveur s'il est éteint. Réglages › Claude :
 chemin de Claude Code, modèle, **Tester**.
 

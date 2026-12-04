@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de l'outil Libellés (étiquettes de couleur d'après la nature et le nom des calques).
+ * Simi-ni : vue de l'outil Libellés (étiquettes de couleur d'après la nature et le nom des calques).
  * Rien n'est automatique : la carte analyse la sélection ou la composition (hôte :
  * host/tools/labels.jsx), le récapitulatif groupe les calques par règle et se corrige à
  * la main, le bouton principal pose les étiquettes. Les règles se règlent dans l'onglet

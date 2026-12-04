@@ -1,5 +1,5 @@
 /*
- * SIMING : onglet Claude, trouver et lancer Claude Code (abonnement de l'équipe, connexion
+ * Simi-ni : onglet Claude, trouver et lancer Claude Code (abonnement de l'équipe, connexion
  * gardée par Claude Code lui-même). Modules Node passés en argument : testable sans CEP.
  *
  *   SIMINI.claude.candidates(platform, env) -> chemins essayés
@@ -12,7 +12,7 @@
  *   SIMINI.claude.SYSTEM_PROMPT : consignes ajoutées à celles du serveur MCP
  *
  * Claude Code tourne sans terminal : claude -p, entrée et sortie en flux JSON, seuls outils
- * ceux du serveur MCP SIMING (--tools "" coupe lecture / écriture de fichiers et shell).
+ * ceux du serveur MCP Simi-ni (--tools "" coupe lecture / écriture de fichiers et shell).
  * Jamais --bare : il ne lit pas la connexion OAuth du compte.
  */
 (function (global) {
@@ -25,7 +25,7 @@
     claude.MAX_STDERR = 4000;
 
     claude.SYSTEM_PROMPT = [
-        'Tu travailles pour un motion designer, dans After Effects, depuis l\'onglet Claude de SIMING.',
+        'Tu travailles pour un motion designer, dans After Effects, depuis l\'onglet Claude de Simi-ni.',
         '- Chaque message commence par un bloc <contexte_ae> (projet, comp active, sélection) ; un bloc <observation> décrit un geste que l\'utilisateur vient de faire à la main : reproduis son résultat là où il te le demande.',
         '- Lis avant d\'agir (get_project, get_comp, get_properties) et fais comme il ferait : mêmes noms, même organisation, conventions du projet.',
         '- Un appel run_extendscript par étape logique, avec un undoName parlant : chacun s\'annule d\'un Ctrl+Z (Cmd+Z).',

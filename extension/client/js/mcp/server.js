@@ -1,5 +1,5 @@
 /*
- * SIMING : serveur MCP local du service Claude Code, réglages partagés avec le hub,
+ * Simi-ni : serveur MCP local du service Claude Code, réglages partagés avec le hub,
  * attente d'une frame rendue. Les modules Node (http, fs, path, crypto) sont passés en
  * argument : rien ici ne dépend de CEP.
  *
@@ -59,7 +59,7 @@
         if (!LOCAL_HOST.test(String(h.host || ''))) return { status: 403, message: 'Hôte refusé : ' + (h.host || '(aucun)') };
         if (h.origin) return { status: 403, message: 'Requête de navigateur refusée' };
         if (!token || !sameText(h.authorization || '', 'Bearer ' + token)) {
-            return { status: 403, message: 'Jeton SIMING absent ou faux : recopie la commande de SIMING › Réglages › Claude' };
+            return { status: 403, message: 'Jeton Simi-ni absent ou faux : recopie la commande de Simi-ni › Réglages › Claude' };
         }
         return null;
     };
@@ -159,9 +159,9 @@
 
     // --- Réglages (fichier partagé par le hub et le service) ------------------------------
 
-    /** <données de l'utilisateur>/SIMING/claude.json (CEP : SystemPath.USER_DATA). */
+    /** <données de l'utilisateur>/Simi-ni/claude.json (CEP : SystemPath.USER_DATA). */
     mcp.configFile = function (path, userData) {
-        return path.join(userData, 'SIMING', 'claude.json');
+        return path.join(userData, 'Simi-ni', 'claude.json');
     };
 
     /** { enabled, port, token } ; défauts si le fichier manque ou est illisible. */

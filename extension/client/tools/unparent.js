@@ -1,5 +1,5 @@
 /*
- * SIMING : vue de l'outil Unparent (charte « tout tombe sous la souris »).
+ * Simi-ni : vue de l'outil Unparent (charte « tout tombe sous la souris »).
  * Toute la logique After Effects est côté hôte (host/tools/unparent.jsx) :
  * chaque geste appelle l'API et redessine la vue avec l'état complet renvoyé.
  */

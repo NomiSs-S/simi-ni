@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Libellés  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Libellés  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Pose l'étiquette de couleur des calques d'après des règles :

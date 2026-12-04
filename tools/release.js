@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Prépare une version de SIMING :
+ * Prépare une version de Simi-ni :
  *   node tools/release.js --dry-run   vérifie tools.json et régénère le manifeste
  *   node tools/release.js             signe extension/ en dist/Simi-ni-<version>.zxp
  *                                     et prépare les installeurs dans dist/
@@ -106,7 +106,7 @@ function main(argv) {
     writeManifest();
     installers(list);   // vérifie que les modèles existent
     if (dry) {
-        console.log('Vérification OK : SIMING ' + list.version + ', ' + list.tools.length + ' outil(s).');
+        console.log('Vérification OK : Simi-ni ' + list.version + ', ' + list.tools.length + ' outil(s).');
         return;
     }
     checkRepository(list);

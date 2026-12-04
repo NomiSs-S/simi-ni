@@ -132,7 +132,7 @@ module.exports = function (test) {
             list: { version: '1.0.0', tools: [{ id: 'seul', name: 'Seul', icon: 'aide', version: '1.0.0', script: 'x.js', hubOnly: true }] },
         });
         assert.strictEqual(hubOnly.mounted, null, 'outil du hub seulement : pas monté en panneau isolé');
-        assert.ok(/panneau SIMING/.test(hubOnly.view.textContent));
+        assert.ok(/panneau Simi-ni/.test(hubOnly.view.textContent));
     });
 
     test('démarrage hub : CSInterface présent, cœur hôte prêt, Unparent monté', async () => {
@@ -170,7 +170,7 @@ module.exports = function (test) {
         win.SIMINI.startHub = () => { throw new Error('rail cassé'); };
         const app = await win.SIMINI.boot('hub');
         assert.strictEqual(app, null);
-        assert.strictEqual(win.document.getElementById('app').textContent, 'SIMING : démarrage impossible (rail cassé)');
+        assert.strictEqual(win.document.getElementById('app').textContent, 'Simi-ni : démarrage impossible (rail cassé)');
     });
 
     test('démarrage panneau isolé : outil tiré de l\'identifiant d\'extension', async () => {

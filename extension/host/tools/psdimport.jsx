@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  Import PSD  -  outil hôte SIMING (ExtendScript, ES3)
+ *  Import PSD  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Importe des fichiers Photoshop en compositions After Effects. Cette partie : le dossier

@@ -1,5 +1,5 @@
 /*
- * SIMING : gestes de Claude Code qui passent par le panneau (outils de SIMINI.mcp.PANEL_TOOLS). Ils font ce que font
+ * Simi-ni : gestes de Claude Code qui passent par le panneau (outils de SIMINI.mcp.PANEL_TOOLS). Ils font ce que font
  * les boutons, avec le même code : une étape côté panneau (lecture des PSD par Node : SIMINI.psd.readItems ; réglages
  * du panneau : SIMINI.psdSettings, SIMINI.labelRules) autour des fonctions de l'hôte (psdimport.list, importBatch ;
  * labels.analyze, apply). Chargé par claude.html (service MCP) après protocol.js ; testé sans After Effects.

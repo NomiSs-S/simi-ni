@@ -1,5 +1,5 @@
 /*
- * SIMING : hub (panneau principal). Rail, une vue par outil, Réglages, statut commun,
+ * Simi-ni : hub (panneau principal). Rail, une vue par outil, Réglages, statut commun,
  * raccourcis clavier (registre SIMINI.keys : « Afficher <outil> » = chiffre de sa place).
  *   SIMINI.startHub({ root, list, bridge, openExtension, claude }) -> hub
  *   claude : accès du hub au service Claude Code (SIMINI.mcp.hubEnv), null hors After Effects.
@@ -304,12 +304,12 @@
             onChange: (v) => { SIMINI.settings.set('startTool', v); status.set('Au lancement : ' + startSelect.options[startSelect.selectedIndex].text, 'ok'); },
         });
         const about = h('dl', { class: 's-about', 'data-role': 'about' },
-            h('dt', { text: 'SIMING' }), h('dd', { text: list.version }),
+            h('dt', { text: 'Simi-ni' }), h('dd', { text: list.version }),
             list.tools.map((t) => [h('dt', { text: t.name }), h('dd', { text: t.version })]));
         panes.general.append(
             ui.sectionTitle('Outil au lancement'), startSelect,
             ui.sectionTitle('À propos'), about,
-            h('div', { class: 's-hint', text: 'Mise à jour : relance l\'installeur SIMING, il propose la dernière version.' }));
+            h('div', { class: 's-hint', text: 'Mise à jour : relance l\'installeur Simi-ni, il propose la dernière version.' }));
         function renderStart() {
             const off = hidden();
             const current = SIMINI.settings.get('startTool', 'last');

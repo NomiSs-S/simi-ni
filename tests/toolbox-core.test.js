@@ -73,11 +73,11 @@ module.exports = function (test) {
 
     test('boîte à outils : programme du presse-papier (Windows, macOS) et ligne de commande', () => {
         const { c } = core();
-        const win = c.clipboardProgram(false, "C:\\Users\\l'atelier\\Temp\\SIMING\\frame-1.png");
+        const win = c.clipboardProgram(false, "C:\\Users\\l'atelier\\Temp\\Simi-ni\\frame-1.png");
         assert.strictEqual(win.file, 'powershell.exe');
         assert.ok(list(win.args).includes('-STA'), 'presse-papier Windows : STA obligatoire');
         const ps = win.args[win.args.length - 1];
-        assert.ok(ps.includes("'C:\\Users\\l''atelier\\Temp\\SIMING\\frame-1.png'"), 'apostrophe doublée : ' + ps);
+        assert.ok(ps.includes("'C:\\Users\\l''atelier\\Temp\\Simi-ni\\frame-1.png'"), 'apostrophe doublée : ' + ps);
         assert.ok(/SetData\('PNG'/.test(ps) && /SetDataObject\(\$d,\$true\)/.test(ps));
         assert.ok(!ps.includes('"'), 'aucun guillemet double : la commande tient dans "…" pour cmd');
         assert.ok(c.shellCommand(win, false).startsWith('powershell.exe -NoProfile -NonInteractive -STA -WindowStyle Hidden -Command "Add-Type'));

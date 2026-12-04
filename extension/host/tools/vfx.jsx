@@ -1,6 +1,6 @@
 ﻿/*
  * ============================================================================
- *  VFX  -  outil hôte SIMING (ExtendScript, ES3)
+ *  VFX  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
  *  Le roto d'un objet dans un rush, par les outils de SIMI (SAM 2.1, relecture,
@@ -198,7 +198,7 @@
         var script = new File(args.scripts + '/after/importer_vfx.jsx');
         if (!script.exists) return error('Script d\'import introuvable : ' + script.fsName);
         var report = null;
-        ae.undo('SIMING : roto', function () {
+        ae.undo('Simi-ni : roto', function () {
             $.evalFile(script);
             report = $.global.SIMI_importerVFX(args.manifeste, { sourceId: args.sourceId, remplacer: args.remplacer });
         });

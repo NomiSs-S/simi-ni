@@ -454,7 +454,7 @@ module.exports = function (test) {
         app.preferences.scriptWrite = true;
         const st = call('frame', {});
         assert.strictEqual(st.status.text, 'Rendu de la frame…');
-        assert.ok(/[\\/]SIMING[\\/]frame-\d+\.png$/.test(st.frame.path), st.frame.path);
+        assert.ok(/[\\/]Simi-ni[\\/]frame-\d+\.png$/.test(st.frame.path), st.frame.path);
         assert.deepEqual(r.comp.frames, [2], 'frame de la tête de lecture');
         const ready = call('frameState', { path: st.frame.path });
         assert.strictEqual(ready.ready, true);

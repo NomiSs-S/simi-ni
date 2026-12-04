@@ -1,6 +1,6 @@
-# Charte graphique SIMING (v2, CEP)
+# Charte graphique Simi-ni (v2, CEP)
 
-Référence visuelle de tous les outils. Maquettes : canevas « SIMING Tools — DA »
+Référence visuelle de tous les outils. Maquettes : canevas « Simi-ni Tools — DA »
 (https://claude.ai/artifact/XiZ4HWrNKuWiaYUXKGZhgQ), planches « Charte graphique »
 et « Unparent v2 ». Implémentation : `extension/client/css/charte.css`.
 
@@ -99,7 +99,7 @@ De haut en bas :
    secondaires dessous.
 5. **Ligne de statut** (24) : pastille + message + version.
 
-Dans un panneau isolé (« SIMING – <Outil> »), pas de rail ; le reste est identique.
+Dans un panneau isolé (« Simi-ni – <Outil> »), pas de rail ; le reste est identique.
 
 ## 6. Composants
 

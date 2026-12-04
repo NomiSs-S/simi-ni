@@ -1,5 +1,5 @@
 /*
- * SIMING : pont entre le panneau et le cœur hôte ExtendScript.
+ * Simi-ni : pont entre le panneau et le cœur hôte ExtendScript.
  * Seul fichier qui appelle evalScript : à réécrire (même API) pour un passage à UXP.
  *
  *   const bridge = SIMINI.createBridge((script, cb) => cs.evalScript(script, cb));

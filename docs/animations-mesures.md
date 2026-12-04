@@ -79,7 +79,7 @@ CIP (du bas) et PZB (du haut) donnent **la même courbe** une fois le temps rame
 **Écart avec la formule provisoire** `quantité = exp(−6q)·cos(7,5q)` :
 
 - une lettre seule : **10,2 %** de l'échelle (image 5 ou 6 : la provisoire monte trop lentement), soit 10 px de position pour un départ de 100 px ; critère de la spec : 2 px ;
-- cinq lettres, avec le « Délai » de SIMING à 50 : **110 %** (une lettre déjà entière dans l'original n'est pas encore apparue dans SIMING). Le sens du réglage diffère : dans l'original, Delay 40 donne des lettres **très rapprochées** (beaucoup de chevauchement) ; la provisoire, à 50, les espace d'un sixième de la durée chacune.
+- cinq lettres, avec le « Délai » de Simi-ni à 50 : **110 %** (une lettre déjà entière dans l'original n'est pas encore apparue dans Simi-ni). Le sens du réglage diffère : dans l'original, Delay 40 donne des lettres **très rapprochées** (beaucoup de chevauchement) ; la provisoire, à 50, les espace d'un sixième de la durée chacune.
 
 **Proposition** (non appliquée) :
 

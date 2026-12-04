@@ -1,5 +1,5 @@
 /*
- * SIMING : formes Photoshop (calques vectoriels) en JSON simple, en coordonnées du document.
+ * Simi-ni : formes Photoshop (calques vectoriels) en JSON simple, en coordonnées du document.
  * Ni navigateur ni Node : testé tel quel, sans After Effects.
  *
  *   SIMINI.psd.shapes(doc) -> Shape[]     doc : le résultat de SIMINI.psd.read

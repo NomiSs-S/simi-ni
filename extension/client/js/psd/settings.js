@@ -1,5 +1,5 @@
 /*
- * SIMING : réglages de l'import des PSD (Boîte à outils › Importer les PSD), enregistrés par utilisateur dans
+ * Simi-ni : réglages de l'import des PSD (Boîte à outils › Importer les PSD), enregistrés par utilisateur dans
  * SIMINI.settings (clés « psd.* »). Une valeur vide ou invalide n'est jamais enregistrée.
  *
  *   SIMINI.psdSettings.DEFAULTS     { sourcePath, bin } : valeurs par défaut des deux chemins

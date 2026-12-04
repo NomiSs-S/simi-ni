@@ -1,5 +1,5 @@
 /*
- * SIMING : rail d'outils horizontal (48 px, boutons 44 × 40).
+ * Simi-ni : rail d'outils horizontal (48 px, boutons 44 × 40).
  * Les outils qui ne tiennent pas passent dans le menu « … » ; Réglages reste à droite.
  */
 (function (global) {
