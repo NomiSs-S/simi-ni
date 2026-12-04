@@ -226,6 +226,15 @@ Claude Code est lancé sans terminal (`claude -p`, flux JSON), avec le serveur M
 ni fichiers ni commandes de l'ordinateur. L'onglet active le serveur s'il est éteint. Réglages › Claude :
 chemin de Claude Code, modèle, **Tester**.
 
+## VFX : principe
+
+Détoure un objet dans un rush avec les outils de SIMI (SAM 2.1, relecture automatique, bord affiné
+au sous-pixel). Trace un masque autour de l'objet sur le calque du rush, laisse la tête de lecture
+sur cette image, puis **Détourer le calque**. Le calcul tourne à part (environ 10 minutes pour
+2 secondes sur un Mac M1) ; à la fin, le rush est remplacé par une précomp `RUSH_<rush>` (plaque,
+objet détouré, cache). L'outil n'apparaît que sur une machine où les outils VFX de SIMI sont
+installés.
+
 ## Réglages
 
 Le bouton Réglages du rail ouvre cinq onglets, pensés pour beaucoup d'outils :

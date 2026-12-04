@@ -235,3 +235,16 @@ Tests automatiques sur une planche réelle : `SIMING_PSD_SAMPLES=<dossier conten
 - [ ] Choisir à la main un dossier très haut (`C:\` ou le dossier personnel) : la lecture s'arrête (statut orange « lecture arrêtée après 3000 éléments : choisis un dossier plus précis »), After ne se fige pas.
 - [ ] L'icône Réglages en haut de la liste (infobulle « Réglages de l'import ») ouvre Réglages sur l'onglet Import PSD ; la liste reste ouverte au retour. Dans le panneau isolé « SIMING – Boîte à outils » : pas d'icône.
 - [ ] Étapes coupées une à une, sur un PSD de référence : sans « textes », aucun texte converti et pas de « · N textes » dans le statut ; sans « formes », les calques PSD restent (et les PSD ne sont pas lus : import plus rapide, pas de « Lecture des PSD… ») ; sans « libellés », étiquettes laissées ; sans « recadrer », précompos à la taille de la planche ; sans « ancres », ancres où After les met. Les autres étapes se font normalement.
+
+## VFX (1.7.0)
+
+Sur une machine où `vfx/installer.sh` de SIMING_MAX a tourné (sinon l'outil n'est pas dans le hub : le vérifier aussi).
+Un projet **d'essai** enregistré dans `…/03_PROJET/`, à côté de `02_RESSOURCES`, avec un rush (vidéo ou séquence).
+
+- [ ] Hub : l'outil VFX (picto masque) est là ; sans `simi-vfx.json`, il n'y est pas, et son panneau isolé dit « Outils VFX non installés ».
+- [ ] Sans comp, sans calque, avec deux calques, sur un texte, sur une image fixe, sans masque, projet non enregistré : un statut clair, rien ne se lance.
+- [ ] Masque nommé « ballon » autour de l'objet, tête de lecture dessus, Détourer : statut « « ballon » dans PLAN : N images (a à b), cadre sur l'image k » ; barre qui avance, étapes lisibles ; After reste utilisable pendant le calcul.
+- [ ] Fermer le panneau pendant le calcul, le rouvrir : la barre reprend où en est le calcul. Annuler : le processus s'arrête (Moniteur d'activité), plus de barre.
+- [ ] Fin : le calque du rush est devenu `RUSH_PLAN` (même place, même temps) ; masque en mode Aucun ; un seul Ctrl+Z défait l'import. Dans `RUSH_PLAN` : plaque, « ballon (détouré) », CACHE masqué. Un texte glissé sous « ballon (détouré) » passe derrière le ballon, bord propre, sans liseré de l'ancien fond.
+- [ ] Marqueurs « SIMI · roto à relire » sur les images annoncées ; « Voir la planche » ouvre l'image.
+- [ ] Relancer Détourer sur le calque `RUSH_PLAN` (cadre corrigé) : mise à jour sur place, rien en double dans le projet.

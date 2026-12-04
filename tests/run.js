@@ -49,6 +49,8 @@ const FILES = [
     './animations-core.test.js',
     './animations-api.test.js',
     './animations-view.test.js',
+    './vfx-core.test.js',
+    './vfx-view.test.js',
 ];
 
 const queue = [];

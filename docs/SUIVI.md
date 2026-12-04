@@ -562,6 +562,20 @@ Travail de nuit, pour préparer le réglage des constantes `PROVISOIRE` : mesure
 - **Non mesurés** : `popElastic`, `bounce` (W4O), `bounceTight`, `bounceSpin`, `grow`. After Effects s'est figé sur « Enregistrement automatique du projet » en ouvrant la deuxième copie et n'a plus répondu ; laissé tel quel (pas quitté).
 - `node tests/run.js` : inchangé (aucun test ajouté, seulement des données et un document).
 
+### 2026-12-04 : outil VFX, le roto de SIMI par un bouton (branche feat/vfx, 1.7.0)
+
+Choix de Simon : le geste de roto se lance depuis SIMING, pas seulement par Claude. Spec :
+`docs/superpowers/specs/2026-12-04-vfx-design.md`. Les calculs restent dans SIMING_MAX (`vfx/`) ;
+SIMING lit le calque et le masque, lance Python détaché, suit `etat.json`, importe à la fin.
+
+- Outil masqué dans le hub sans les outils VFX installés (`"requires": "vfx"`, `SIMING.availableTools`) :
+  les collègues ne le voient pas.
+- Branche `feat/vfx` partie d'`animations` (non publiée) pour garder le panneau de Simon tel quel.
+- Tests : `vfx-core` (cadre, noms, dossier du projet, morceau du rush, refus de l'API) et `vfx-view`
+  (faux Node : lancement détaché, travail retrouvé à la réouverture, annulation, import). 586 réussis.
+- Essayé dans After sans relancer (cœur chargé à la main) : lecture du calque et du masque, refus
+  propre quand le projet n'est pas enregistré. Le bouton lui-même demande une relance d'After.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.

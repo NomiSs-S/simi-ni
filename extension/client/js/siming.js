@@ -121,6 +121,21 @@
         });
     };
 
+    /** Conditions d'un outil (« requires » dans tools.json) : nom -> fonction qui dit si la
+     *  machine les remplit. Un outil les déclare en se chargeant (ex. VFX : SIMING.requirements.vfx). */
+    SIMING.requirements = SIMING.requirements || {};
+
+    /** La liste sans les outils dont la condition n'est pas remplie ici (condition inconnue :
+     *  outil masqué aussi). Le hub l'applique ; le panneau isolé d'un tel outil explique pourquoi. */
+    SIMING.availableTools = function (list) {
+        const ok = (t) => {
+            if (!t.requires) return true;
+            const check = SIMING.requirements[t.requires];
+            try { return typeof check === 'function' && !!check(); } catch (e) { return false; }
+        };
+        return Object.assign({}, list, { tools: list.tools.filter(ok) });
+    };
+
     // --- Démarrage des pages ----------------------------------------------------
 
     /** Lit un JSON local (XHR synchrone ; un fichier local répond avec le statut 0). */
@@ -190,6 +205,7 @@
 
         let app;
         try {
+            if (mode !== 'standalone') list = SIMING.availableTools(list);
             app = mode === 'standalone'
                 ? SIMING.startStandalone({ root, list, bridge, toolId: SIMING.standaloneToolId(cs) })
                 : SIMING.startHub({

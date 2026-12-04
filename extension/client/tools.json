@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "repository": "NomiSs-S/siming",
   "tools": [
     { "id": "quicktools", "name": "Quick Tools", "icon": "eclair", "version": "1.1.1", "script": "tools/quicktools.js" },
@@ -7,6 +7,7 @@
     { "id": "unparent", "name": "Unparent", "icon": "delier", "version": "2.0.0", "script": "tools/unparent.js" },
     { "id": "labels", "name": "Libellés", "icon": "etiquette", "version": "1.1.0", "script": "tools/labels.js" },
     { "id": "animations", "name": "Animations", "icon": "ressort", "version": "0.1.0", "script": "tools/animations.js" },
+    { "id": "vfx", "name": "VFX", "icon": "masque", "version": "0.1.0", "script": "tools/vfx.js", "requires": "vfx" },
     { "id": "claude", "name": "Claude", "icon": "bulle", "version": "1.0.0", "script": "tools/claude.js", "hubOnly": true }
   ]
 }

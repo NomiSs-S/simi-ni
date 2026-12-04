@@ -46,6 +46,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-text
 .s-stack { display: flex; flex-direction: column; gap: 8px; }
 .s-error { padding: 12px; border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); }
 .s-hint { font-size: 11px; color: var(--text-muted); }
+.s-progress { height: 6px; border-radius: 3px; background: var(--bg-inset); overflow: hidden; }
+.s-progress-fill { width: 0; height: 100%; background: var(--accent); transition: width 0.4s ease; }
+.s-report { margin: 0; white-space: pre-wrap; font-family: inherit; }
 
 /* Rail d'outils */
 .s-rail { position: relative; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 4px; background: var(--bg-bar); border-bottom: 1px solid var(--bg-deep); flex: none; }
