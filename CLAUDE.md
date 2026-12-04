@@ -67,8 +67,8 @@ version de l'outil dans `tools.json`, jamais le manifeste (généré).
 ## Pièges d'outillage de cette machine
 
 - Les commandes Bash longues (au-delà d'environ 8 Ko) échouent : écrire les gros fichiers avec l'outil Write, les petits avec des heredocs, un fichier par commande.
-- Dépôt GitHub public `NomiSs-S/simi-ni` (ex-`NomiSs-S/siming`, renommé par Simon), branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/` (dossier gardé après le renommage), hors dépôt.
-- Formes « SIMING » gardées exprès (reconnaître les projets déjà animés) : voir `docs/SUIVI.md`, entrée du 2026-12-04 sur le renommage. Ne pas les « corriger ».
+- Dépôt GitHub public `NomiSs-S/simi-ni` (ex-`NomiSs-S/siming`, renommé par Simon), branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.simini/` (`simini-cert.p12` ; `release.js` se replie sur l'ancien `~/.siming/siming-cert.p12` tant qu'il n'est pas renommé), hors dépôt.
+- Les seuls « siming » restants servent à retirer ou reprendre l'ancienne version (installeurs, `dev-install`, `js/migrate.js`, certificat) : voir `docs/SUIVI.md`, entrée du 2026-12-04.
 - Ne jamais committer le certificat de signature ni son mot de passe.
 - Le dépôt est sur un disque externe exFAT (`/Volumes/KINGSTON`, autrefois « EXT 11 ») : sur le Mac,
   Simi-ni s'installe par **copie** (`tools/dev-install.command`, à relancer après chaque modification),

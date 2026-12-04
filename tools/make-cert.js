@@ -13,7 +13,7 @@ const { runZxpSign } = require('./release');
 
 const tool = process.env.ZXPSIGNCMD;
 const pwd = process.env.SIMINI_CERT_PASSWORD || process.env.SIMING_CERT_PASSWORD;
-const cert = process.env.SIMINI_CERT || process.env.SIMING_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
+const cert = process.env.SIMINI_CERT || process.env.SIMING_CERT || path.join(os.homedir(), '.simini', 'simini-cert.p12');
 
 if (!tool || !fs.existsSync(tool)) {
     console.error('ZXPSIGNCMD doit pointer vers ZXPSignCmd (https://github.com/Adobe-CEP/CEP-Resources/tree/master/ZXPSignCMD).');

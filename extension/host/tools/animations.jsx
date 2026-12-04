@@ -13,7 +13,7 @@
  *  l'expression d'échelle), un effet de réglages (pseudo-effet posé par préréglage .ffx,
  *  voir tools/make-ffx.js) et un marqueur de calque. Le marqueur donne la fin de
  *  l'entrée ou le début de la sortie : le déplacer change la durée. Il est reconnu
- *  par ses paramètres (simingAnim, simingRecipe), pas par son commentaire.
+ *  par ses paramètres (siminiAnim, siminiRecipe), pas par son commentaire.
  *
  *  Les expressions sont les nôtres. Elles ne lèvent jamais d'erreur : marqueur ou effet
  *  absent, elles rendent l'état normal ou les valeurs d'origine.
@@ -29,9 +29,9 @@
     var ae = S.ae;
 
     var TOOL_NAME = 'Animations';
-    var MARK      = '// SIMING Animations';
-    var PREFIX_IN  = 'SIMING In · ';
-    var PREFIX_OUT = 'SIMING Out · ';
+    var MARK      = '// Simi-ni Animations';
+    var PREFIX_IN  = 'Simi-ni In · ';
+    var PREFIX_OUT = 'Simi-ni Out · ';
     var FPS_REF   = 25;   // les durées habituelles sont données en images à 25 i/s
 
     /** Les recettes, dans l'ordre des boutons. `start` : l'état de départ des lettres. */
@@ -50,9 +50,9 @@
 
     /** Le pseudo-effet de chaque moteur (fabriqué par tools/make-ffx.js). */
     var PRESETS = {
-        reveal: { file: 'SimingReveal.ffx', match: 'Pseudo/SIMING Reveal' },
-        bounce: { file: 'SimingBounce.ffx', match: 'Pseudo/SIMING Bounce' },
-        pop:    { file: 'SimingPop.ffx',    match: 'Pseudo/SIMING Pop' }
+        reveal: { file: 'SiminiReveal.ffx', match: 'Pseudo/SIMINI Reveal' },
+        bounce: { file: 'SiminiBounce.ffx', match: 'Pseudo/SIMINI Bounce' },
+        pop:    { file: 'SiminiPop.ffx',    match: 'Pseudo/SIMINI Pop' }
     };
 
     var presetDir = null;
@@ -103,8 +103,8 @@
     /** p : 0 = état de départ, 1 = état normal. Sans marqueur, ou marqueur hors du calque : 1. */
     function progressLines(direction) {
         var test = (direction === 'out')
-            ? '    if (k && k.simingAnim == "out") { d = L.outPoint - m.time; p = d > 0 ? 1 - (time - m.time) / d : 1; }'
-            : '    if (k && k.simingAnim == "in") { d = m.time - L.inPoint; p = d > 0 ? (time - L.inPoint) / d : 1; }';
+            ? '    if (k && k.siminiAnim == "out") { d = L.outPoint - m.time; p = d > 0 ? 1 - (time - m.time) / d : 1; }'
+            : '    if (k && k.siminiAnim == "in") { d = m.time - L.inPoint; p = d > 0 ? (time - L.inPoint) / d : 1; }';
         return [
             'var L = thisLayer, p = 1, i, m, k, d;',
             'try {',
@@ -182,13 +182,13 @@
             'try {',
             '  for (i = 1; i <= L.marker.numKeys; i++) {',
             '    m = L.marker.key(i); k = m.parameters;',
-            '    if (!k || (k.simingAnim != "in" && k.simingAnim != "out")) continue;',
-            '    rc = String(k.simingRecipe);',
+            '    if (!k || (k.siminiAnim != "in" && k.siminiAnim != "out")) continue;',
+            '    rc = String(k.siminiRecipe);',
             '    if (!NAMES[rc]) continue;',
-            '    if (k.simingAnim == "in") { d = m.time - L.inPoint; p = d > 0 ? (time - L.inPoint) / d : 1; }',
+            '    if (k.siminiAnim == "in") { d = m.time - L.inPoint; p = d > 0 ? (time - L.inPoint) / d : 1; }',
             '    else { d = L.outPoint - m.time; p = d > 0 ? 1 - (time - m.time) / d : 1; }',
             '    p = Math.max(0, Math.min(1, p));',
-            '    nm = "SIMING " + (k.simingAnim == "in" ? "In" : "Out") + " · " + NAMES[rc];',
+            '    nm = "Simi-ni " + (k.siminiAnim == "in" ? "In" : "Out") + " · " + NAMES[rc];',
             '    s0 = ctl(nm, 1, 0) / 100;',
             '    nb = Math.max(1, Math.round(ctl(nm, 2, 2)));',
             '    if (p >= 1) f = 1;',
@@ -256,7 +256,7 @@
     function markerInfo(mk, index) {
         var prm = null;
         try { prm = mk.keyValue(index).getParameters(); } catch (e) { prm = null; }
-        return (prm && isDirection(prm.simingAnim)) ? prm : null;
+        return (prm && isDirection(prm.siminiAnim)) ? prm : null;
     }
 
     /** Rang du marqueur Simi-ni de ce sens sur le calque, ou 0. */
@@ -265,7 +265,7 @@
         if (!mk) return 0;
         for (var i = 1; i <= mk.numKeys; i++) {
             var prm = markerInfo(mk, i);
-            if (prm && prm.simingAnim === direction) return i;
+            if (prm && prm.siminiAnim === direction) return i;
         }
         return 0;
     }
@@ -285,8 +285,8 @@
                 if (Math.abs(mk.keyTime(i) - t) < frameDuration / 4) { t += step; i = 0; guard++; }
             }
         }
-        var mv = new MarkerValue(direction === 'out' ? 'SIMING Out' : 'SIMING In');
-        mv.setParameters({ simingAnim: direction, simingRecipe: recipeId });
+        var mv = new MarkerValue(direction === 'out' ? 'Simi-ni Out' : 'Simi-ni In');
+        mv.setParameters({ siminiAnim: direction, siminiRecipe: recipeId });
         mk.setValueAtTime(t, mv);
     }
 
@@ -296,7 +296,7 @@
         if (!mk) return false;
         for (var i = 1; i <= mk.numKeys; i++) {
             var prm = markerInfo(mk, i);
-            if (prm && RECIPES[prm.simingRecipe] && RECIPES[prm.simingRecipe].engine === 'pop') return true;
+            if (prm && RECIPES[prm.siminiRecipe] && RECIPES[prm.siminiRecipe].engine === 'pop') return true;
         }
         return false;
     }
@@ -317,7 +317,7 @@
         if (fx) {
             for (i = fx.numProperties; i >= 1; i--) {
                 var e = layer.property('ADBE Effect Parade').property(i);
-                if (String(e.matchName).substring(0, 13) === 'Pseudo/SIMING' && directionOfName(e.name) === direction) {
+                if (String(e.matchName).substring(0, 13) === 'Pseudo/SIMINI' && directionOfName(e.name) === direction) {
                     e.remove();
                     removed = true;
                 }

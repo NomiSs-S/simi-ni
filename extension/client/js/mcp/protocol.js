@@ -70,7 +70,7 @@
             convertPsdText: '{} convertit en texte modifiable les calques texte d\'un Photoshop importé',
         },
         animations: {
-            apply: '{ recipe: "fade" | "grow" | "bounce" | "bounceUp" | "bounceDown" | "bounceTight" | "bounceSpin" | "popElastic" | "popSoft", direction: "in" | "out", frames?: durée en images } pose une animation d\'entrée ou de sortie sur les calques sélectionnés (fade à bounceSpin : calques de texte, lettre par lettre ; popElastic et popSoft : tout calque, sur l\'échelle). Un marqueur de calque donne la fin de l\'entrée ou le début de la sortie ; les options sont dans l\'effet « SIMING In · … » du calque',
+            apply: '{ recipe: "fade" | "grow" | "bounce" | "bounceUp" | "bounceDown" | "bounceTight" | "bounceSpin" | "popElastic" | "popSoft", direction: "in" | "out", frames?: durée en images } pose une animation d\'entrée ou de sortie sur les calques sélectionnés (fade à bounceSpin : calques de texte, lettre par lettre ; popElastic et popSoft : tout calque, sur l\'échelle). Un marqueur de calque donne la fin de l\'entrée ou le début de la sortie ; les options sont dans l\'effet « Simi-ni In · … » du calque',
             remove: '{} retire des calques sélectionnés les animations posées par cet outil (entrée et sortie)',
         },
         psdimport: {

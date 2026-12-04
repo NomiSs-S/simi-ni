@@ -15,7 +15,7 @@ function core() {
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, (msg || '') + ' attendu ' + b + ', obtenu ' + a);
 
 /** Un marqueur Simi-ni tel que l'expression le voit. */
-const mark = (time, anim, recipe) => ({ time, parameters: { simingAnim: anim, simingRecipe: recipe } });
+const mark = (time, anim, recipe) => ({ time, parameters: { siminiAnim: anim, siminiRecipe: recipe } });
 /** Calque de 2 s à 10 s, avec ses marqueurs. */
 const layer = (markers) => ({ inPoint: 2, outPoint: 10, marker: { numKeys: markers.length, key: (i) => markers[i - 1] } });
 /** effect(nom)(rang).value ; `byName` : { nom: [valeurs] }. Un effet absent lève une erreur, comme dans After. */
@@ -68,10 +68,10 @@ module.exports = function (test) {
 
     test('animations : nom de l\'effet et de l\'animateur, reconnaissance de nos expressions', () => {
         const c = core();
-        assert.strictEqual(c.effectName('in', 'fade'), 'SIMING In · Fondu lettre à lettre');
-        assert.strictEqual(c.effectName('out', 'popSoft'), 'SIMING Out · Pop doux');
-        assert.strictEqual(c.directionOfName('SIMING Out · Pop doux'), 'out');
-        assert.strictEqual(c.directionOfName('SIMING In · Rebond'), 'in');
+        assert.strictEqual(c.effectName('in', 'fade'), 'Simi-ni In · Fondu lettre à lettre');
+        assert.strictEqual(c.effectName('out', 'popSoft'), 'Simi-ni Out · Pop doux');
+        assert.strictEqual(c.directionOfName('Simi-ni Out · Pop doux'), 'out');
+        assert.strictEqual(c.directionOfName('Simi-ni In · Rebond'), 'in');
         assert.strictEqual(c.directionOfName('Elastic Controller'), null);
         assert.ok(c.isOurs(c.popScaleSource()));
         assert.ok(c.isOurs(c.revealOffsetSource('in', 'x')));

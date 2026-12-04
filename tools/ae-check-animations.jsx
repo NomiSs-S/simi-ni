@@ -27,7 +27,7 @@
         var mk = layer.property("ADBE Marker");
         for (i = 1; i <= mk.numKeys; i++) {
             var prm = mk.keyValue(i).getParameters();
-            s.push("marqueur[" + mk.keyValue(i).comment + " t=" + fmt(mk.keyTime(i)) + " " + prm.simingAnim + "/" + prm.simingRecipe + "]");
+            s.push("marqueur[" + mk.keyValue(i).comment + " t=" + fmt(mk.keyTime(i)) + " " + prm.siminiAnim + "/" + prm.siminiRecipe + "]");
         }
         log("    " + (s.length ? s.join(" ") : "(rien)"));
         var nExpr = 0, nErr = 0;

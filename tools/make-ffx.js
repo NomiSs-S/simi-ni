@@ -18,18 +18,18 @@ const path = require('path');
 const PRESETS = path.join(__dirname, '..', 'extension', 'host', 'presets');
 const TEMPLATE = path.join(PRESETS, 'ElasticController.ffx');
 
-const FILES = { reveal: 'SimingReveal.ffx', bounce: 'SimingBounce.ffx', pop: 'SimingPop.ffx' };
+const FILES = { reveal: 'SiminiReveal.ffx', bounce: 'SiminiBounce.ffx', pop: 'SiminiPop.ffx' };
 
 /** Les curseurs de chaque moteur, dans l'ordre : les expressions les lisent par leur rang. */
 const DEFS = {
-    reveal: { matchName: 'Pseudo/SIMING Reveal', name: 'SIMING Reveal', params: [
+    reveal: { matchName: 'Pseudo/SIMINI Reveal', name: 'Simi-ni Reveal', params: [
         { name: 'Ordre inverse', value: 0, sliderMax: 1, validMax: 1 },
     ] },
-    bounce: { matchName: 'Pseudo/SIMING Bounce', name: 'SIMING Bounce', params: [
+    bounce: { matchName: 'Pseudo/SIMINI Bounce', name: 'Simi-ni Bounce', params: [
         { name: 'Delai', value: 50, sliderMax: 100, validMax: 100 },
         { name: 'Ordre inverse', value: 0, sliderMax: 1, validMax: 1 },
     ] },
-    pop: { matchName: 'Pseudo/SIMING Pop', name: 'SIMING Pop', params: [
+    pop: { matchName: 'Pseudo/SIMINI Pop', name: 'Simi-ni Pop', params: [
         { name: 'Echelle de depart', value: 0, sliderMax: 100, validMax: 10000 },
         { name: 'Rebonds', value: 2, sliderMax: 4, validMax: 10 },
     ] },

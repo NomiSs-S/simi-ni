@@ -4,8 +4,8 @@
  *   node tools/release.js --dry-run   vérifie tools.json et régénère le manifeste
  *   node tools/release.js             signe extension/ en dist/Simi-ni-<version>.zxp
  *                                     et prépare les installeurs dans dist/
- * Variables : ZXPSIGNCMD, SIMINI_CERT_PASSWORD, SIMINI_CERT (défaut ~/.siming/siming-cert.p12 : le certificat
- * garde son dossier d'avant le renommage ; SIMING_CERT_PASSWORD et SIMING_CERT sont encore lues).
+ * Variables : ZXPSIGNCMD, SIMINI_CERT_PASSWORD, SIMINI_CERT (défaut ~/.simini/simini-cert.p12, sinon le dossier
+ * d'avant le renommage, ~/.siming/siming-cert.p12 ; SIMING_CERT_PASSWORD et SIMING_CERT sont encore lues).
  * Ensuite : créer la Release GitHub v<version> et y joindre les fichiers de dist/.
  */
 const fs = require('fs');
@@ -35,7 +35,10 @@ function runZxpSign(tool, args) {
 }
 
 function certPath() {
-    return process.env.SIMINI_CERT || process.env.SIMING_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
+    if (process.env.SIMINI_CERT || process.env.SIMING_CERT) return process.env.SIMINI_CERT || process.env.SIMING_CERT;
+    const cert = path.join(os.homedir(), '.simini', 'simini-cert.p12');
+    const before = path.join(os.homedir(), '.siming', 'siming-cert.p12');   // avant le renommage (PC de Simon)
+    return fs.existsSync(cert) || !fs.existsSync(before) ? cert : before;
 }
 
 function checkRepository(list) {

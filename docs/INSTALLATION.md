@@ -14,8 +14,9 @@ ne sert plus : récupère le nouveau (étape 1) et lance-le une fois.
   SIMING : … »). Un réglage déjà fait dans Simi-ni n'est jamais écrasé.
 - Le menu devient **Fenêtre › Extensions › Simi-ni** (et « Simi-ni – <Outil> » pour un panneau
   isolé) : replace le panneau dans ton espace de travail.
-- Tes projets ne changent pas : les animations posées par SIMING (effets « SIMING In · … »)
-  restent reconnues.
+- Les animations posées avec l'outil Animations de SIMING (effets « SIMING In · … ») ne sont plus
+  reconnues par Simi-ni (elles jouent toujours, mais « Retirer » ne les voit plus) : repose-les si
+  besoin, ou retire-les à la main (effet, animateur, marqueur).
 - Si tu avais relié **Claude Code** : lance une fois `claude mcp remove --scope user siming`, puis
   recopie la commande de Réglages › Claude (le serveur s'appelle maintenant « simini »).
 

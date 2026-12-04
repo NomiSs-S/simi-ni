@@ -600,24 +600,30 @@ Demande de Simon : renommer l'extension « intégralement ». Branche `feat/simi
   (notice ci-dessous). Tant qu'il ne l'a pas fait, les liens `…/simi-ni/releases` ne mènent nulle part.
 - Version **2.0.0** (changement d'identifiant : une nouvelle extension pour After Effects).
 
-**Gardé « SIMING » exprès (au cas par cas)**
-- Animations, tout ce qui est posé dans les projets des clients et sert à reconnaître une animation déjà faite :
-  effets « SIMING In · … » / « SIMING Out · … » (l'expression les retrouve **par leur nom** : `effect(nm)`, un nom
-  nouveau casserait un calque qui mêle une entrée posée en 1.x et une sortie posée en 2.0), `matchName`
-  `Pseudo/SIMING Reveal | Bounce | Pop` (identité du pseudo-effet dans les `.ffx` et dans les projets), paramètres
-  de marqueur `simingAnim` / `simingRecipe` (lus par les expressions déjà posées), commentaire de marqueur
-  « SIMING In » / « SIMING Out », marque d'expression `// SIMING Animations`. Rien n'est renommé, donc aucune double
-  reconnaissance à écrire : un projet ancien reste reconnu tel quel. Les fichiers `SimingReveal.ffx`,
-  `SimingBounce.ffx`, `SimingPop.ffx` (et `tools/make-ffx.js`) gardent leur nom avec leur contenu.
-  L'aide d'Animations cite donc toujours « SIMING In · … » : c'est le vrai nom de l'effet dans After.
+**Animations aussi renommé (décision de Simon, le même jour : « on a quasi pas utilisé l'outil »)**
+- Proposé d'abord : garder « SIMING » dans ce qui est posé dans les projets (effets, marqueurs, expressions) pour
+  reconnaître une animation déjà faite. Simon a préféré tout renommer : effets « Simi-ni In · … » / « Simi-ni Out ·
+  … », `matchName` `Pseudo/SIMINI Reveal | Bounce | Pop` (même longueur que l'ancien, le test sur 13 caractères
+  tient), paramètres de marqueur `siminiAnim` / `siminiRecipe`, marqueurs « Simi-ni In » / « Simi-ni Out », marque
+  `// Simi-ni Animations`, préréglages `SiminiReveal.ffx`, `SiminiBounce.ffx`, `SiminiPop.ffx` refaits par
+  `node tools/make-ffx.js`.
+- Pas de double reconnaissance : une animation posée par SIMING 1.x joue toujours (son expression et son effet sont
+  dans le projet) mais « Retirer » ne la voit plus, et une nouvelle animation sur le même calque ne la remplace pas.
+  L'expression retrouve son effet **par son nom** : mêler une entrée 1.x et une sortie 2.0 sur un calque donnerait
+  deux réglages séparés.
 - Balises d'Unparent `[UP|…]` : pas de « SIMING » dedans, inchangées.
-- Certificat de signature : `~/.siming/siming-cert.p12` (hors dépôt, fichier de Simon) ; `release.js` et
-  `make-cert.js` lisent encore `SIMING_CERT_PASSWORD` / `SIMING_CERT` si les `SIMINI_*` manquent.
-- Retrait de l'ancienne version : `com.siming` (dossier de l'utilisateur), l'ancien dossier système de UPIA
-  `…/CEP/extensions/com.siming` et son nom de produit UPIA « SIMING » (`--remove SIMING`).
-- Historique : journal de ce fichier, `docs/superpowers/` (specs et plans d'avant, noms de fichiers
-  `…-siming-cep-…` compris ; seule la spec VFX du jour est passée à Simi-ni), `SIMING_MAX` (autre dépôt),
-  chemins du dossier du dépôt sur le disque (`/Volumes/KINGSTON/PERSO/SIMING`, inchangé).
+
+**Ce qui dit encore « siming » (le grep final), et pourquoi**
+- Retrait de l'ancienne version : `com.siming` (dossier de l'utilisateur, ancien dossier système de UPIA et son nom
+  de produit « SIMING »), dans les installeurs et `dev-install`.
+- Reprise des réglages (`js/migrate.js`) : `com.siming.hub`, clés `siming.*`, dossier `SIMING`, ancien serveur MCP
+  `siming` (commande pour le retirer de Claude Code).
+- Certificat : `release.js` cherche `~/.simini/simini-cert.p12`, sinon l'ancien `~/.siming/siming-cert.p12` (sur le
+  PC de Simon, pas sur le Mac) ; `SIMING_CERT_PASSWORD` / `SIMING_CERT` encore lues. Renommer le dossier sur le PC :
+  `~/.siming` -> `~/.simini`, `siming-cert.p12` -> `simini-cert.p12`.
+- Notices (« Tu avais SIMING ? »), historique (journal de ce fichier, `docs/superpowers/` : specs et plans d'avant,
+  noms de fichiers `…-siming-cep-…` compris), `SIMING_MAX` (autre dépôt), dossier du dépôt sur le disque
+  (`/Volumes/KINGSTON/PERSO/SIMING`, inchangé).
 
 **Migration (`js/migrate.js`)**
 - Constat : le `localStorage` de CEP est rangé par identifiant d'extension

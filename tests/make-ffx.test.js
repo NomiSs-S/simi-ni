@@ -39,15 +39,15 @@ module.exports = function (test) {
         assert.strictEqual(out.readUInt32BE(4) + 8, out.length, 'taille RIFX incohérente');
         assert.strictEqual(count(out, 'Elastic'), 0, 'il reste du texte du modèle');
         assert.strictEqual(count(out, 'pard'), 3, 'un bloc pard pour le calque, un par curseur');
-        assert.ok(out.includes('Pseudo/SIMING Bounce-0002'));
-        assert.ok(!out.includes('Pseudo/SIMING Bounce-0003'));
+        assert.ok(out.includes('Pseudo/SIMINI Bounce-0002'));
+        assert.ok(!out.includes('Pseudo/SIMINI Bounce-0003'));
         assert.ok(out.includes('Delai\0'));
         assert.ok(out.includes('Ordre inverse\0'));
         // nombre de paramètres : le calque + 2 curseurs
         const parn = out.indexOf('parn');
         assert.strictEqual(out.readUInt32BE(parn + 8), 3);
         // valeur par défaut du premier curseur (Delai = 50) : double au début de son cdat
-        const firstSlider = out.indexOf('tdsn', out.indexOf('Pseudo/SIMING Bounce-0001', out.indexOf('tdgp')));
+        const firstSlider = out.indexOf('tdsn', out.indexOf('Pseudo/SIMINI Bounce-0001', out.indexOf('tdgp')));
         const cdat = out.indexOf('cdat', firstSlider);
         assert.strictEqual(out.readDoubleBE(cdat + 8), 50);
     });

@@ -35,7 +35,7 @@
             ] },
             { title: 'Régler', items: [
                 { icon: 'ressort', name: 'La durée', text: 'Un marqueur sur le calque donne la fin de l\'entrée, ou le début de la sortie : déplace-le. Le champ Durée ne sert qu\'à la pose (vide : la durée habituelle).' },
-                { icon: 'ressort', name: 'Les options', text: 'Dans l\'effet « SIMING In · … » ou « SIMING Out · … » du calque, fenêtre Effets. Reposer une animation garde le marqueur en place.' },
+                { icon: 'ressort', name: 'Les options', text: 'Dans l\'effet « Simi-ni In · … » ou « Simi-ni Out · … » du calque, fenêtre Effets. Reposer une animation garde le marqueur en place.' },
             ] },
             { title: 'Rejouer', items: [
                 { icon: 'eclair', name: 'Dernier geste', text: 'Cerclé de bleu : rejoué sur la nouvelle sélection.', keys: [{ k: ['Entrée'], t: 'rejouer' }] },
