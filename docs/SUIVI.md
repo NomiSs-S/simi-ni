@@ -674,12 +674,23 @@ qu'il me reste à faire, et renomme aussi TOUT siming max en Simi »)**
   réécrit). `REPRISE.md`, `vfx/` et la spec VFX du jour (travail non commité d'une autre session) : pas commités.
 - Ce dépôt : `vfx.js`, `vfx.jsx`, `TESTS-MANUELS.md`, `animations-mesures.md` disent SIMI au lieu de SIMING_MAX.
 
+- After Effects : projet jamais enregistré abandonné à la demande de Simon, After quitté, `tools/dev-install.command`
+  (« Ancien SIMING retiré », « Simi-ni 2.0.0 copié »), After relancé. Vérifié dans After 26.2.1 : `$.global.SIMINI`
+  chargé (plus de `SIMING`), service MCP « simini » (Simi-ni (After Effects) 2.0.0, geste `simini_tool`), réglages
+  Claude repris (activé, port 47821, même jeton) dans `Simi-ni/claude.json`, les 12 réglages du hub de SIMING repris
+  par le service ; geste `animations / apply` (Rebond, entrée et sortie) : effets « Simi-ni In · Rebond » /
+  « Simi-ni Out · Rebond » (`Pseudo/SIMINI Bounce`), marqueurs `siminiAnim`, aucune erreur d'expression, lettres qui
+  grandissent ; `animations / remove` les retire. Comp d'essai fermée sans enregistrer. Reste à voir : le hub
+  (statut « Repris de SIMING »), Windows.
+- Dossier de la KINGSTON renommé : `/Volumes/KINGSTON/PERSO/SIMING_MAX` -> **`/Volumes/KINGSTON/PERSO/SIMI`**. Mémoire
+  de Claude recopiée pour ce nouveau chemin. Les sessions de Claude ouvertes dans l'ancien dossier sont à rouvrir.
+
 **Pas fait, et pourquoi**
 - Synchro KINGSTON <-> Mac (`synchro.py --conflits mac`) : refusée par le garde-fou de Claude Code (elle remplace et
   met à la corbeille ~550 fichiers). Les modifications sont faites pour qu'elle passe sans conflit : l'app sur la
-  copie du Mac, le reste sur la KINGSTON. À lancer par Simon (`synchro/SYNCHRONISER.command`).
-- After Effects ouvert avec un projet jamais enregistré et modifié : ni quitté ni relancé sans l'avis de Simon ;
-  `dev-install` attend.
+  copie du Mac, le reste sur la KINGSTON. À lancer par Simon **depuis la KINGSTON**
+  (`/Volumes/KINGSTON/PERSO/SIMI/synchro/SYNCHRONISER.command`, `--conflits mac` pour les 3 fichiers de compilation) :
+  la copie du Mac a encore l'ancien `synchro.py`, qui cherche `SIMING_MAX`.
 - Certificat sur le PC (`~/.siming`) : pas joignable depuis le Mac.
 
 ## Pistes
