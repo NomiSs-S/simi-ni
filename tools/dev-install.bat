@@ -13,6 +13,11 @@ rem la jonction) : supprimee. Sinon une jonction : rmdir sans /s ne retire que l
 if exist "%DEST%\com.simini\META-INF\signatures.xml" rmdir /s /q "%DEST%\com.simini"
 if exist "%DEST%\com.simini" rmdir "%DEST%\com.simini"
 mklink /J "%DEST%\com.simini" "%CD%\extension" || goto :error
+rem Ancien SIMING (com.siming, nom d'avant la 2.0.0) : copie de l'installeur ou jonction, retire
+rem pour qu'After Effects ne voie pas les deux.
+if exist "%DEST%\com.siming\META-INF\signatures.xml" rmdir /s /q "%DEST%\com.siming"
+if exist "%DEST%\com.siming" rmdir "%DEST%\com.siming"
+if exist "%DEST%\com.siming" echo Attention : ancien SIMING toujours dans %DEST%\com.siming, a retirer a la main.
 echo.
 echo Simi-ni relie : %DEST%\com.simini
 echo Relance After Effects, puis Fenetre ^> Extensions ^> Simi-ni.

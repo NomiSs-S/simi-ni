@@ -4,7 +4,8 @@
  *   node tools/release.js --dry-run   vérifie tools.json et régénère le manifeste
  *   node tools/release.js             signe extension/ en dist/Simi-ni-<version>.zxp
  *                                     et prépare les installeurs dans dist/
- * Variables : ZXPSIGNCMD, SIMINI_CERT_PASSWORD, SIMINI_CERT (défaut ~/.siming/siming-cert.p12).
+ * Variables : ZXPSIGNCMD, SIMINI_CERT_PASSWORD, SIMINI_CERT (défaut ~/.siming/siming-cert.p12 : le certificat
+ * garde son dossier d'avant le renommage ; SIMING_CERT_PASSWORD et SIMING_CERT sont encore lues).
  * Ensuite : créer la Release GitHub v<version> et y joindre les fichiers de dist/.
  */
 const fs = require('fs');
@@ -34,7 +35,7 @@ function runZxpSign(tool, args) {
 }
 
 function certPath() {
-    return process.env.SIMINI_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
+    return process.env.SIMINI_CERT || process.env.SIMING_CERT || path.join(os.homedir(), '.siming', 'siming-cert.p12');
 }
 
 function checkRepository(list) {
@@ -89,7 +90,7 @@ function sign(list) {
     if (!tool || !fs.existsSync(tool)) throw new Error('ZXPSIGNCMD doit pointer vers ZXPSignCmd');
     const cert = certPath();
     if (!fs.existsSync(cert)) throw new Error('Certificat introuvable : ' + cert + ' (node tools/make-cert.js)');
-    const pwd = process.env.SIMINI_CERT_PASSWORD;
+    const pwd = process.env.SIMINI_CERT_PASSWORD || process.env.SIMING_CERT_PASSWORD;
     if (!pwd) throw new Error('SIMINI_CERT_PASSWORD manquant');
     fs.mkdirSync(DIST, { recursive: true });
     const out = path.join(DIST, 'Simi-ni-' + list.version + '.zxp');

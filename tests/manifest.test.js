@@ -136,6 +136,24 @@ module.exports = function (test) {
             assert.notStrictEqual(r.status, 0, 'Simi-ni venu d\'ailleurs : rien n\'est fait');
             assert.ok(fs.existsSync(path.join(target, 'CSXS', 'manifest.xml')), 'laissé intact');
             fs.writeFileSync(path.join(target, '.simini-dev'), '');
+            // Ancien SIMING (com.siming) : copie de développement ou de l'installeur retirée, autre dossier gardé.
+            const old = path.join(dest, 'com.siming');
+            fs.mkdirSync(old); fs.writeFileSync(path.join(old, '.siming-dev'), '');
+            r = run();
+            assert.strictEqual(r.status, 0, r.stdout);
+            assert.ok(!fs.existsSync(old) && /Ancien SIMING retiré/.test(r.stdout), 'ancienne copie de développement retirée');
+            fs.mkdirSync(path.join(old, 'CSXS'), { recursive: true }); fs.mkdirSync(path.join(old, 'META-INF'));
+            fs.writeFileSync(path.join(old, 'CSXS', 'manifest.xml'), ''); fs.writeFileSync(path.join(old, 'META-INF', 'signatures.xml'), '');
+            r = run();
+            assert.ok(!fs.existsSync(old), 'copie de l\'installeur 1.x retirée');
+            fs.symlinkSync('/Volumes/EXT 11/PERSO/SIMING/extension', old);
+            r = run();
+            assert.throws(() => fs.lstatSync(old), /ENOENT/, 'ancien lien retiré (même cassé)');
+            fs.mkdirSync(old); fs.writeFileSync(path.join(old, 'autre.txt'), '');
+            r = run();
+            assert.strictEqual(r.status, 0);
+            assert.ok(fs.existsSync(path.join(old, 'autre.txt')) && /retire-le à la main/.test(r.stdout), 'dossier inconnu laissé, et dit');
+            fs.rmSync(old, { recursive: true, force: true });
             r = run(['--link']);
             assert.strictEqual(r.status, 0, r.stdout);
             assert.strictEqual(fs.readlinkSync(target), path.join(ROOT, 'extension'));

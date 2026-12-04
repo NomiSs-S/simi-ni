@@ -27,18 +27,21 @@ if ($Repo -eq ('__' + 'REPO__')) {
 # Creative Cloud, echoue si on n'y est pas connecte (status -631) et sort quand meme avec le code 0.
 $UserDir = Join-Path $env:APPDATA 'Adobe\CEP\extensions'
 $Target = Join-Path $UserDir 'com.simini'
-# Ou UPIA installait Simi-ni jusqu'a la 1.3.1 : une copie la-bas ferait deux Simi-ni.
+# Simi-ni s'appelait SIMING jusqu'a la 1.7.0 (extension com.siming) : l'ancienne copie est retiree,
+# sinon After Effects verrait les deux. Ses reglages sont repris par Simi-ni a son premier lancement.
+$OldTarget = Join-Path $UserDir 'com.siming'
+# Ou UPIA installait SIMING jusqu'a la 1.3.1 : une copie la-bas ferait aussi double emploi.
 $SystemTargets = @(
-    (Join-Path ${env:CommonProgramFiles(x86)} 'Adobe\CEP\extensions\com.simini'),
-    (Join-Path $env:CommonProgramFiles 'Adobe\CEP\extensions\com.simini')
+    (Join-Path ${env:CommonProgramFiles(x86)} 'Adobe\CEP\extensions\com.siming'),
+    (Join-Path $env:CommonProgramFiles 'Adobe\CEP\extensions\com.siming')
 ) | Select-Object -Unique
 
 Write-Host ''
 Write-Host '  Simi-ni - installation / mise a jour' -ForegroundColor Cyan
 Write-Host ''
 
-function Get-InstalledVersion {
-    foreach ($d in @($Target) + $SystemTargets) {
+function Get-InstalledVersion([string[]]$dirs) {
+    foreach ($d in $dirs) {
         $m = Join-Path $d 'CSXS\manifest.xml'
         if (Test-Path -LiteralPath $m) {
             try {
@@ -62,8 +65,14 @@ function Remove-SiminiFolder([string]$path) {
     }
 }
 
-$installed = Get-InstalledVersion
+$installed = Get-InstalledVersion @($Target)
 if ($installed) { Write-Host "  Version installee : $installed" } else { Write-Host '  Simi-ni n''est pas encore installe.' }
+$oldDirs = @(@($OldTarget) + $SystemTargets | Where-Object { Test-Path -LiteralPath $_ })
+if ($oldDirs.Count -gt 0) {
+    $old = Get-InstalledVersion $oldDirs
+    if (-not $old) { $old = '?' }
+    Write-Host "  SIMING $old (l'ancien nom de Simi-ni) est installe : il sera retire, tes reglages sont repris."
+}
 
 try {
     $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" -Headers @{ 'User-Agent' = 'Simi-ni-Installer'; 'Accept' = 'application/vnd.github+json' }
@@ -76,7 +85,8 @@ $list = @()
 foreach ($r in $releases) {
     if ($r.draft) { continue }
     if ($r.prerelease) { continue }
-    $asset = $r.assets | Where-Object { $_.name -like '*.zxp' } | Select-Object -First 1
+    # Versions Simi-ni seulement (les SIMING 1.x s'installent avec l'ancien installeur).
+    $asset = $r.assets | Where-Object { $_.name -like 'Simi-ni-*.zxp' } | Select-Object -First 1
     if (-not $asset) { continue }
     $note = ''
     if ($r.body) { $note = ($r.body -split "`n")[0].Trim() }
@@ -131,7 +141,19 @@ try {
 }
 Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
 
-# Ancienne installation par UPIA (dossier systeme) : retiree, sinon After Effects verrait deux Simi-ni.
+# Ancien SIMING (com.siming) dans le dossier de l'utilisateur : jonction de developpement (seul le lien
+# est retire) ou copie.
+if (Test-Path -LiteralPath $OldTarget) {
+    try {
+        Remove-SiminiFolder $OldTarget
+        Write-Host "  Ancien SIMING retire ($OldTarget)."
+    } catch {
+        Write-Host '  Ancien SIMING impossible a retirer : supprime ce dossier a la main :' -ForegroundColor Yellow
+        Write-Host "    $OldTarget"
+    }
+}
+
+# Ancienne installation par UPIA (dossier systeme) : retiree, sinon After Effects verrait aussi SIMING.
 $left = @($SystemTargets | Where-Object { Test-Path -LiteralPath $_ })
 if ($left.Count -gt 0) {
     $upia = Join-Path $env:CommonProgramFiles 'Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe'

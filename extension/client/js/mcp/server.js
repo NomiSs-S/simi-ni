@@ -203,9 +203,12 @@
             ' --header "Authorization: Bearer ' + cfg.token + '"';
     };
 
-    mcp.removeCommand = function () {
-        return 'claude mcp remove --scope user ' + mcp.SERVER_NAME;
+    mcp.removeCommand = function (name) {
+        return 'claude mcp remove --scope user ' + (name || mcp.SERVER_NAME);
     };
+
+    /** Nom du serveur quand l'extension s'appelait SIMING (jusqu'à la 1.7.0) : à retirer de Claude Code. */
+    mcp.LEGACY_SERVER_NAME = 'siming';
 
     // --- Frame rendue -----------------------------------------------------------------
 

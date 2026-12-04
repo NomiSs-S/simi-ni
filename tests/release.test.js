@@ -75,6 +75,23 @@ module.exports = function (test) {
         assert.ok(bat.includes('/remove SIMING') && bat.includes('-Verb RunAs'), 'ancienne copie UPIA retirée');
     });
 
+    test('installeurs : versions Simi-ni seulement, ancien SIMING (com.siming) retiré et annoncé', () => {
+        const { bat, cmd } = R.installers(LIST);
+        assert.ok(bat.includes("$Target = Join-Path $UserDir 'com.simini'"));
+        assert.ok(bat.includes("$OldTarget = Join-Path $UserDir 'com.siming'"));
+        assert.ok(bat.includes("'Adobe\\CEP\\extensions\\com.siming'"), 'ancien dossier système de UPIA');
+        assert.ok(/Remove-SiminiFolder \$OldTarget[^]*Ancien SIMING retire/.test(bat), 'ancienne copie retirée, et dit');
+        assert.ok(bat.includes("$_.name -like 'Simi-ni-*.zxp'"), 'pas de SIMING 1.x dans la liste');
+        assert.ok(bat.includes("l'ancien nom de Simi-ni"));
+        assert.ok(cmd.includes('TARGET="$USER_DIR/com.simini"'));
+        assert.ok(cmd.includes('OLD_TARGET="$USER_DIR/com.siming"'));
+        assert.ok(cmd.includes('SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.siming"'));
+        assert.ok(/if \[ -L "\$OLD_TARGET" \]; then\n  rm "\$OLD_TARGET"/.test(cmd), 'lien de développement : le lien seul');
+        assert.ok(cmd.includes('rm -rf "$OLD_TARGET"') && cmd.includes('Ancien SIMING retiré'));
+        assert.ok(cmd.includes('/^Simi-ni-.*\\.zxp$/.test(x.name)'), 'pas de SIMING 1.x dans la liste');
+        assert.ok(cmd.includes("l'ancien nom de Simi-ni"));
+    });
+
     test('installeur Windows : chemin par variable, pré-versions exclues, erreurs rattrapées', () => {
         const { bat } = R.installers(LIST);
         assert.ok(bat.includes('set "SIMINI_SELF=%~f0"'), 'chemin passé par une variable');

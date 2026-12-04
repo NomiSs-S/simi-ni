@@ -219,7 +219,9 @@
             return null;
         }
         SIMINI.claimKeys(cs);
+        const migrated = SIMINI.migrate ? SIMINI.migrate.statusText(SIMINI.migrate.last) : '';
         if (errors.length) app.status.set(errors.join(' · '), 'warn');
+        else if (migrated) app.status.set(migrated, 'ok');
         return app;
     };
 })(window);

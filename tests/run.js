@@ -51,6 +51,7 @@ const FILES = [
     './animations-view.test.js',
     './vfx-core.test.js',
     './vfx-view.test.js',
+    './migrate.test.js',
 ];
 
 const queue = [];

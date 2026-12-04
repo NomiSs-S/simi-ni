@@ -111,6 +111,7 @@ module.exports = function (test) {
         assert.strictEqual(mcp.addCommand({ port: 48000, token: TOKEN }),
             'claude mcp add --scope user --transport http simini http://127.0.0.1:48000/mcp --header "Authorization: Bearer ' + TOKEN + '"');
         assert.strictEqual(mcp.removeCommand(), 'claude mcp remove --scope user simini');
+        assert.strictEqual(mcp.removeCommand(mcp.LEGACY_SERVER_NAME), 'claude mcp remove --scope user siming', 'ancien nom, avant la 2.0.0');
         const other = mcp.otherPort(47821);
         assert.ok(other !== 47821 && other >= 47000 && other < 49000);
     });

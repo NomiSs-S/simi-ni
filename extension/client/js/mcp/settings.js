@@ -112,6 +112,7 @@
             h('div', { class: 's-hint', text: 'Colle cette commande une fois dans un terminal (Claude Code installé), puis relance Claude Code. Demande-lui ensuite par exemple : « anime le titre de la comp active ».' }),
             command, copyBtn,
             h('div', { class: 's-hint', text: 'Déjà relié avec un autre jeton ou un autre port : lance d\'abord « ' + mcp.removeCommand() + ' ».' }),
+            h('div', { class: 's-hint', 'data-role': 'claude-legacy', text: 'Relié du temps de SIMING (avant la 2.0.0) : lance aussi « ' + mcp.removeCommand(mcp.LEGACY_SERVER_NAME) + ' », l\'ancien nom ne répond plus.' }),
             h('div', { class: 's-settings-actions' }, tokenBtn),
             h('div', { class: 's-hint', text: 'Lance After Effects avant Claude Code ; sinon, dans Claude Code : /mcp, puis reconnecte « simini ».' }));
 

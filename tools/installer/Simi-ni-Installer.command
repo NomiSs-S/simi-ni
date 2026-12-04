@@ -10,8 +10,11 @@ fi
 # Creative Cloud, échoue si on n'y est pas connecté (status -631) et sort quand même avec le code 0.
 USER_DIR="$HOME/Library/Application Support/Adobe/CEP/extensions"
 TARGET="$USER_DIR/com.simini"
-# Où UPIA installait Simi-ni jusqu'à la 1.3.1 : une copie là-bas ferait deux Simi-ni.
-SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.simini"
+# Simi-ni s'appelait SIMING jusqu'à la 1.7.0 (extension com.siming) : l'ancienne copie est retirée,
+# sinon After Effects verrait les deux. Ses réglages sont repris par Simi-ni à son premier lancement.
+OLD_TARGET="$USER_DIR/com.siming"
+# Où UPIA installait SIMING jusqu'à la 1.3.1 : une copie là-bas ferait aussi double emploi.
+SYSTEM_TARGET="/Library/Application Support/Adobe/CEP/extensions/com.siming"
 UPIA="/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent"
 
 finish() { echo; read -r -p "  Appuie sur Entrée pour fermer." _; exit "${1:-0}"; }
@@ -20,15 +23,15 @@ echo
 echo "  Simi-ni - installation / mise à jour"
 echo
 
+version_of() { sed -n 's/.*ExtensionBundleVersion="\([^"]*\)".*/\1/p' "$1/CSXS/manifest.xml" 2>/dev/null | head -n 1; }
 installed=""
-for d in "$TARGET" "$SYSTEM_TARGET"; do
-  m="$d/CSXS/manifest.xml"
-  if [ -f "$m" ]; then
-    installed=$(sed -n 's/.*ExtensionBundleVersion="\([^"]*\)".*/\1/p' "$m" | head -n 1)
-    break
-  fi
-done
+[ -f "$TARGET/CSXS/manifest.xml" ] && installed=$(version_of "$TARGET")
 if [ -n "$installed" ]; then echo "  Version installée : $installed"; else echo "  Simi-ni n'est pas encore installé."; fi
+old=""
+for d in "$OLD_TARGET" "$SYSTEM_TARGET"; do
+  if [ -e "$d" ] || [ -L "$d" ]; then old=$(version_of "$d"); [ -n "$old" ] || old="?"; break; fi
+done
+[ -n "$old" ] && echo "  SIMING $old (l'ancien nom de Simi-ni) est installé : il sera retiré, tes réglages sont repris."
 
 json=$(curl -fsSL -H "User-Agent: Simi-ni-Installer" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases?per_page=100") || { echo "  Impossible de joindre GitHub."; finish 1; }
 
@@ -38,7 +41,8 @@ function run(argv) {
   JSON.parse(argv[0]).forEach(function (r) {
     if (r.draft) return;
     if (r.prerelease) return;
-    var a = (r.assets || []).filter(function (x) { return /\.zxp$/.test(x.name); })[0];
+    // Versions Simi-ni seulement (les SIMING 1.x s'installent avec l'ancien installeur).
+    var a = (r.assets || []).filter(function (x) { return /^Simi-ni-.*\.zxp$/.test(x.name); })[0];
     if (!a) return;
     var note = (r.body || '').split('\n')[0].replace(/\t/g, ' ').trim();
     out.push([r.tag_name, a.browser_download_url, a.name, note].join('\t'));
@@ -105,7 +109,20 @@ if ! mv "$new" "$TARGET"; then
 fi
 rm -rf "$work"
 
-# Ancienne installation par UPIA (dossier système) : retirée, sinon After Effects verrait deux Simi-ni.
+# Ancien SIMING (com.siming) dans le dossier de l'utilisateur : un lien de développement (on ne retire
+# que le lien) ou une copie.
+if [ -L "$OLD_TARGET" ]; then
+  rm "$OLD_TARGET" && echo "  Ancien lien de développement de SIMING retiré."
+elif [ -e "$OLD_TARGET" ]; then
+  if rm -rf "$OLD_TARGET"; then
+    echo "  Ancien SIMING retiré ($OLD_TARGET)."
+  else
+    echo "  Ancien SIMING impossible à retirer : supprime ce dossier à la main :"
+    echo "    $OLD_TARGET"
+  fi
+fi
+
+# Ancienne installation par UPIA (dossier système) : retirée, sinon After Effects verrait aussi SIMING.
 if [ -e "$SYSTEM_TARGET" ] && [ -x "$UPIA" ]; then
   "$UPIA" --remove SIMING >/dev/null 2>&1 || true
 fi
