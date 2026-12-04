@@ -4,7 +4,9 @@ Outils pour Adobe After Effects, réunis dans un panneau : un rail d'outils, une
 vue par outil, une ligne de statut commune. Chaque outil peut aussi s'ouvrir seul
 dans son propre panneau.
 
-> Version 1.6.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
+> Version 2.0.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
+> Simi-ni s'appelait **SIMING** jusqu'à la 1.7.0 : l'installeur retire l'ancienne extension et Simi-ni reprend
+> ses réglages au premier lancement (`docs/INSTALLATION.md`).
 
 | Outil | Version | Rôle |
 |---|---|---|

@@ -3,18 +3,20 @@
 Bibliothèque d'outils pour After Effects, sous forme d'**extension CEP** : interface
 HTML/CSS/JS dans un panneau (`extension/client/`), cœur ExtendScript qui agit sur le
 projet (`extension/host/`). Spec de référence :
-`docs/superpowers/specs/2026-10-05-simini-cep-design.md`. Visuel :
+`docs/superpowers/specs/2026-10-05-siming-cep-design.md`. Visuel :
 `docs/CHARTE-GRAPHIQUE.md` (maquettes : https://claude.ai/artifact/XiZ4HWrNKuWiaYUXKGZhgQ).
 
-**État : 1.6.0** : Quick Tools (outil par défaut), Boîte à outils (dont Importer les PSD), Unparent, Libellés, onglet **Claude**
+**État : 2.0.0** (SIMING renommé Simi-ni, identifiant `com.simini` ; specs et plans d'avant gardent l'ancien nom) : Quick Tools (outil par défaut), Boîte à outils (dont Importer les PSD), Unparent, Libellés, onglet **Claude**
 (hub seulement : discuter avec Claude Code dans AE ; spec `docs/superpowers/specs/2026-11-23-claude-tab-design.md`), et
 Claude Code (serveur MCP local, Réglages › Claude ; spec
 `docs/superpowers/specs/2026-11-06-claude-code-mcp-design.md`)
-(plan d'origine : `docs/superpowers/plans/2026-10-05-simini-cep-1-0-0.md`).
+(plan d'origine : `docs/superpowers/plans/2026-10-05-siming-cep-1-0-0.md`).
 
 ## Structure
 
 - `extension/client/tools.json` : version de l'ensemble, dépôt GitHub et liste des outils (seule source).
+- `extension/client/js/migrate.js` : reprise des réglages de SIMING (ancien `localStorage` relu sur le disque, dossier
+  de données `SIMING` recopié en `Simi-ni`), au premier lancement de chaque page.
 - `extension/client/` : `index.html` (hub), `tool.html` (outil seul, déduit de l'identifiant d'extension),
   `css/charte.css`, `js/bridge.js` (seul contact avec AE), `js/keys.js` (raccourcis :
   registre d'actions, un outil y enregistre ses gestes via `ctx.keys`), `js/ui/` (composants),
@@ -59,13 +61,14 @@ Doit afficher `0 échoué(s)`. Le rendu se vérifie aussi dans After Effects ave
 
 ## Versions
 
-`1.x.y` : nouvel outil → mineure ; correction → correctif. Modifier `version` et la
+`2.x.y` (2.0.0 : changement d'identifiant `com.siming` → `com.simini`) : nouvel outil → mineure ; correction → correctif. Modifier `version` et la
 version de l'outil dans `tools.json`, jamais le manifeste (généré).
 
 ## Pièges d'outillage de cette machine
 
 - Les commandes Bash longues (au-delà d'environ 8 Ko) échouent : écrire les gros fichiers avec l'outil Write, les petits avec des heredocs, un fichier par commande.
-- Dépôt GitHub public `NomiSs-S/simi-ni`, branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/`, hors dépôt.
+- Dépôt GitHub public `NomiSs-S/simi-ni` (ex-`NomiSs-S/siming`, renommé par Simon), branche `main` (`origin`). ZXPSignCmd, certificat de signature et son mot de passe sont dans `~/.siming/` (dossier gardé après le renommage), hors dépôt.
+- Formes « SIMING » gardées exprès (reconnaître les projets déjà animés) : voir `docs/SUIVI.md`, entrée du 2026-12-04 sur le renommage. Ne pas les « corriger ».
 - Ne jamais committer le certificat de signature ni son mot de passe.
 - Le dépôt est sur un disque externe exFAT (`/Volumes/KINGSTON`, autrefois « EXT 11 ») : sur le Mac,
   Simi-ni s'installe par **copie** (`tools/dev-install.command`, à relancer après chaque modification),

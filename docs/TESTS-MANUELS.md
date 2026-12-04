@@ -17,7 +17,25 @@ Préparer une comp « Rig » : `Parent` ; trois enfants `A`, `B`, `C` ; un petit
 - [ ] macOS 15 (Sequoia) ou plus : premier lancement de `Simi-ni-Installer.command` refusé, puis **Réglages Système › Confidentialité et sécurité › Ouvrir quand même** : l'installeur s'ouvre (procédure de `docs/INSTALLATION.md`).
 - [ ] macOS : `Simi-ni-Installer.command` fonctionne avec le `/bin/bash` 3.2 livré par Apple (liste des versions lue par le heredoc dans `$(...)`).
 - [ ] Installeur (extraction du `.zxp` depuis la 1.4.0), **sans** PlayerDebugMode (Windows : `HKCU\Software\Adobe\CSXS.12`, clé `PlayerDebugMode` absente ou 0 ; macOS : `defaults delete com.adobe.CSXS.12 PlayerDebugMode`) et sans être connecté à Creative Cloud : Simi-ni s'ouvre (signature acceptée).
-- [ ] Machine où une ancienne version avait été installée par UPIA (dossier `Common Files\Adobe\CEP\extensions\com.simini` ou `/Library/Application Support/Adobe/CEP/extensions/com.simini`) : l'installeur la retire (autorisation ou mot de passe demandé), un seul Simi-ni dans Fenêtre › Extensions.
+- [ ] Machine où une ancienne version avait été installée par UPIA (dossier `Common Files\Adobe\CEP\extensions\com.siming` ou `/Library/Application Support/Adobe/CEP/extensions/com.siming`) : l'installeur la retire (autorisation ou mot de passe demandé), un seul Simi-ni dans Fenêtre › Extensions.
+
+## Renommage SIMING → Simi-ni (2.0.0)
+
+À faire sur le Mac de Simon (SIMING 1.7.0 installé par `dev-install`), puis chez un collègue (SIMING 1.x par l'installeur), Windows et macOS.
+
+- [ ] Quitter After Effects, `tools/dev-install.command` : « Ancien SIMING retiré : …/com.siming » ; dans `~/Library/Application Support/Adobe/CEP/extensions`, `com.simini` seul (plus de `com.siming`).
+- [ ] Relancer After Effects : Fenêtre › Extensions montre **Simi-ni** et « Simi-ni – Quick Tools », « – Boîte à outils », « – Unparent », « – Libellés », « – Animations », « – VFX » ; plus aucun « SIMING ».
+- [ ] Ouvrir Simi-ni : statut vert « Repris de SIMING : n réglages… » ; Quick Tools a gardé ses curseurs de lissage (Simon : 25 / 80 / 90), Libellés sa portée « Composition », Réglages s'ouvre sur l'onglet Claude, la Boîte à outils son mode Cascade et son écart. Fermer et rouvrir : le message ne revient pas.
+- [ ] Raccourcis, ordre des outils, outils masqués, règles de Libellés réglés dans SIMING (chez un collègue qui les avait changés) : retrouvés.
+- [ ] Panneau isolé ouvert pour la première fois (« Simi-ni – Libellés ») : ses réglages sont ceux repris du hub de SIMING.
+- [ ] `~/Library/Application Support/Simi-ni/` (Windows : `%APPDATA%\Simi-ni\`) contient `claude.json` et `claude-history/` recopiés ; l'ancien dossier `SIMING` est toujours là.
+- [ ] Réglages › Claude : même état (Activé), même port et même jeton qu'avant ; la commande affichée dit `simini` ; l'astuce « Relié du temps de SIMING » donne `claude mcp remove --scope user siming`.
+- [ ] Dans un terminal : `claude mcp remove --scope user siming`, puis coller la nouvelle commande ; relancer Claude Code : `/mcp` montre « simini » connecté, les outils s'appellent `mcp__simini__get_project`, `mcp__simini__simini_tool`…
+- [ ] Onglet Claude : une conversation part (Claude Code lancé avec le serveur « simini ») ; un ancien fil repris : soit il continue, soit « Conversation précédente introuvable : renvoie ton message » (dossier de travail changé), sans erreur bloquante.
+- [ ] Projet animé avec SIMING 1.x (effets « SIMING In · … », marqueurs « SIMING In ») : les animations jouent toujours ; Animations › Retirer les retire ; reposer une animation sur ce calque garde le marqueur.
+- [ ] Windows : où est le `localStorage` de CEP ? (`%TEMP%\cep_cache\AEFT_<version>_com.siming.hub` attendu.) Si les réglages ne sont pas repris, noter le vrai dossier dans `docs/NOTES-EXTENDSCRIPT.md` et l'ajouter à `SIMINI.migrate.cacheRoots`.
+- [ ] Installeur 2.0.0 chez un collègue (SIMING 1.x installé par l'installeur) : il annonce « SIMING 1.x (l'ancien nom de Simi-ni) est installé : il sera retiré », ne liste que les versions Simi-ni, puis « Ancien SIMING retiré » ; un seul panneau dans After.
+- [ ] Copier la frame, `capture_frame` : fichiers dans le dossier temporaire `Simi-ni/` (plus `SIMING/`).
 
 ## Hub
 

@@ -2,6 +2,23 @@
 
 Gratuit. Une seule chose à faire, pour installer comme pour mettre à jour.
 
+## Tu avais SIMING ? (versions 1.x)
+
+SIMING s'appelle maintenant **Simi-ni** (version 2.0.0). L'ancien installeur `SIMING-Installer`
+ne sert plus : récupère le nouveau (étape 1) et lance-le une fois.
+
+- Il **retire tout seul l'ancien SIMING** (« Ancien SIMING retiré… ») : rien à désinstaller à
+  la main. Sinon After Effects montrerait SIMING et Simi-ni côte à côte.
+- Au premier lancement, Simi-ni **reprend tes réglages** (raccourcis, ordre des outils, règles
+  des libellés, réglages de l'import PSD et de Claude) ; le statut l'indique (« Repris de
+  SIMING : … »). Un réglage déjà fait dans Simi-ni n'est jamais écrasé.
+- Le menu devient **Fenêtre › Extensions › Simi-ni** (et « Simi-ni – <Outil> » pour un panneau
+  isolé) : replace le panneau dans ton espace de travail.
+- Tes projets ne changent pas : les animations posées par SIMING (effets « SIMING In · … »)
+  restent reconnues.
+- Si tu avais relié **Claude Code** : lance une fois `claude mcp remove --scope user siming`, puis
+  recopie la commande de Réglages › Claude (le serveur s'appelle maintenant « simini »).
+
 ## 1. Récupérer l'installeur (une seule fois)
 
 Sur la page des versions de Simi-ni : https://github.com/NomiSs-S/simi-ni/releases, télécharge :
@@ -60,13 +77,16 @@ Bon à savoir :
 
 ## Revenir à une version précédente
 
-Relance l'installeur et tape le numéro de la version voulue.
+Relance l'installeur et tape le numéro de la version voulue. Il ne propose que les versions de
+Simi-ni (2.0.0 et après) ; revenir à un SIMING 1.x demande l'ancien installeur.
 
 ## En cas de souci
 
-- « Une ancienne installation reste… » : les versions jusqu'à la 1.3.1 s'installaient ailleurs.
-  Accepte la demande de Windows (ou tape ton mot de passe sur Mac) pour la retirer ; sinon
-  After Effects verrait deux Simi-ni.
+- « Une ancienne installation reste… » : les versions de SIMING jusqu'à la 1.3.1 s'installaient
+  ailleurs. Accepte la demande de Windows (ou tape ton mot de passe sur Mac) pour la retirer ;
+  sinon After Effects verrait SIMING à côté de Simi-ni.
+- « Ancien SIMING impossible à retirer » : quitte After Effects, puis supprime le dossier indiqué
+  (`com.siming`) à la main.
 - « Installation impossible » : quitte After Effects, puis relance l'installeur.
 - « Impossible de joindre GitHub » : vérifie ta connexion Internet, puis relance.
 - Simi-ni n'apparaît pas dans Fenêtre › Extensions : redémarre After Effects.

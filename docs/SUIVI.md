@@ -1,4 +1,4 @@
-# Suivi du projet SIMING
+# Suivi du projet Simi-ni (SIMING jusqu'à la 1.7.0)
 
 Fichier vivant : le **journal** retrace les décisions, les **pistes** gardent les
 idées sans les implémenter trop tôt, les **erreurs** évitent de retomber deux fois
@@ -576,6 +576,101 @@ SIMING lit le calque et le masque, lance Python détaché, suit `etat.json`, imp
 - Essayé dans After sans relancer (cœur chargé à la main) : lecture du calque et du masque, refus
   propre quand le projet n'est pas enregistré. Le bouton lui-même demande une relance d'After.
 
+### 2026-12-04 : SIMING devient Simi-ni (2.0.0, branche `feat/simi-ni`, non publiée)
+
+Demande de Simon : renommer l'extension « intégralement ». Branche `feat/simi-ni` partie de `feat/vfx`
+(`cbbc2a4`), commits séparés : identifiants, nom visible, migration, docs. Rien poussé sur GitHub.
+
+**Nouveaux noms**
+- Affiché : « Simi-ni » (panneau, menu Fenêtre › Extensions, `ExtensionBundleName`), « Simi-ni – <Outil> » pour
+  les panneaux isolés, titres des pages, statuts, aides, consignes de Claude, installeurs, notices.
+- Extension `com.simini` ; hub `com.simini.hub` ; panneaux `com.simini.tool.<id>` ; service `com.simini.mcp` et ses
+  événements `com.simini.mcp.*`.
+- **Serveur MCP local : `simini`** (outils `mcp__simini__get_project`, `get_comp`, `get_properties`,
+  `run_extendscript`, `capture_frame`, `ask_user`, et le geste `simini_tool` (ex-`siming_tool`)) ; `serverInfo.name`
+  « simini » ; en-tête `X-Simini-Client` ; l'onglet Claude lance Claude Code avec `--allowedTools mcp__simini__*`.
+  À reprendre dans tout ce qui appelle ces outils (compétence de SIMING_MAX, app SIMI, `profil/`).
+- Espace de noms `SIMINI` (panneau) et `$.global.SIMINI` (hôte), outil hôte `simini` (`simini.init`) ; fichiers
+  `js/simini.js`, `host/simini.jsx`, `tools/installer/Simi-ni-Installer-Windows.bat` et `Simi-ni-Installer.command`
+  (Release : `Simi-ni-Installer-macOS.zip`, `Simi-ni-<version>.zxp`) ; paquet `simini` ; variables `SIMINI_*`.
+- Réglages : `localStorage` « simini.* » ; données de l'utilisateur `<USER_DATA>/Simi-ni/` (`claude.json`, fil,
+  historique) ; dossier temporaire `<temp>/Simi-ni/` (frames copiées, captures de Claude) ; marque de copie de
+  développement `.simini-dev`.
+- Dépôt cible `NomiSs-S/simi-ni` (`tools.json` › `repository`, liens des notices) : Simon renomme le dépôt lui-même
+  (notice ci-dessous). Tant qu'il ne l'a pas fait, les liens `…/simi-ni/releases` ne mènent nulle part.
+- Version **2.0.0** (changement d'identifiant : une nouvelle extension pour After Effects).
+
+**Gardé « SIMING » exprès (au cas par cas)**
+- Animations, tout ce qui est posé dans les projets des clients et sert à reconnaître une animation déjà faite :
+  effets « SIMING In · … » / « SIMING Out · … » (l'expression les retrouve **par leur nom** : `effect(nm)`, un nom
+  nouveau casserait un calque qui mêle une entrée posée en 1.x et une sortie posée en 2.0), `matchName`
+  `Pseudo/SIMING Reveal | Bounce | Pop` (identité du pseudo-effet dans les `.ffx` et dans les projets), paramètres
+  de marqueur `simingAnim` / `simingRecipe` (lus par les expressions déjà posées), commentaire de marqueur
+  « SIMING In » / « SIMING Out », marque d'expression `// SIMING Animations`. Rien n'est renommé, donc aucune double
+  reconnaissance à écrire : un projet ancien reste reconnu tel quel. Les fichiers `SimingReveal.ffx`,
+  `SimingBounce.ffx`, `SimingPop.ffx` (et `tools/make-ffx.js`) gardent leur nom avec leur contenu.
+  L'aide d'Animations cite donc toujours « SIMING In · … » : c'est le vrai nom de l'effet dans After.
+- Balises d'Unparent `[UP|…]` : pas de « SIMING » dedans, inchangées.
+- Certificat de signature : `~/.siming/siming-cert.p12` (hors dépôt, fichier de Simon) ; `release.js` et
+  `make-cert.js` lisent encore `SIMING_CERT_PASSWORD` / `SIMING_CERT` si les `SIMINI_*` manquent.
+- Retrait de l'ancienne version : `com.siming` (dossier de l'utilisateur), l'ancien dossier système de UPIA
+  `…/CEP/extensions/com.siming` et son nom de produit UPIA « SIMING » (`--remove SIMING`).
+- Historique : journal de ce fichier, `docs/superpowers/` (specs et plans d'avant, noms de fichiers
+  `…-siming-cep-…` compris ; seule la spec VFX du jour est passée à Simi-ni), `SIMING_MAX` (autre dépôt),
+  chemins du dossier du dépôt sur le disque (`/Volumes/KINGSTON/PERSO/SIMING`, inchangé).
+
+**Migration (`js/migrate.js`)**
+- Constat : le `localStorage` de CEP est rangé par identifiant d'extension
+  (`~/Library/Caches/CSXS/cep_cache/AEFT_26.2.1_com.siming.hub/Local Storage/leveldb`) : `com.simini.hub` ne voit pas
+  celui de `com.siming.hub`. Au premier lancement de chaque page (hub, panneau isolé, service), `migrate.js` relit
+  sur le disque la base LevelDB de l'ancienne extension (journal `.log`, tables `.ldb` compressées ou non) et recopie
+  chaque `siming.*` en `simini.*` sans écraser ; puis recopie `<USER_DATA>/SIMING/` dans `<USER_DATA>/Simi-ni/`
+  (fichiers absents seulement, sans `claude-work`). Rien n'est effacé. Marque `simini.migrated` : une seule fois.
+  Statut du hub : « Repris de SIMING : n réglages, n fichiers de Claude ».
+- Essayé en lecture sur les vrais réglages de Simon (Mac) : 12 clés relues (lissage 25 / 80 / 90, Cascade…).
+- Un ancien fil de l'onglet Claude peut ne pas se reprendre (`--resume` cherche la session dans le dossier de
+  travail, qui change) : l'onglet le dit déjà et repart de zéro.
+- Windows : dossier `cep_cache` supposé dans `%TEMP%` (aussi essayé : `%LOCALAPPDATA%\Temp`) ; à vérifier
+  (`TESTS-MANUELS.md`, Renommage).
+
+**Installations existantes**
+- Installeurs : ne proposent que les versions Simi-ni (`Simi-ni-*.zxp`) ; annoncent « SIMING x (l'ancien nom de
+  Simi-ni) est installé : il sera retiré », retirent `com.siming` (lien : le lien seul) puis l'ancienne copie UPIA,
+  et le disent. Un ancien installeur 1.x verrait la 2.0.0 (il prend tout `.zxp`) et l'installerait dans
+  `com.siming` : le nouvel installeur et `dev-install` retirent ce dossier quoi qu'il contienne (copie signée).
+- `tools/dev-install.command` / `.bat` : retirent aussi l'ancien `com.siming` (lien, copie `.siming-dev` ou copie
+  de l'installeur) ; un autre dossier est laissé, avec un message. **Pas lancé** : After Effects est ouvert chez
+  Simon, et il faudra le relancer.
+- Réglages › Claude : astuce « Relié du temps de SIMING : `claude mcp remove --scope user siming` ».
+
+**Vérifié** : `node tests/run.js` 595 réussis, 0 échoué (tests de migration : journal, tables, Snappy, UTF-16,
+suppression, ordre des dossiers, non-écrasement, une seule fois ; installeurs ; `dev-install` sur l'ancien dossier) ;
+`node tools/release.js --dry-run` : « Simi-ni 2.0.0, 7 outil(s) ». **À faire dans After** : `TESTS-MANUELS.md`,
+section « Renommage SIMING → Simi-ni ».
+
+**À faire par Simon, hors du dépôt (rien n'y a été modifié)**
+1. Renommer le dépôt GitHub : github.com/NomiSs-S/siming › Settings › General › Repository name : `simi-ni`
+   › Rename. GitHub redirige l'ancien nom (pages, API, `git`) ; puis, dans ce dossier :
+   `git remote set-url origin https://github.com/NomiSs-S/simi-ni.git`. Un autre nom : changer `repository` dans
+   `extension/client/tools.json` (et les liens de `README.md`, `docs/INSTALLATION.md`).
+2. Claude Code de Simon : `~/.claude.json` › `mcpServers` › `siming` (http, 127.0.0.1:47821, jeton). Après
+   l'installation de Simi-ni : `claude mcp remove --scope user siming`, puis la commande de Réglages › Claude
+   (même port et même jeton, repris). À faire seulement avec l'accord de Simon.
+3. App SIMI (`~/Documents/PRO/SPLASHR/SIMI/app`) : `crates/core/src/claude/profil.rs` lit
+   `<USER_DATA>/SIMING/claude.json` (`chemin_config_siming`, macOS, Windows, Linux) et déclare le serveur
+   « siming » (`mcp_json`, `SERVEURS_LIBRES`) ; `crates/core/src/discussion.rs` (appel de `config_siming`) ;
+   `ui/src/discussion.rs` (libellés des outils `("siming", …)`, `siming_tool`, « geste SIMING ») ;
+   `ui/src/onglets.rs`, `crates/core/src/claude/journal.rs`, `evenements.rs`, `garde/tests/test_depenses.py` (tests
+   avec `mcp__siming__…`) ; commentaires de `mcp/simi.rs`, `claude/session.rs`. L'ancien `SIMING/claude.json`
+   reste sur le disque mais n'est plus mis à jour : lire `Simi-ni/claude.json` (repli sur `SIMING/`).
+4. Dépôt SIMING_MAX : `profil/lanceur.py` (`chemin_config_siming` -> `SIMING/claude.json`, serveur « siming »),
+   `profil/mcp_siming.py`, `entrainement/nuit.py` (`serveurs_libres: ["siming", …]`), `entrainement/films.py`,
+   `entrainement/scripts_ae.py`, leurs tests (`profil/tests/test_lanceur.py`, `test_garde.py`,
+   `entrainement/tests/test_nuit.py`) ; `bibliotheque/SKILL.md` (serveur MCP `siming`, `siming_tool`) et
+   `bibliotheque/socle/*.md` ; `vfx/` (commentaires « panneau SIMING » de `lancer_roto.py`, `chaine_roto.py`,
+   `installer.sh`, `after/importer_vfx.jsx`) ; `bibliotheque/mesures/animations.py` reconnaît `Pseudo/SIMING` et
+   « SIMING Out » : à garder tel quel (formes gardées). Mémoire de Claude de SIMING_MAX : ne cite que `SIMING_MAX`.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
@@ -620,6 +715,7 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 
 **Hub et distribution**
 - Vérification automatique des mises à jour dans le panneau.
+- Réglages communs au hub, aux panneaux isolés et au service (un `localStorage` par extension, constaté le 2026-12-04) : les ranger dans un fichier de `<USER_DATA>/Simi-ni/`, comme `claude.json`.
 - Publication automatisée des Releases avec `gh`.
 - Passage à UXP quand After Effects le permettra pleinement (seul `bridge.js` à refaire).
 
@@ -658,7 +754,7 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Quick Tools, `sourceRectAtTime` : boîte attendue sur un solide, une précomposition, un calque texte ? Calque 3D : rotation X/Y ignorée, à documenter si gênant.
 - Quick Tools, `$.fileName` dans un outil chargé par `$.evalFile` : donne-t-il le chemin de `quicktools.jsx` (d'où celui du préréglage) ?
 - Quick Tools, `setValueAtKey` sur une keyframe spatiale : conserve-t-il les tangentes manuelles ? (relues et reposées par précaution)
-- Hub et panneau isolé : partagent-ils le même `localStorage` (ordre des outils, raccourcis choisis) ?
+- ~~Hub et panneau isolé : partagent-ils le même `localStorage` (ordre des outils, raccourcis choisis) ?~~ Non : un `localStorage` par extension (macOS, 2026-12-04, voir `NOTES-EXTENDSCRIPT.md`). Un raccourci choisi dans le hub ne vaut pas dans un panneau isolé : piste ci-dessous.
 - Libellés : `getPrefAsString('Label Preference Text Section 7', 'Label Text ID 2 # n')` donne-t-il le nom affiché dans AE (version française : « Rouge » ou « Red » ?), accents corrects ? Sinon les noms français par défaut s'affichent.
 - Raccourcis combinés : `registerKeyEventsInterest` remplace-t-il la liste précédente à chaque appel ? Ctrl + Alt + 5 arrive-t-il au panneau (Windows AZERTY = AltGr) ? Les touches seules continuent-elles de marcher ? Une liste de plus de 500 frappes pendant la capture est-elle acceptée ?
 - Geste en un clic : dans CEP, le relâchement au-dessus d'une couleur arrive-t-il bien à la case (pas de capture implicite du pointeur) ?
