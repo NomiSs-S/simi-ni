@@ -654,28 +654,32 @@ suppression, ordre des dossiers, non-écrasement, une seule fois ; installeurs ;
 `node tools/release.js --dry-run` : « Simi-ni 2.0.0, 7 outil(s) ». **À faire dans After** : `TESTS-MANUELS.md`,
 section « Renommage SIMING → Simi-ni ».
 
-**À faire par Simon, hors du dépôt (rien n'y a été modifié)**
-1. Renommer le dépôt GitHub : github.com/NomiSs-S/siming › Settings › General › Repository name : `simi-ni`
-   › Rename. GitHub redirige l'ancien nom (pages, API, `git`) ; puis, dans ce dossier :
+**Hors du dépôt, fait le même jour avec l'accord de Simon (« tu peux tout modifier »)**
+- Claude Code de Simon : serveur `siming` de `~/.claude.json` remplacé par `simini` (`claude mcp add-json` puis
+  `claude mcp remove`), même adresse `http://127.0.0.1:47821/mcp`, même jeton. Les sessions déjà ouvertes gardent
+  `mcp__siming__*` jusqu'à leur relance. Tant qu'After fait tourner SIMING 1.7.0, le geste s'appelle
+  `mcp__simini__siming_tool` ; après `dev-install` et relance d'After, `mcp__simini__simini_tool`.
+- App SIMI (`~/Documents/PRO/SPLASHR/SIMI/app`, **non commité**, à reconstruire pour servir) : serveur « simini » dans
+  le `mcp.json` des profils et `SERVEURS_LIBRES`, réglages lus dans `<données>/Simi-ni/claude.json` avec repli sur
+  `SIMING/claude.json` tant que Simi-ni n'a pas tourné (`config_simini_dans`, testé), libellés des outils
+  `("simini", …)`, `simini_tool`, consignes et commentaires. `cargo test -p simi_core -p simi_ui` : 183 + 128 + 13,
+  0 échec ; `garde/tests` : 25 OK.
+- Dépôt SIMING_MAX (**non commité**) : `profil/mcp_siming.py` -> `profil/mcp_simini.py` (`Simini`, `ErreurSimini`),
+  `profil/lanceur.py` (`config_simini`, même repli, serveur « simini »), `entrainement/nuit.py`, `films.py`,
+  `scripts_ae.py`, leurs tests, `bibliotheque/SKILL.md` (serveur MCP `simini`, `simini_tool`), `socle/*.md`,
+  `entrainement/MAC.md`, commentaires de `vfx/` ; `bibliotheque/mesures/` reconnaît les deux noms (Simi-ni et
+  SIMING) dans les projets mesurés. Tests : profil 47 OK, entrainement OK, synchro OK (`releve` : échecs d'avant,
+  modules Windows, fichiers non touchés). Gardés : journaux, comptes rendus des nuits, brouillons, specs datées.
+
+**Reste à faire par Simon**
+1. Quitter After, `tools/dev-install.command`, relancer After ; dérouler `TESTS-MANUELS.md` › Renommage.
+2. Renommer le dépôt GitHub : github.com/NomiSs-S/siming › Settings › General › Repository name : `simi-ni`
+   › Rename (GitHub redirige l'ancien nom), puis dans ce dossier :
    `git remote set-url origin https://github.com/NomiSs-S/simi-ni.git`. Un autre nom : changer `repository` dans
-   `extension/client/tools.json` (et les liens de `README.md`, `docs/INSTALLATION.md`).
-2. Claude Code de Simon : `~/.claude.json` › `mcpServers` › `siming` (http, 127.0.0.1:47821, jeton). Après
-   l'installation de Simi-ni : `claude mcp remove --scope user siming`, puis la commande de Réglages › Claude
-   (même port et même jeton, repris). À faire seulement avec l'accord de Simon.
-3. App SIMI (`~/Documents/PRO/SPLASHR/SIMI/app`) : `crates/core/src/claude/profil.rs` lit
-   `<USER_DATA>/SIMING/claude.json` (`chemin_config_siming`, macOS, Windows, Linux) et déclare le serveur
-   « siming » (`mcp_json`, `SERVEURS_LIBRES`) ; `crates/core/src/discussion.rs` (appel de `config_siming`) ;
-   `ui/src/discussion.rs` (libellés des outils `("siming", …)`, `siming_tool`, « geste SIMING ») ;
-   `ui/src/onglets.rs`, `crates/core/src/claude/journal.rs`, `evenements.rs`, `garde/tests/test_depenses.py` (tests
-   avec `mcp__siming__…`) ; commentaires de `mcp/simi.rs`, `claude/session.rs`. L'ancien `SIMING/claude.json`
-   reste sur le disque mais n'est plus mis à jour : lire `Simi-ni/claude.json` (repli sur `SIMING/`).
-4. Dépôt SIMING_MAX : `profil/lanceur.py` (`chemin_config_siming` -> `SIMING/claude.json`, serveur « siming »),
-   `profil/mcp_siming.py`, `entrainement/nuit.py` (`serveurs_libres: ["siming", …]`), `entrainement/films.py`,
-   `entrainement/scripts_ae.py`, leurs tests (`profil/tests/test_lanceur.py`, `test_garde.py`,
-   `entrainement/tests/test_nuit.py`) ; `bibliotheque/SKILL.md` (serveur MCP `siming`, `siming_tool`) et
-   `bibliotheque/socle/*.md` ; `vfx/` (commentaires « panneau SIMING » de `lancer_roto.py`, `chaine_roto.py`,
-   `installer.sh`, `after/importer_vfx.jsx`) ; `bibliotheque/mesures/animations.py` reconnaît `Pseudo/SIMING` et
-   « SIMING Out » : à garder tel quel (formes gardées). Mémoire de Claude de SIMING_MAX : ne cite que `SIMING_MAX`.
+   `extension/client/tools.json` et les liens de `README.md`, `docs/INSTALLATION.md`.
+3. Sur le PC : renommer `~/.siming` en `~/.simini` et `siming-cert.p12` en `simini-cert.p12` (sinon `release.js`
+   prend l'ancien en repli) ; relancer `tools/dev-install.bat` (retire la jonction `com.siming`).
+4. Reconstruire l'app SIMI ; relire et commiter SIMI et SIMING_MAX.
 
 ## Pistes
 
