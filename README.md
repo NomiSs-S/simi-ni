@@ -4,14 +4,14 @@ Outils pour Adobe After Effects, réunis dans un panneau : un rail d'outils, une
 vue par outil, une ligne de statut commune. Chaque outil peut aussi s'ouvrir seul
 dans son propre panneau.
 
-> Version 2.0.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
+> Version 2.1.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
 > Simi-ni s'appelait **SIMING** jusqu'à la 1.7.0 : l'installeur retire l'ancienne extension et Simi-ni reprend
 > ses réglages au premier lancement (`docs/INSTALLATION.md`).
 
 | Outil | Version | Rôle |
 |---|---|---|
 | Quick Tools | 1.1.0 | Lisser les keyframes, expression Elastic, point d'ancrage, aligner et répartir (sur la partie visible, masques compris) |
-| Boîte à outils | 1.1.2 | Frame (copier, exporter), séquencer, null relié, fond, formats et déclinaisons, zone de travail, source, textes PSD, importer les PSD, expressions en keyframes |
+| Boîte à outils | 1.2.0 | Frame (copier, exporter), séquencer, null relié, fond, formats et déclinaisons, zone de travail, source, textes PSD, importer les PSD, expressions en keyframes |
 | Unparent | 2.0.0 | Détacher temporairement les enfants d'un calque, puis les rattacher |
 | Libellés | 1.1.0 | Poser les couleurs d'étiquette d'après la nature et le nom des calques |
 | Claude | 1.0.0 | Discuter avec Claude dans le hub : il voit la comp et la sélection, agit dans After Effects, pose ses questions, refait un geste observé |
@@ -141,6 +141,14 @@ c'est prévu. S'il l'importe à une autre taille encore (styles fusionnés dans 
 
 Alt + clic donne la variante d'un geste ; Entrée rejoue la variante choisie.
 
+Pour Claude Code, la Boîte à outils a deux gestes de plus, sans bouton dans le panneau (`simini_tool`) :
+`scaleKeep` multiplie l'échelle d'un calque et chacune de ses keyframes (l'animation garde sa forme),
+`moveKeep` déplace des calques, keyframes comprises, de `dx` / `dy` ou jusqu'à un bord donné (`edges`, boîte mesurée à `time` :
+la tête de lecture par défaut ; avec `compId`, `time` est obligatoire).
+Ils acceptent `compId` et `layerIds` (sans eux : la comp active et la sélection), comme `nullFor`
+(`compId`, `layerIds`) ; `duplicateFormats` accepte `compId`. Sur une comp qui existe déjà sous le nom
+voulu, `duplicateFormats` refuse : seuls les boutons Décliner du panneau passent outre.
+
 ## Libellés : principe
 
 Rien n'est automatique : l'outil propose, tu corriges, il pose.
@@ -191,7 +199,10 @@ Ce que Claude peut faire (outils MCP du serveur `simini`) :
 | `get_comp` | calques d'une comp (nature, parent, temps, transformation, effets, animations, expressions) et sélection |
 | `get_properties` | arbre des propriétés d'un calque : matchNames, valeurs, keyframes, expressions |
 | `run_extendscript` | exécuter du code ExtendScript : tout ce qu'un script peut faire |
-| `capture_frame` | voir une frame rendue, pour vérifier le résultat |
+| `capture_frame` | voir une frame rendue, pour vérifier le résultat ; `margins: true` y trace les marges de sécurité |
+| `capture_sheet` | voir une planche : plusieurs instants d'une comp en une image, marges dessinées, la comp source en face (`sourceCompId`) ; `saveTo` l'enregistre dans `00_DOCUMENTS/IA/captures` |
+| `get_scenes` | découper une comp en scènes et donner les instants où regarder (entrée, repos, sortie) ; `budgetSeconds` (40 s par défaut) borne le temps passé ; lecture seule |
+| `check_layout` | contrôler une comp par des mesures (texte hors cadre ou hors marge) et, avec `sourceCompId`, une déclinaison face à sa source (calque perdu, disparu ou éteint : `layer-missing`, `layer-hidden` ; fond détaché, keyframes aplaties…) ; la réponse commence par `totals` puis `digest` (une ligne par code et calque, à lire d'abord) ; à un instant où les textes bougent (`moving`), les erreurs sortent en avertissements ; `budgetSeconds` borne le temps passé, `infos: false` allège la réponse ; lecture seule |
 | `simini_tool` | jouer un geste de Quick Tools, de la Boîte à outils ou des Animations ; lister et importer les PSD, poser les libellés |
 | `ask_user` | poser une question dans l'onglet Claude (sans onglet ouvert : « personne pour répondre ») |
 

@@ -32,10 +32,12 @@
      *  (PNG, ou JPEG s'il reste trop lourd). */
     mcp.MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
 
-    mcp.shrinkPng = function (doc, buf, maxSize) {
+    /** decorate(g, largeur, hauteur) : facultatif, peint par-dessus l'image (marges de capture_frame) ; l'image
+     *  passe alors toujours par le canevas. Sans lui : exactement comme avant. */
+    mcp.shrinkPng = function (doc, buf, maxSize, decorate) {
         const size = mcp.pngSize(buf);
         const base64 = buf.toString('base64');
-        if (size.width <= maxSize && size.height <= maxSize && base64.length <= mcp.MAX_IMAGE_BYTES) {
+        if (!decorate && size.width <= maxSize && size.height <= maxSize && base64.length <= mcp.MAX_IMAGE_BYTES) {
             return Promise.resolve({ data: base64, mimeType: 'image/png', width: size.width, height: size.height });
         }
         return new Promise((resolve, reject) => {
@@ -48,6 +50,7 @@
                 const g = canvas.getContext('2d');
                 if (!g) { reject(new Error('réduction de l\'image impossible (pas de canevas)')); return; }
                 g.drawImage(img, 0, 0, canvas.width, canvas.height);
+                if (decorate) decorate(g, canvas.width, canvas.height);
                 let url = canvas.toDataURL('image/png');
                 if (url.length > mcp.MAX_IMAGE_BYTES) url = canvas.toDataURL('image/jpeg', 0.85);
                 resolve({ data: url.slice(url.indexOf(',') + 1), mimeType: url.slice(5, url.indexOf(';')), width: canvas.width, height: canvas.height });
@@ -100,7 +103,8 @@
             const buf = await mcp.waitForPng(fs, r.path, { timeoutMs: 30000 });
             try { fs.unlinkSync(r.path); } catch (e) { /* le cœur hôte la retirera au prochain rendu */ }
             const rendered = mcp.pngSize(buf);
-            const img = await mcp.shrinkPng(global.document, buf, a.maxSize || mcp.CAPTURE_SIZE);
+            const img = await mcp.shrinkPng(global.document, buf, a.maxSize || mcp.CAPTURE_SIZE,
+                a.margins ? (g, w, h) => mcp.drawMargins(g, 0, 0, w, h) : undefined);
             return {
                 info: { comp: r.comp, time: r.time, frame: r.frame, rendered: [rendered.width, rendered.height], sent: [img.width, img.height] },
                 data: img.data, mimeType: img.mimeType,
@@ -141,10 +145,11 @@
             activeTab = next;
         });
 
-        // Gestes du panneau (js/mcp/gestures.js) : fs de Node pour lire les PSD, réglages du panneau
+        // Gestes du panneau (js/mcp/gestures.js) : fs de Node pour lire les PSD, réglages du panneau ;
+        // capture_sheet : fs, path et le document (canevas) pour lire les frames, dessiner et écrire la planche
         const handle = mcp.createHandler({
             call, capture, version, ask,
-            env: { fs, settings: SIMINI.settings },
+            env: { fs, path, doc: global.document, settings: SIMINI.settings },
             onActivity: (a) => { state.calls++; emit(mcp.EVENTS.activity, a); },
         });
 

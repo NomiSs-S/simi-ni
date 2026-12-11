@@ -132,11 +132,48 @@ module.exports = function (test) {
         assert.strictEqual(c.writeAllowed(), false);
     });
 
+    test('boîte à outils : factorProblem et scaleValue (scaleKeep) : nombre > 0, au plus 10, ≠ 1 ; chaque composante multipliée', () => {
+        const { c } = core();
+        for (const ok of [0.01, 0.75, 2, 10]) assert.strictEqual(c.factorProblem(ok), '', String(ok));
+        for (const bad of [1, 0, -1, 10.01, Infinity, NaN, '0.5', null, undefined, [2]]) assert.notStrictEqual(c.factorProblem(bad), '', String(bad));
+        assert.strictEqual(c.scaleValue(40, 0.5), 20);
+        assert.deepEqual(list(c.scaleValue([0, 100], 0.75)), [0, 75]);
+        assert.deepEqual(list(c.scaleValue([100, 50, 10], 2)), [200, 100, 20], 'trois dimensions : Z aussi');
+    });
+
+    test('boîte à outils : edgesProblem et edgeDelta (moveKeep) : une clé par axe, le décalage qui amène le bord à sa place', () => {
+        const { c } = core();
+        for (const ok of [{ left: 0 }, { right: 5 }, { centerX: 1 }, { top: 2, centerX: 3 }, { bottom: -4, left: 1 }]) assert.strictEqual(c.edgesProblem(ok), '', JSON.stringify(ok));
+        for (const bad of [{}, null, [], 'left', { left: 1, right: 2 }, { left: 1, centerX: 2 }, { top: 1, bottom: 2 }, { top: 1, centerY: 2 }, { milieu: 1 }, { left: '5' }, { left: NaN }]) {
+            assert.notStrictEqual(c.edgesProblem(bad), '', JSON.stringify(bad));
+        }
+        const box = { left: 100, top: 200, right: 300, bottom: 400 };
+        assert.deepEqual(list(c.edgeDelta({ left: 56 }, box)), [-44, 0]);
+        assert.deepEqual(list(c.edgeDelta({ right: 1000 }, box)), [700, 0]);
+        assert.deepEqual(list(c.edgeDelta({ centerX: 960, top: 0 }, box)), [760, -200]);
+        assert.deepEqual(list(c.edgeDelta({ bottom: 1080 }, box)), [0, 680]);
+        assert.deepEqual(list(c.edgeDelta({ centerY: 540 }, box)), [0, 240]);
+    });
+
     test('boîte à outils : commandId essaie les noms puis le repli', () => {
         const { c } = core();
         assert.strictEqual(c.commandId(['Inconnu', 'Convert to Editable Text'], 1), 3799);
         app.menuNames = {};
         assert.strictEqual(c.commandId(['Convert to Editable Text'], 0), 0, 'AE dans une autre langue : 0, rien ne sera lancé');
         assert.strictEqual(c.commandId(['Reveal Layer Source in Project'], 0), 0);
+    });
+
+    test('boîte à outils : variantName remplace un format à tirets (_16-9 -> _1-1), sinon ajoute « 1x1 »', () => {
+        const { c } = core();
+        assert.strictEqual(c.variantName('NIRIO-BZ_01_D2_16-9', '1:1'), 'NIRIO-BZ_01_D2_1-1');
+        assert.strictEqual(c.variantName('FILM_16-9_FR', '9:16'), 'FILM_9-16_FR');
+        assert.strictEqual(c.variantName('Pub', '1:1'), 'Pub 1x1');
+        assert.strictEqual(c.variantName('Pub 16x9', '1:1'), 'Pub 1x1');
+        assert.strictEqual(c.variantName('BZ_01-16', '1:1'), 'BZ_01-16 1x1', '« 01-16 » n\'est pas un format');
+        assert.strictEqual(c.variantName('16-9', '4:5'), '4-5', 'format seul : début et fin du nom');
+        assert.strictEqual(c.variantName('Pub 16-9 FR', '9:16'), 'Pub 9-16 FR', 'espaces comme séparateurs');
+        assert.strictEqual(c.variantName('Pub-4-5-v2', '1:1'), 'Pub-4-5-v2 1x1', 'suivi d\'un tiret : pas un format');
+        assert.strictEqual(c.variantName('X_1-16_FR', '1:1'), 'X_1-16_FR 1x1', '« 1-16 » n\'est pas « 1-1 »');
+        assert.strictEqual(c.variantName('FILM-16-9', '1:1'), 'FILM-1-1', '« - » devant le format');
     });
 };

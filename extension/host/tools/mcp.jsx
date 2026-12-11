@@ -791,6 +791,21 @@
     }
 
     // ------------------------------------------------------------------------
+    //  Relais vers l'outil « layout » (mesure de mise en page)
+    // ------------------------------------------------------------------------
+
+    /** Les outils MCP déclarés avec `host:` n'appellent que l'outil mcp : ce relais passe la main à layout. */
+    function layoutCall(fnName, args) {
+        var layout = S.getTool('layout');
+        if (!layout || typeof layout[fnName] !== 'function') throw new Error('Outil de mise en page non chargé : ' + fnName);
+        return layout[fnName](args);
+    }
+
+    function scenes(args) { return layoutCall('scenes', args); }
+
+    function layout(args) { return layoutCall('check', args); }
+
+    // ------------------------------------------------------------------------
     //  API publique
     // ------------------------------------------------------------------------
 
@@ -802,7 +817,9 @@
         frame: frame,
         context: context,
         activeComp: activeComp,
-        snapshot: snapshot
+        snapshot: snapshot,
+        scenes: scenes,
+        layout: layout
     };
 
     api._core = {

@@ -68,6 +68,27 @@ function labelScene() {
     return { comp, L, layer: (st) => comp.layer(comp.layers.indexOf(st) + 1) };
 }
 
+/** Comp 500 « Film » active (1080 × 1080, 25 i/s, 10 s) : texte T1 de 0 à 4 s, texte T2 de 4 à 10 s,
+ *  fond F de 0 à 10 s (1080 × 1080), nul N (parent de T2) qui bouge de 6 s à 6,6 s (deux clés de position).
+ *  T1 et T2 : boîte 200 × 50. `L(état)` rend la poignée du calque (le faux AE en fabrique une neuve à chaque accès). */
+function filmScene() {
+    const comp = new FakeComp(500, 'Film', { width: 1080, height: 1080 });
+    app.project.activeItem = comp;
+    app.project.items.push(comp);
+    const box = { top: 0, left: 0, width: 200, height: 50 };
+    const T1 = comp.addLayer('T1', { kind: 'text', text: 'Bonjour', rect: box, outPoint: 4 });
+    const T2 = comp.addLayer('T2', { kind: 'text', text: 'Au revoir', rect: box, inPoint: 4 });
+    const F = comp.addLayer('F', { rect: { top: 0, left: 0, width: 1080, height: 1080 } });
+    const N = comp.addLayer('N', { nullLayer: true });
+    const L = (st) => comp.layer(comp.layers.indexOf(st) + 1);
+    L(T1).position.setValue([100, 100]);
+    L(T2).position.setValue([300, 300]);
+    L(T2).parent = L(N);
+    L(N).position.setValueAtTime(6, [0, 0]);
+    L(N).position.setValueAtTime(6.6, [100, 0]);
+    return { comp, T1, T2, F, N, L };
+}
+
 /** Bac à sable neuf avec le cœur hôte chargé (il charge aussi host/tools/*.jsx). */
 function loadHost() {
     const sandbox = createSandbox();
@@ -119,4 +140,4 @@ function makeDom(files, url) {
     return loadClientScripts(dom.window, files || []);
 }
 
-module.exports = { ROOT, EXT, HOST, CLIENT, scene, otherComp, labelScene, loadHost, callHost, loadUnparent, loadClientScripts, hostEvalScript, makeDom, app };
+module.exports = { ROOT, EXT, HOST, CLIENT, scene, otherComp, labelScene, filmScene, loadHost, callHost, loadUnparent, loadClientScripts, hostEvalScript, makeDom, app };

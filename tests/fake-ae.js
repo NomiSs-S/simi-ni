@@ -83,10 +83,16 @@ function LayerRef(state, comp) {
     // Nature : calque nul / de réglage, source (FootageItem, FakeComp) ou null
     Object.defineProperty(this, 'nullLayer', { get: () => !!state.nullLayer, enumerable: true });
     Object.defineProperty(this, 'adjustmentLayer', { get: () => !!state.adjustmentLayer, enumerable: true });
+    // Calque repère (guide) : opts.guideLayer ; calque sans vidéo (son seul) : opts.hasVideo = false
+    Object.defineProperty(this, 'guideLayer', { get: () => !!state.guideLayer, enumerable: true });
+    Object.defineProperty(this, 'hasVideo', { get: () => state.hasVideo !== false, enumerable: true });
     Object.defineProperty(this, 'source', { get: () => state.source || null, enumerable: false });
     Object.defineProperty(this, 'parent', {
         get: () => (state.parent && comp.layers.indexOf(state.parent) >= 0) ? new LayerRef(state.parent, comp) : null,
         set: (v) => {
+            // Espion facultatif d'un test : onSetParent(calque, parent ou null) avant toute vérification ;
+            // il peut lire comp.time (AE garde le calque en place à l'image de la tête de lecture) ou lever.
+            if (typeof comp.onSetParent === 'function') comp.onSetParent(new LayerRef(state, comp), (v && v._state) ? new LayerRef(v._state, comp) : null);
             if (state.locked) throw new Error('Unable to set parent: layer is locked');
             if (v === null) { state.parent = null; return; }
             const target = v && v._state;
@@ -105,15 +111,37 @@ function LayerRef(state, comp) {
 LayerRef.prototype.property = function (x) {
     const st = this._state;
     if (x === 'ADBE Mask Parade' || x === 'Masks') return masksOf(st);
+    // Marqueurs du calque : comme ceux de la comp, une keyframe par marqueur (temps de la comp)
+    if (x === 'ADBE Marker' || x === 'Marker') {
+        if (!st._markers) st._markers = Object.assign(P.makePropState({ name: 'Marker', matchName: 'ADBE Marker', value: 0, canSetExpression: false }), { valueType: 'MARKER' });
+        return new P.PropertyRef(st._markers, this._ctx);
+    }
     if (x === 1 || x === 'ADBE Transform Group' || x === 'Transform') return new P.GroupRef(st.transform, this._ctx);
     if (x === 2 || x === 'ADBE Effect Parade' || x === 'Effects') return new P.GroupRef(st.effects, this._ctx);
     if (x === 'ADBE Layer Styles') {
         if (!st.layerStyles) st.layerStyles = P.makeLayerStyles();
         return new P.GroupRef(st.layerStyles, this._ctx);
     }
+    // Caméra : options (zoom), créées à la première lecture ; opts.zoom donne la valeur de départ
+    if (x === 'ADBE Camera Options Group' && st.kind === 'camera') {
+        if (!st.cameraOptions) {
+            st.cameraOptions = P.makeGroupState({ name: 'Camera Options', matchName: 'ADBE Camera Options Group' },
+                [P.makePropState({ name: 'Zoom', matchName: 'ADBE Camera Zoom', value: st.zoom || 1000 })]);
+        }
+        return new P.GroupRef(st.cameraOptions, this._ctx);
+    }
     if (typeof x === 'number') return null;
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
 };
+
+/** Caches par approche (énumération TrackMatteType d'ExtendScript). opts.trackMatte : 'ALPHA', 'LUMA'… */
+const TrackMatteType = { NO_TRACK_MATTE: 5012, ALPHA: 5013, ALPHA_INVERTED: 5014, LUMA: 5015, LUMA_INVERTED: 5016 };
+Object.defineProperty(LayerRef.prototype, 'trackMatteType', {
+    get() { return TrackMatteType[this._state.trackMatte || 'NO_TRACK_MATTE']; },
+});
+/** Le calque sert de cache à un autre (opts.isTrackMatte) ; il a un cache (opts.hasTrackMatte, After récent). Faux par défaut. */
+Object.defineProperty(LayerRef.prototype, 'isTrackMatte', { get() { return this._state.isTrackMatte === true; } });
+Object.defineProperty(LayerRef.prototype, 'hasTrackMatte', { get() { return this._state.hasTrackMatte === true; } });
 
 /** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par Simi-ni.
  *  SUBTRACT et DIVIDE manquent exprès : selon la version d'After Effects, l'énumération ne les a pas. */
@@ -159,6 +187,7 @@ function masksOf(state) {
 function setThreeD(state, on) {
     if (state.threeD === on) return;
     state.threeD = on;
+    state.transform.threeD = on;   // orientation, rotations X et Y : visibles sur un calque 3D seulement
     const z = { 'ADBE Anchor Point': 0, 'ADBE Position': 0, 'ADBE Scale': 100 };
     const fix = (v, mn) => (on ? v.slice(0, 2).concat([z[mn]]) : v.slice(0, 2));
     for (const c of state.transform.children) {
@@ -192,6 +221,8 @@ LayerRef.prototype.effect = function (x) {
 
 /** Boîte visible du calque dans son propre espace ({ top, left, width, height }). */
 LayerRef.prototype.sourceRectAtTime = function () {
+    // test : opts.rectThrows, After lève une erreur (texte en cours de chargement, police manquante…)
+    if (this._state.rectThrows) throw new Error('Unable to get source rect');
     // calque de précompo : la boîte est la compo entière, comme dans After
     const src = this._state.source;
     if (src instanceof FakeComp) return { top: 0, left: 0, width: src.width, height: src.height };
@@ -236,7 +267,9 @@ TextLayerRef.prototype.property = function (x) {
         // fois le script fini. Seul app.fonts.getFontsByPostScriptName dit vrai pendant le script.
         const font = st.font || 'ArialMT';
         const doc = { text: st.text || '', font, fontObject: { postScriptName: font, isSubstitute: !!st.font } };
-        return { property: (y) => (y === 'ADBE Text Document' ? { value: doc } : null) };
+        // animations de texte : opts.animators (nombre d'animateurs, 0 par défaut)
+        const animators = { name: 'Animators', matchName: 'ADBE Text Animators', numProperties: st.animators || 0 };
+        return { property: (y) => (y === 'ADBE Text Document' ? { value: doc, valueAtTime: () => doc } : (y === 'ADBE Text Animators' ? animators : null)) };
     }
     return LayerRef.prototype.property.call(this, x);
 };
@@ -365,6 +398,10 @@ class FakeComp extends CompItem {
         if (!this._markers) this._markers = Object.assign(P.makePropState({ name: 'Marker', matchName: 'ADBE Marker', value: 0, canSetExpression: false }), { valueType: 'MARKER' });
         return new P.PropertyRef(this._markers, { comp: this, layerState: { locked: false }, layerRef: () => null });
     }
+    /** Compos du projet qui contiennent celle-ci comme calque (CompItem.usedIn d'After). */
+    get usedIn() {
+        return app.project.items.filter((it) => it instanceof FakeComp && it !== this && it.layers.some((st) => st.source === this));
+    }
     /** Copie de la comp (« <nom> 2 ») : calques recopiés, parentés refaites, sources partagées ;
      *  rangée dans le projet, à côté de l'original. */
     duplicate() {
@@ -378,6 +415,7 @@ class FakeComp extends CompItem {
                 transform: P.cloneState(st.transform, null), effects: P.cloneState(st.effects, null),
                 contents: st.contents ? P.cloneState(st.contents, null) : null,
                 layerStyles: st.layerStyles ? P.cloneState(st.layerStyles, null) : undefined,
+                _markers: st._markers ? P.cloneState(st._markers, null) : undefined,
             });
             map.set(st, n);
             c.layers.push(n);
@@ -827,7 +865,7 @@ function createSandbox() {
         TextLayer: TextLayerRef, ShapeLayer: ShapeLayerRef,
         FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
         KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType,
-        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode,
+        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode, TrackMatteType,
     };
     // new Shape() : tracé de calque de forme / de masque
     sandbox.Shape = function Shape() { this.vertices = []; this.inTangents = []; this.outTangents = []; this.closed = true; };
@@ -846,7 +884,7 @@ function createSandbox() {
 }
 
 module.exports = {
-    BlendingMode, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
+    BlendingMode, TrackMatteType, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
     FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
     KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType, PropertyType: P.PropertyType,
 };

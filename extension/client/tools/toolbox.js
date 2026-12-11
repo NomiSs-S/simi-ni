@@ -195,7 +195,7 @@
             const fw = Math.round(Math.sqrt(area * f.w / f.h) * 2) / 2, fh = Math.round(Math.sqrt(area * f.h / f.w) * 2) / 2;
             const title = 'Passer la composition en ' + f.id + ' · Alt + clic : en faire une copie en ' + f.id;
             const replay = () => run('format', { ratio: f.id });
-            const copy = () => run('duplicateFormats', { ratio: f.id });
+            const copy = () => run('duplicateFormats', { ratio: f.id, allowExisting: true });
             const b = h('button', {
                 class: 's-tool s-format', type: 'button', 'data-role': roleOf(f.id), 'data-format': f.id, title, 'aria-label': title,
                 onclick: (e) => gesture(b, e.altKey ? copy : replay),
@@ -205,7 +205,7 @@
             return b;
         });
         const variantsBtn = actionButton('format-variants', 'decliner', 'Décliner dans les autres formats',
-            'Créer une copie de la composition dans chacun des autres formats (l\'original ne change pas)', () => run('duplicateFormats', {}));
+            'Créer une copie de la composition dans chacun des autres formats (l\'original ne change pas)', () => run('duplicateFormats', { allowExisting: true }));
 
         // --- Zone de travail --------------------------------------------------------------
         const workSel = actionButton('work-selection', 'zone', 'Sur la sélection', 'Caler la zone de travail sur les calques sélectionnés', () => run('workArea', { mode: 'selection' }));

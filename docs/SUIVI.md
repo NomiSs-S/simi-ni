@@ -693,6 +693,311 @@ qu'il me reste à faire, et renomme aussi TOUT siming max en Simi »)**
   la copie du Mac a encore l'ancien `synchro.py`, qui cherche `SIMING_MAX`.
 - Certificat sur le PC (`~/.siming`) : pas joignable depuis le Mac.
 
+### 2026-12-07 : mesure et `get_scenes` (outil hôte `layout`, tâche 1 du lot « déclinaisons mesurées »)
+
+Pour qu'un agent vérifie une déclinaison de format en mesurant au lieu de regarder.
+- **`host/tools/layout.jsx`** (nouveau, lecture seule). Cœur `api._core` : `isContent` (ni nul, ni repère, ni calque
+  d'effets, ni caméra, ni lumière, ni calque sans vidéo, ni éteint), `visibleAt` (dans `[entrée, sortie[`, opacité > 0,
+  échelle non nulle), `measurable` (`3D`, `précomposition`, `sans boîte`), `boxAt` (boîte en pixels de la comp, `null` si
+  non mesurable, vide ou en erreur), `kindOf` (`text` ou la nature de Libellés). API `scenes({ compId, from, to, step })`.
+- **Règles de `scenes`** : moments = intervalles entre les entrées / sorties des calques qui comptent (un intervalle de
+  moins de 0,2 s se fond dans le précédent, le premier dans le suivant) ; scène = moments consécutifs aux mêmes textes
+  visibles au milieu ; repos = plages de 0,3 s ou plus où la signature (boîte à 0,5 px, opacité à l'unité ; sans boîte :
+  position, échelle, rotation avec les parents à 0,01) ne change pas d'un échantillon à l'autre (par défaut 2 images),
+  coupées par chaque marqueur des calques visibles, milieu calé sur une image ; aucun repos : `moving: true` et le milieu
+  du moment ; au-delà de 2000 échantillons le pas s'élargit (`capped: true`). Tout se lit par `valueAtTime(t, false)` :
+  même réponse quelle que soit la tête de lecture ou la comp active.
+- **MCP** : `get_scenes` (lecture seule, après `capture_frame`), relayé par `api.scenes` de `mcp.jsx` (un outil à `host:`
+  n'atteint que l'outil `mcp`). `activityLabel` : « liste les scènes ».
+- **Faux After** : marqueurs de calque (`layer.property('ADBE Marker')`), `guideLayer`, `hasVideo`, `rectThrows`
+  (`sourceRectAtTime` qui lève), `valueAtTime` du texte source ; `filmScene()` dans `tests/helpers.js`. Chacun testé dans
+  `fake-ae.test.js`.
+- **Choix à relire** : un moment statique de 0,2 à 0,3 s n'a aucune plage de 0,3 s : il sort `moving: true` (règle prise
+  à la lettre). Un calque mesurable dont la boîte échoue à chaque échantillon n'est pas dans `unmeasured` (il est
+  seulement mesuré par ses transformations).
+- Rien lancé dans After Effects : tout est prouvé sur le faux After. Suite : 620 réussis, 0 échec.
+
+### 2026-12-07 : `check_layout`, les erreurs (tâche 2 du lot « déclinaisons mesurées »)
+
+Le contrôle mesuré d'une comp, seules les erreurs (avertissements et infos : tâche 3, listes déjà là, vides).
+- **`layout.check({ compId, sourceCompId, from, to, times, margin, tolerance, resetSource })`**, relayé par `mcp.layout`
+  et l'outil MCP `check_layout` (lecture seule, après `get_scenes`, « contrôle une composition »). Instants : exactement
+  `times` s'il est donné, sinon les repos de `scenes` sur `[from, to]` ; au plus 400 (refus clair au-delà, jamais de
+  coupe silencieuse). Réponse : `comp`, `source`, `margin` (px), `tolerance`, `global`, `instants`, `totals`,
+  `unmeasured` ; une ligne = `{ code, layer: { id, name }, text, px }`.
+- **Sans source** : `text-out-of-frame` (boîte hors du cadre de plus de 1 px ; `px` = dépassement par côté) et, sinon,
+  `text-out-of-margin` (au-delà de la marge de plus de `tolerance` ; `px` = dépassement de la marge). **Avec source**
+  (calques mariés par `_core.twins` : même nom, `inPoint` à une image près, doublons dans l'ordre de la pile ; sans jumeau
+  = jamais d'erreur) : `layer-lost`, `background-detached` (`px` = écart des centres cible, bandeau moins texte),
+  `cover-lost` (état de la source au même instant), puis `keys-flattened` et `source-changed` dans `global`.
+  Le bandeau d'un texte dans la source = le plus petit calque non texte sous lui, couvrant moins de 90 % du cadre, qui
+  contient 80 % ou plus de sa boîte.
+- **`source-changed`** : `_core.fingerprint(comp)` (par calque : nom, points, `startTime`, parent, et pour chaque
+  propriété de transformation les clés ; sans clé la valeur fixe, ou le texte de l'expression si elle est active, jamais
+  sa valeur) comparée à celle du premier contrôle, gardée dans `$.global.__siminiSourcePrint[id de la source]` (mémoire
+  de session, rien n'est écrit dans le projet) ; `resetSource: true` la reprend. Tant qu'on ne la reprend pas, le
+  signalement reste.
+- **Choix à relire** : `layer-lost` et `text-out-of-frame` se cumulent sur un texte perdu (les deux informent) ;
+  `keys-flattened` : la cible est aplatie sans clé, avec une seule clé, ou avec des clés toutes égales (0,001 près) ;
+  la Position est jugée comme un seul canal par calque (animée dans la source = unifiée ou X / Y séparé animé ; plate
+  dans la cible = aucune des formes qu'elle utilise n'est animée), une ligne au plus ; une expression sur une propriété
+  qui a aussi des clés ne compte pas dans l'empreinte (règle prise à la lettre) ; `unmeasured` = calques qui comptent
+  et touchent la plage contrôlée ; `textMinRatio` est accepté depuis la tâche 3.
+- Rien lancé dans After Effects : tout est prouvé sur le faux After. Suite : 648 réussis, 0 échec.
+
+### 2026-12-07 : `check_layout`, avertissements et informations (tâche 3 du lot « déclinaisons mesurées »)
+
+Les listes `warnings` et `infos` de la réponse de `layout.check` sont remplies, toujours avec `sourceCompId` (sans source, elles
+restent vides). Une ligne = `{ code, layer, text, px }` comme les erreurs ; `totals.warnings` = tous les avertissements
+(instants + global) ; jamais d'erreur en plus, et les infos ne comptent dans aucun total.
+- **Avertissements par instant** (paires de jumeaux visibles ensemble, chacun avec sa boîte ; un 3D ou une précomposition n'y
+  prend pas part) : `text-small` (hauteur cible / source < `textMinRatio`, 0,6 par défaut, nouvel argument de `check` et de
+  `check_layout`) ; `edge-lost` (bords gauches puis droits à 4 px près dans la source, groupe de 2 ou plus, écartés de plus de
+  8 px dans la cible ; la ligne porte le texte le plus éloigné de la moyenne, à égalité le plus haut de la pile, et nomme tout
+  le groupe) ; `hierarchy-inverted` (A plus de 1,1 × B dans la source, plus petit dans la cible ; ligne sur A) ;
+  `text-covered` (par calque non texte au-dessus du texte, part cible moins part source > 0,25 ; un calque sans jumeau
+  visible dans la source compte pour 0 %, un calque qui n'était pas au-dessus du texte aussi) ; `element-cut` (non texte,
+  entier dans le cadre source à 1 px près, plus de 2 % de sa boîte hors du cadre cible ; `px` = dépassement par côté).
+- **Informations globales** : `timing-moved` (une ligne par calque : entrée, sortie ou clés d'une propriété de transformation
+  décalées de plus d'une demi-image de la cible ; clés comparées dans l'ordre jusqu'à la liste la plus courte), `layer-added`
+  (calque qui compte ou nul de la cible sans jumeau), `ratio` (par paire mesurable, au plus tôt des instants contrôlés où les deux
+  se voient ; `px` = `{ ratio, source, target, time }`). Ordre : timing-moved, layer-added, ratio.
+- Restes de la tâche 2 : compId = sourceCompId refusé (message clair) ; deux tests de `background-detached` ajoutés (un fond
+  à 95 % du cadre n'est pas un bandeau ; entre deux bandeaux, le plus petit) ; deux assertions de remplissage retirées.
+- **Choix à relire** : `element-cut` se cumule avec `layer-lost` sur un calque entièrement sorti (comme `text-out-of-frame` avec
+  `layer-lost`) ; le champ `px` de ces codes porte des nombres de natures diverses (hauteurs en px, pourcentages, secondes
+  pour `timing-moved`), voir les tests ; la description de l'outil MCP `check_layout` cite les nouveaux codes. L'assertion
+  `global.infos` vide du test « totals » devient les trois `ratio` de la paire de test.
+- Rien lancé dans After Effects : tout est prouvé sur le faux After. Suite : 661 réussis, 0 échec.
+
+### 2026-12-07 : `capture_sheet` et les marges (tâche 4 du lot « déclinaisons mesurées »)
+
+Nouvel outil MCP `capture_sheet` (runner côté panneau, `READ_ONLY` : il ne change pas le projet), juste après `capture_frame` :
+une planche contact, plusieurs instants d'une comp en une image, avec la comp source à côté si `sourceCompId`. Nouveau
+`extension/client/js/mcp/sheet.js` (plan, marges, étiquettes, dessin par le canevas du document, nom et dossier de `saveTo`),
+chargé par `claude.html` entre `protocol.js` et `service.js`.
+- **Instants** : `times` (triés, sans doublon, 24 au plus, sinon erreur claire sans troncature), sinon `count` (2 à 24, 6 par
+  défaut) de `from` à `to`, bornes comprises. Sans `from` / `to` : la zone de travail de la comp (lue par `mcp.comp`, `limit: 1`),
+  sinon toute la comp, et le dernier instant est la **dernière image** (fin moins une image : la durée elle-même est après la fin).
+  Les mêmes instants sont rendus dans la source et la cible. Écart de 12 px, étiquette de 28 px sous chaque vue (« 16-9 · 7,56 s »,
+  virgule française), grand côté <= `maxSize` (1568 par défaut), même échelle pour toutes les images, une vue jamais agrandie.
+  Avec source : une ligne `[source, cible]` par instant, 3 lignes par image ; sans : 3 colonnes, 2 lignes par image.
+- **Marges** (vraies par défaut) : actions à 5 % en cyan `#00e5ff`, titres à 10 % en jaune `#ffd400`, trait de 2 px, tracées sur chaque
+  vue. `capture_frame` a la même option `margins` (fausse par défaut ; fausse ou absente, la demande à `capture` et le PNG renvoyé
+  sont ceux d'avant, à l'octet près : `mcp.shrinkPng` n'a qu'un argument de plus, facultatif).
+- **Une frame à la fois** : `mcp.frame` efface la précédente, chaque frame est donc lue, retirée, puis réduite à la taille de sa case
+  avant d'en demander une autre (48 frames pleine taille ne tiendraient pas en mémoire). Une frame qui échoue ou dépasse le délai :
+  erreur qui nomme l'instant (et la comp, avec source), aucune planche renvoyée ni enregistrée.
+- **`saveTo`** (la seule écriture) : nom simple `[A-Za-z0-9._-]+.png|jpg`, sans `..`, validé avant tout rendu ; écrit dans
+  `00_DOCUMENTS/IA/captures`, trouvé en remontant d'au plus 3 niveaux depuis le dossier du projet enregistré (créé si
+  `00_DOCUMENTS/IA` existe). Projet non enregistré, dossier introuvable ou nom refusé : erreur, aucune frame rendue. Écriture exclusive
+  (`wx`) : un fichier existant n'est jamais remplacé (`nom-2.png`, `nom-3.png`…) ; plusieurs planches : `nom-1.png`, `nom-2.png`.
+  `.jpg` donne du JPEG ; un PNG trop lourd (> 3,5 Mo) bascule en JPEG et prend l'extension `.jpg`.
+- **Choix à relire** : `capture_sheet` appelle `mcp.comp` (et non `mcp.context`, qui ne donne ni la zone de travail ni une comp autre
+  que l'active) pour la taille et la durée des comps ; `mcp.context` ne sert qu'au chemin du projet. Le dossier `captures` est créé au
+  moment de la validation : une planche qui échoue ensuite le laisse vide. L'étiquette « Capture l'image » du fil de l'onglet Claude
+  (`claude/stream.js`) n'a pas d'entrée pour `capture_sheet` (comme pour `get_scenes` et `check_layout`).
+- Rien lancé dans After Effects : tout est prouvé sur le faux After et un faux canevas (jsdom n'en a pas). Suite : 690 réussis, 0 échec.
+
+### 2026-12-07 : gestes `scaleKeep` et `moveKeep` (tâche 5 du lot « déclinaisons mesurées »)
+
+Deux gestes de l'outil hôte `toolbox`, décrits dans `mcp.GESTURES.toolbox` (donc joignables par `simini_tool`) : adapter un film 16:9 au
+1:1 sans écraser l'animation (une entrée d'échelle 0 → 100 était devenue 80 → 80). Ils visent `{ compId?, layerIds? }` (sinon la comp
+active et sa sélection ; fonction interne `targetOf`, réutilisée en tâche 6) et ne lisent rien d'autre : valeurs par `valueAtTime(t, false)`.
+- **`scaleKeep { factor }`** : `factor` nombre > 0, <= 10, différent de 1 (sinon avertissement). Valeur ou chaque `keyValue` × `factor`
+  (les trois composantes sur un calque 3D), autour du point d'ancrage de chaque calque (la position ne bouge pas, un parent ne change
+  rien : l'échelle est la propriété du calque). La vitesse des lissages temporels (entrée, sortie, chaque dimension) est multipliée,
+  l'influence reste. Échelle pilotée par une expression : sautée (« échelle pilotée par une expression »).
+- **`moveKeep { dx, dy }` ou `{ edges, time?, asBlock? }`** : toutes les keyframes de position décalées du même vecteur, aucune créée
+  (`ae.offsetProperty`, vecteur converti dans l'espace du parent à chaque keyframe : `dx` de la comp devient `dy` sous un parent tourné
+  de 90°), dimensions séparées comprises. `edges` (`left | right | centerX`, `top | bottom | centerY`, une clé par axe) pose un bord de la
+  boîte à `time` (défaut `comp.time`) : union des boîtes des calques **et de leurs descendants** ; un null n'a pas de boîte, il compte par
+  ses enfants (sans enfant : « aucune boîte à mesurer », rien d'écrit). `asBlock: false` : une boîte et un décalage par calque
+  (`report.delta` est alors `null`, chaque entrée de `report.layers` porte son `delta`). Seules les racines bougent (aucun ancêtre dans la
+  liste) ; un doublon dans `layerIds` compte une fois. Position pilotée par une expression, ou parent à l'échelle nulle : sauté, avec
+  sa raison. Des bords déjà en place : information, rien d'écrit.
+- **Garde-fou commun** : `comp.usedIn.length > 0` sans `allowNested: true` : erreur, rien d'écrit. `layerIds` ou `compId` inconnu : erreur
+  qui le nomme. Un refus (erreur, avertissement) n'ouvre aucun groupe d'annulation ; un geste réussi en ouvre un seul. Calque verrouillé :
+  déverrouillé le temps d'écrire, puis reverrouillé.
+- **`report`** : `{ done, skipped, layers: [{ id, name, before, after, keys }] }` (+ `delta` pour `moveKeep`) ; `before` / `after` : échelle (ou
+  position) à `comp.time` (à `time` pour `moveKeep`, d'où la boîte est mesurée).
+- **Lissages de `scaleKeep`** (corrigé après revue) : même ordre que `writeKey` (éprouvé dans After) : type d'interpolation, puis
+  lissage, puis continuité. Le lissage n'est écrit que sur une keyframe qui a un côté Bézier et n'est pas en Bézier automatique ; seules
+  les vitesses des côtés Bézier sont multipliées, un côté linéaire ou en maintien est rendu tel quel (en changer la vitesse le ferait
+  passer en Bézier). Le type n'est plus reposé après coup : changer l'interpolation remet l'ease par défaut (NOTES-EXTENDSCRIPT).
+- **Faux After** : `comp.usedIn` ; mode `strictEase` (opt-in, `prop._state.strictEase = true`) : changer l'interpolation remet les
+  lissages par défaut, écrire un lissage qui change un côté le passe en Bézier. Pas activé par défaut : le test « API sequence
+  keyframes » (clé LINÉAIRE / BÉZIER à ease entrant non nul) et « vue quicktools : lissage par le picto et par la barre » (réécrit un
+  côté sans perdre l'autre) en dépendent tels quels.
+- **À prouver dans After Effects** (rien n'y a été lancé) : sur une keyframe mixte (un côté linéaire ou maintien),
+  `setTemporalEaseAtKey` avec le côté non Bézier rendu tel quel laisse-t-il bien ce côté inchangé ? Le modèle du faux After est une
+  hypothèse, pas une mesure.
+- Suite : 718 réussis, 0 échec.
+
+### 2026-12-07 : `nullFor` et `duplicateFormats` étendus (tâche 6 du lot « déclinaisons mesurées »)
+
+Deux gestes de `toolbox` qui ne marchaient que sur la comp active et la sélection, donnaient `…_16-9 1x1` au lieu de `…_1-1`, ne
+rendaient pas les id de ce qu'ils créaient et pouvaient doubler une comp existante. Sans les nouveaux arguments : comportement d'avant.
+- **`nullFor { compId?, layerIds?, name?, time? }`** : cible par `targetOf` (comp, calques, doublons, id inconnu : mêmes erreurs que
+  `scaleKeep`). `name` (texte non vide, sinon avertissement) remplace « Contrôle … » ; `time` (nombre, sinon avertissement ; défaut
+  `comp.time`) est seulement l'instant où le centre (et le Z d'un groupe 3D) est mesuré : entrée et sortie du null restent celles du
+  groupe. `report.null = { id, name }` (clé `null` écrite entre guillemets : mot réservé d'ES3), aussi sans calque (le rapport n'est plus
+  `null` dans ce cas). Avec `compId` / `layerIds`, rien ne dépend de la comp active ni de la sélection.
+- **`duplicateFormats { compId?, ratio? }`** : comp par `compId`, sinon l'active (sans comp active, `compId` suffit). Avant de créer
+  quoi que ce soit, chaque nom à créer est comparé aux **compositions** du projet (un métrage ou un dossier du même nom ne bloque pas) ;
+  un seul nom pris refuse tout l'appel (« <nom> existe déjà : rien n'est créé », erreur, aucun groupe d'annulation), y compris sans
+  `ratio`. Pas de garde « comp imbriquée » (la source n'est pas modifiée). `report.created = [{ id, name, ratio, width, height }]`
+  (`ratio` : l'identifiant du format, `'1:1'`).
+- **`variantName`** : un format à tirets (`16-9`, `4-5`, `1-1`, `9-16`) précédé du début, de `_`, d'un espace ou de `-` et suivi de la fin,
+  de `_` ou d'un espace est remplacé sur place (`NIRIO-BZ_01_D2_16-9` -> `NIRIO-BZ_01_D2_1-1`) ; `BZ_01-16` n'en contient pas. Sans
+  format à tirets : comportement d'avant (`Pub` / `Pub 16x9` -> `Pub 1x1`).
+- **`recenterLayers`** : un calque sans vidéo (`hasVideo === false`, son seul) est passé sans rien écrire et sans être listé dans
+  `rep.skipped` (ce n'est pas un échec). Vaut aussi pour `format` et `cropToLayers`, qui s'en servent.
+- **Test existant changé** (arbitrage du contrôleur, la spec veut qu'on ne remplace jamais une comp) : dans « API duplicateFormats : une
+  copie par autre format… », le second appel `{ ratio: '1:1' }` attendait la création d'un deuxième « Pub 1x1 » ; il attend maintenant le
+  refus. Le cas « un ratio seul crée une comp » est tenu par le nouveau test `{ compId, ratio }` (texte `1 composition créée : Rig 1x1 ·
+  Ctrl+Z pour annuler` compris).
+- **`allowExisting`** (arbitrage du contrôleur) : la garde « existe déjà » ne vaut que si `allowExisting !== true` (strictement : `'true'`, `1`
+  ne la lèvent pas). Le panneau (`tools/toolbox.js` : bouton Décliner, Alt + clic sur un format) passe `allowExisting: true` : ses
+  clics gardent leur comportement ; la garde vaut pour les appels de l'agent. L'argument n'est pas dans `mcp.GESTURES.toolbox`. `tests/toolbox-view.test.js` n'a pas changé (un test de plus vérifie l'argument passé à l'hôte).
+- `recenterLayers` et `format` : un test montre `format` sur une comp avec un calque son seul (calques vidéo recentrés comme avant,
+  `skipped` vide, le son intact).
+- Rien lancé dans After Effects. `mcp.GESTURES.toolbox` mis à jour (texte exact du plan), vérifié par `tests/mcp-protocol.test.js`.
+- Suite : 731 réussis, 0 échec.
+
+### 2026-12-07 : mode d'emploi, version 2.1.0, synthèse du lot « déclinaisons mesurées » (tâche 7)
+
+L'agent sait maintenant que ces outils existent, et la version monte. Version **2.1.0** (`tools.json`, Boîte à outils **1.2.0** ; le
+manifeste est régénéré par la suite, README et CLAUDE.md suivent).
+- **Ce que le lot a ajouté.** Outils MCP : `get_scenes`, `check_layout` (outil hôte `layout`, relayé par `mcp.jsx`), `capture_sheet`
+  (`js/mcp/sheet.js`) et l'option `margins` de `capture_frame`. Gestes de `toolbox` : `scaleKeep`, `moveKeep`. Gestes étendus : `nullFor`
+  (`compId`, `layerIds`, `name`, `time`, rend l'id du null) et `duplicateFormats` (`compId`, id des comps créées, nom en `_16-9` -> `_1-1`,
+  refus d'une comp qui existe déjà).
+- **Cette tâche.** `mcp.INSTRUCTIONS` : deux lignes (mesurer au lieu de juger à l'œil ; ne jamais poser la même valeur sur toutes les
+  keyframes, passer par `scaleKeep` / `moveKeep`) et la fin de la ligne des gestes (`scaleKeep`, `moveKeep` et `nullFor` acceptent `compId` et `layerIds`,
+  `duplicateFormats` accepte `compId` ; reprise dans la description de `simini_tool`, avant le catalogue ; la phrase du plan disait
+  « `duplicateFormats` … `layerIds` », ce qui était inexact : corrigée sur arbitrage du contrôleur). `claude.toolLabel` : un libellé pour chacun des trois nouveaux outils (le fil de l'onglet Claude
+  n'en avait pas : la remarque de la tâche 4 est réglée). README : table des outils MCP et gestes pour Claude ; CLAUDE.md : `layout.jsx`, `sheet.js`.
+- **`allowExisting` réservé au panneau.** Le runner `simini_tool` (`protocol.js`) retire `allowExisting` des arguments de `toolbox /
+  duplicateFormats` avant d'appeler l'hôte : l'agent ne peut pas lever la garde « existe déjà ». Les autres gestes gardent tous leurs
+  arguments (une clé `allowExisting` d'un autre geste passe telle quelle). Les boutons du panneau ne passent pas par le runner : inchangés.
+- **Limites connues.** Les calques 3D et le contenu des précompositions ne sont pas mesurés (ils sont listés dans `unmeasured`, jamais en
+  erreur). Les lettres animées en opacité par un animateur de texte ne sont pas vues : seule l'opacité du calque compte. Tout a été prouvé
+  sur le faux After, dont le comportement est une hypothèse sur plusieurs points (ci-dessous).
+- **À prouver dans After Effects** (tâche 10 ; rien n'y a été lancé) :
+  - `guideLayer` et `hasVideo` sur de vrais calques (calque repère, son seul, nul, texte, forme) : le faux After en suppose les valeurs.
+  - `sourceRectAtTime` qui lève (calque sans boîte, texte vide) : le code l'attrape-t-il comme le faux After ?
+  - Coût de 2000 échantillons de `get_scenes` sur une vraie comp chargée, face au délai de 60 s du MCP (`timeoutSeconds`).
+  - `ADBE Position_0` / `ADBE Position_1` sur des calques dont la position n'est pas séparée : l'accès lève-t-il, comme on le suppose ?
+  - Rendu réel de la planche de `capture_sheet` par le canevas du panneau (étiquettes, marges, JPEG au-delà de 3,5 Mo) : jsdom n'en a pas.
+  - Écriture du lissage de `scaleKeep` sur une keyframe mixte (un côté linéaire ou en maintien) : le côté non Bézier reste-t-il inchangé ?
+  - `comp.duplicate()` dans `duplicateFormats` : nom, dossier du Projet et sélection de la copie.
+
+### 2026-12-07 : vague de corrections après la relecture d'ensemble
+
+La relecture du lot (`.superpowers/sdd/lot1/final-review.md`, arbitrée par `final-fix-brief.md`) a trouvé un manque grave
+(un calque disparu de la déclinaison n'était pas signalé) et onze points importants. Tous corrigés sur le faux After, tests d'abord ;
+détail point par point et preuves RED → GREEN : `.superpowers/sdd/lot1/final-fix-report.md`.
+- **Nouveaux codes de `check_layout`** (des avertissements : Simon peut retirer ou éteindre un élément exprès) :
+  `layer-missing` (global : un calque de contenu ou un nul de la source sans jumeau dans la cible) et `layer-hidden` (par instant :
+  visible dans la source, et son jumeau éteint, à l'opacité 0, à l'échelle 0 ou hors de sa durée dans la cible).
+- **Jumeaux** : seconde passe qui marie, dans l'ordre de la pile, les calques de même nom restés seuls quel que soit leur
+  `inPoint` ; `timing-moved` dit le décalage, `layer-added` ne ment plus.
+- **Repos prouvés** (`get_scenes`) : deux échantillons égaux et au moins 0,3 s entre eux ; au-delà d'un pas de 0,15 s aucun repos
+  n'est prouvé (`unproven: true` sur le moment). La signature d'un calque 3D prend toute sa transformation, et celle de la caméra
+  active entre dans le moment quand un calque 3D se voit. Dans `check`, un instant pris au milieu d'un moment qui bouge porte
+  `moving: true` ; `capped` / `partial` de `scenes` sont relayés.
+- **Coût et budget** : ce qui ne dépend pas du temps est lu une fois par calque et par appel. Argument `budgetSeconds` (40 par
+  défaut, de 5 à 300, temps réel) pour `scenes` et `check` : au-delà, `scenes` s'arrête (`capped`, `partial`, `until` = dernier
+  instant analysé) et `check` met les instants restants dans `notChecked` (`partial`). L'horloge est `api._core.now` (remplaçable
+  dans les tests).
+- **Réponse de `check`** : `totals`, `unmeasured`, `approximate`, `partial` avant `global` et `instants` ; `infos: false` retire les
+  informations ; ligne `ratio` courte. `unmeasured` liste aussi un calque visible sans boîte à un instant (`why: 'sans boîte'`,
+  `time`) ; une entrée qui a un jumeau porte `scale: { source, target }` (son échelle dans les deux comps au premier instant
+  contrôlé), pour juger un dispositif 3D ou une précomposition. Nouvelle liste `approximate: [{ id, name, why }]` : calques mesurés par leur boîte entière alors qu'une partie peut être
+  cachée (`cache par approche`, `animation de texte : lettres cachées non vues`). `times` hors de la comp et `margin` au-dessus de
+  0,5 sont refusés par une erreur claire.
+- **Fausses alertes** : `background-detached` ne prend plus pour bandeau un fond de plus de 4 fois l'aire du texte (`BG_MAX_TEXT_AREA`) ;
+  `text-out-of-frame` avec une source n'est plus levé quand le jumeau source sort aussi de son cadre, des mêmes côtés.
+- **Empreinte** (`source-changed`) : durée et taille de la comp, Orientation et Rotation X / Y.
+- **`moveKeep`** : la boîte d'un bloc ne compte que les calques allumés et dans leur durée à `time` ; les calques 3D n'y comptent pas
+  (`report.unmeasured`) ; le compte rendu porte `time` et `box`. `edges` avec `compId` sans `time` : avertissement du lanceur MCP,
+  rien envoyé à After.
+- **`scaleKeep` / `moveKeep`** : une interpolation changée par l'écriture est dite (`layers[].changed: [{ key, was, now }]`, statut
+  d'avertissement), pas réparée ; une exception au milieu d'un calque le met dans `partial` (« écriture partielle : annule avec
+  Ctrl+Z »). `compId` / `layerIds` donnés en texte valent leurs nombres.
+- **Textes pour l'agent** (`protocol.js`) : `check_layout` dit ce qu'est une erreur (à corriger avant de montrer) et un avertissement
+  (à dire, peut être voulu), ses angles morts et les nouveaux champs ; `get_scenes` dit `moving` / `unproven` et ce qu'il ne voit
+  pas ; `nullFor` / `moveKeep` demandent un instant de repos ; `capture_sheet` dit que `saveTo` écrit un fichier et l'attente de
+  30 s du fichier ; une réponse tronquée de ces deux outils dit de réduire `from` / `to`, de passer `times` ou `infos: false`.
+  `budgetSeconds` (entier, 5 à 300) est dans le schéma de `get_scenes` et de `check_layout`, `infos` (booléen) dans celui de
+  `check_layout`.
+- **Planche** : source et cible du même format sont étiquetées « source » / « cible ».
+- **Faux After** : Orientation, Rotation X / Y (calques 3D), zoom de caméra, `trackMatteType`, animateurs de texte ; chaque ajout a
+  son test dans `tests/fake-ae.test.js`.
+- **Deux assertions existantes changées** (seules permises) : `layout scenes : un calque dont sourceRectAtTime lève une erreur est
+  sauté, sans exception` (`unmeasured` porte maintenant le calque « sans boîte ») et `layout check : un calque visible dans Src et
+  entièrement hors du cadre de Dst (y = 1260) : layer-lost ; un texte a aussi son hors cadre` (le texte garé hors cadre dans les deux
+  comps n'est plus en erreur).
+- **À prouver dans After Effects** (rien n'y a été lancé) : `trackMatteType`, `ADBE Camera Zoom` et `ADBE Text Animators` lus
+  comme le faux After les suppose ; temps réel d'un `check` sur une vraie comp de 60 s face au budget de 40 s et au délai MCP de
+  60 s ; une caméra animée et un calque 3D qui tourne empêchent bien le repos ; l'interpolation relue après `setValueAtKey` (le
+  cas `changed`) se produit-elle vraiment ; `layer-hidden` sur un calque à l'œil fermé dans une vraie déclinaison.
+- Suite : 766 réussis, 0 échec.
+- **Petite correction après la re-revue** : `text-out-of-frame` avec une source ne se tait plus qu'à une condition : sur chaque côté où
+  le texte sort, la part de sa boîte hors du cadre ne dépasse pas celle du jumeau source de plus de 0,10 (`OUT_SAME_SLACK`). Un texte
+  coupé aux trois quarts n'est plus excusé par un jumeau qui dépasse de 3 px. Une propriété de transformation illisible ne rend plus
+  tout le calque « figé » (elle vaut `?` pour elle seule). `get_scenes` ne conseille plus `times` ni `infos: false` quand sa réponse
+  est tronquée (`réduis from / to, ou élargis step`). Le `budgetSeconds` envoyé à l'hôte tient sous l'attente : limite = attente
+  effective − 5 s (au moins 5) ; un budget demandé au-dessus est ramené à la limite, sinon relayé tel quel ; sans budget demandé, rien
+  n'est ajouté sauf si le défaut de l'hôte (40) dépasse la limite (attente de 20 s : 15). Suite : 769 réussis, 0 échec.
+
+### 2026-12-07 : calibrage sur la preuve dans After
+
+Premier passage de `check_layout` dans le vrai After Effects, sur un vrai film : une déclinaison 1-1 faite à la main par Simon,
+comparée à son 16-9 (zéro erreur attendue). Résultat : 29 « erreurs », toutes fausses sauf peut-être une, et 65 avertissements
+répétés. Détail point par point : `.superpowers/sdd/lot1/proof-fix-report.md`. Principe retenu : **une erreur doit être sûre** ; dans
+le doute, un avertissement, et la planche d'images et le relecteur font le reste.
+- **Ce que la preuve a montré.** Un fond (précomposition) avec une expression de zoom continu et la queue d'une expression élastique
+  sur un bandeau faisaient sortir 37 instants sur 52 en `moving`, pris en pleine transition alors que les textes étaient immobiles.
+  Un texte garé entièrement hors du cadre après sa sortie était signalé `text-out-of-frame` à chaque repos suivant. Deux bandeaux à
+  masque (boîte de 21 × 289 px) sortaient `layer-lost`. Une forme en biais était prise pour un fond plein (`cover-lost`) alors qu'un
+  solide 1920 × 1080 couvrait tout le cadre ; ce solide sortait `element-cut`. Des bandeaux parentés à leur mot, et un zoom lent
+  retiré (échelle 24,1 → 38,7 posée à 22), sortaient `keys-flattened`. Sur une mauvaise déclinaison, les vrais défauts sortent bien.
+- **Repos (`get_scenes`)** : un moment avec texte se repose sur ses textes visibles : 0,3 s prouvées où chacun garde ses quatre bords à
+  2 px et son opacité à 2 points de leur valeur au premier échantillon de la plage (`REST_BOX_SLACK`, `REST_OPACITY_SLACK` ; une dérive
+  qui s'accumule finit par couper). Fond, 3D, précompositions, caméra peuvent bouger : `instants.ambient` (même longueur que `rest`)
+  le dit pour chaque repos. Un moment sans texte visible garde la règle d'avant (tout ce qui se voit). `moving: true` = aucun repos de
+  texte ; `moving: false` reste écrit sinon.
+- **`check_layout`** : à un instant `moving`, les erreurs de l'instant sortent en avertissements (« (mesuré en mouvement) ») ; un texte
+  entièrement hors du cadre n'a plus de ligne de texte (`layer-lost` dit la perte) ; `layer-lost` d'un calque dont le jumeau source a
+  un masque, un cache par approche ou sert de cache : avertissement ; `approximate` gagne le motif `masque` ; `cover-lost` ne sort
+  que si le cadre cible n'est plus couvert (grille de 16 × 16 points, `COVER_GRID` ; la phrase donne la part non couverte) ;
+  `element-cut` se tait sur un calque qui contient encore tout le cadre ; `keys-flattened` en avertissement si le parent a changé, ou
+  pour l'échelle et l'opacité si la plus petite clé dépasse la moitié de la plus grande (`FLAT_DRIFT_RATIO = 0.5`). Nouveau `digest`
+  juste après `totals` : une ligne par (niveau, code, calque), erreurs d'abord, `count`, `from`, `to`, `text` ; 200 lignes au plus
+  (`digestTruncated`).
+- **Constantes** : 2 px, 2 points, 16 × 16 et 0,5 viennent d'**un seul film** (textes immobiles au centième, queue élastique de 2 px
+  en 0,6 s, zoom 24,1 → 38,7) : à reprendre au prochain film mesuré.
+- **Tests existants changés** (nommés dans le rapport) : les deux tests 3D / caméra de `get_scenes` passent sur un moment sans texte
+  visible (arbitrage) ; trois assertions de texte entièrement hors cadre (P3) ; le test des deux `FOND_TXT` éteint `FOND` (P5).
+- **Arbitrages** : dans le test « un repos demande deux échantillons égaux et 0,3 s prouvées (0,24 s…) », seule l'entrée change
+  (le texte file à 100 px/s au lieu de 40 : à 40, la marge de 2 px étirait la pause à 0,32 s) ; `moving: false` reste écrit sur un
+  repos. Faux After : `isTrackMatte` et `hasTrackMatte` (faux par défaut), testés ; dans le code, leur lecture est dans un `try`.
+- Rien lancé dans After Effects. Suite : 787 réussis, 0 échec.
+- **`nullFor { time }` avec un parent commun animé (prouvé dans After le 2026-12-07)** : le null était posé au centre mesuré à `time`,
+  puis `nul.parent = common` le gardait en place à l'image de la **tête de lecture**, pas à `time` ; sur « 125 » + « FOND_TXT »
+  (parent « CARRE_BLEU » animé), `scaleKeep 0.8` sur le null rétrécissait autour d'un point à ~1 490 px du centre. Corrigé : si `time`
+  diffère de `comp.time`, la tête de lecture y passe avant la position du null et les parents (celui du null, puis ceux des calques),
+  et revient après, même si une écriture lève (`try / finally` dans le groupe d'annulation) ; sans `time` ou avec `time = comp.time`,
+  `comp.time` n'est jamais écrit. `moveKeep` tombe juste à `time` (vérifié dans After). Faux After : espion facultatif
+  `comp.onSetParent(calque, parent)` pour lire `comp.time` à chaque pose de parent. À revérifier dans After.
+  **Reste trouvé par la preuve** : After arrondit `comp.time` à l'image (`time: 21.5` devient 21.52 à 25 i/s), alors que le centre était
+  mesuré à 21.5 : null décalé de 19 et 27 px si le bloc bouge. Corrigé : on amène la tête de lecture à `time`, on **relit**
+  `comp.time` (l'instant que montre After), puis on mesure boîtes, centre et z à cet instant ; la tête revient même si la mesure
+  lève. `report.time` rend l'instant réellement utilisé (sans `time` : `comp.time`). 5 tests ajoutés en tout (faux After qui arrondit
+  la tête à l'image, posé dans le test). Suite : 792 réussis, 0 échec.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.

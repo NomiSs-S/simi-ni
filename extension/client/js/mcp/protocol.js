@@ -14,7 +14,8 @@
  *   gestures : gestes qui passent par le panneau, tool -> action -> async (args, ctx) -> données ({ status, … }) ;
  *     défaut SIMINI.mcp.PANEL_GESTURES (js/mcp/gestures.js). Seuls les outils de mcp.PANEL_TOOLS y passent ;
  *     les autres gestes appellent la fonction de l'hôte du même nom.
- *   env : ce que le panneau prête à ces gestes (fs de Node, settings du panneau) ; ctx = env + { call, timeoutMs }
+ *   env : ce que le panneau prête à ces gestes (fs de Node, settings du panneau) ; ctx = env + { call, timeoutMs }.
+ *     capture_sheet (js/mcp/sheet.js) y lit aussi path (de Node) et doc (le document, pour son canevas)
  */
 (function (global) {
     'use strict';
@@ -33,7 +34,9 @@
         '- Agis avec run_extendscript : du code ExtendScript exécuté d\'un bloc dans After Effects, dans un seul groupe d\'annulation « Claude : <undoName> » (Ctrl+Z ou Cmd+Z l\'annule d\'un coup). Un appel par étape logique, avec un undoName parlant.',
         '- ExtendScript = JavaScript ES3 : var seulement (ni let ni const), pas de fonctions fléchées ni de gabarits `…`, pas de forEach / map / filter / indexOf sur les tableaux, pas de JSON, pas de trim. Calques et éléments du projet sont numérotés à partir de 1. Les matchNames (« ADBE Position ») marchent quelle que soit la langue d\'After Effects, les noms affichés non.',
         '- Vérifie : relis avec get_comp ou get_properties, et regarde l\'image avec capture_frame quand le rendu compte.',
-        '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection.',
+        '- Mesure au lieu de juger à l\'œil : get_scenes donne les scènes d\'une comp et leurs instants (entrée, repos, sortie) ; check_layout contrôle une comp, ou une déclinaison face à sa source (texte hors cadre ou hors marge, calque perdu, fond détaché, keyframes aplaties) ; capture_sheet montre plusieurs instants en une planche, marges dessinées, la source en face. Regarde tous les instants d\'une scène, pas un seul.',
+        '- Ne pose jamais la même valeur sur toutes les keyframes d\'une propriété animée, et n\'arrondis pas une valeur lue : pour réduire ou déplacer un calque animé, simini_tool toolbox / scaleKeep et toolbox / moveKeep gardent l\'animation.',
+        '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId.',
         '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log().',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
         '- SVG : After Effects 2026 peut planter (moteur SVG, polices) en dessinant un SVG importé qui contient du texte. N\'importe que des SVG sans texte (texte retiré ou vectorisé) et recrée les textes en calques texte. Essaie d\'abord un seul fichier.',
@@ -47,6 +50,18 @@
 
     mcp.SYNTAX_HINT = 'Rappel : ExtendScript est en ES3 (var seulement, pas de =>, de gabarits `…`, de let / const, ni de forEach, map, filter, indexOf, JSON, trim).';
 
+    /**
+     * Causes fréquentes d'erreurs d'After au message obscur, rappelées au moment de l'échec.
+     * Vu dans KIABI_84 (08/12/2026) : cinq « diviser par zéro » sur de simples lectures, et une voix off
+     * renommée et tronquée parce que comp.layer(1) n'était pas la copie attendue.
+     */
+    mcp.ERROR_HINTS = [
+        { test: /diviser par z[ée]ro|divide by zero|bad numeric result/i,
+          hint: 'Cause fréquente : un tableau (position, échelle, couleur, valueAtTime…) collé à du texte par « + ». Écris tableau.toString(). La ligne indiquée par After peut être plus loin que l\'instruction fautive.' },
+        { test: /masqu[ée]e|is hidden/i,
+          hint: 'Cause fréquente : ce n\'est pas le calque que tu crois (un calque son n\'a pas d\'opacité). Après copyToComp ou layers.add, ne prends pas comp.layer(1) : copyToComp pose la copie au-dessus du calque sélectionné. Retrouve le calque par son nom ou son id, et relis ce que l\'appel a déjà changé.' }
+    ];
+
     /** Gestes Simi-ni joignables par simini_tool : outil -> action -> arguments et effet. */
     mcp.GESTURES = {
         quicktools: {
@@ -59,15 +74,17 @@
         },
         toolbox: {
             sequence: '{ target: "layers" | "keys", mode: "cascade" | "reverse" | "random", gap: écart en images, group: par paquets de } décale dans le temps les calques ou keyframes sélectionnés',
-            nullFor: '{} null au centre des calques sélectionnés, relié à eux',
+            nullFor: '{ compId?, layerIds?, name?, time? } null au centre des calques (sélectionnés, ou layerIds), relié à eux, sur leur durée ; rend son id. time : instant de la mesure (tête de lecture par défaut) : donne un instant de repos',
             background: '{ color: "#RRGGBB" } calque de forme « Fond » tout en bas, qui suit la taille de la comp',
             format: '{ ratio: "16:9" | "4:5" | "1:1" | "9:16" } change le format de la comp, contenu recentré',
-            duplicateFormats: '{ ratio? } déclinaisons de la comp dans d\'autres formats (toutes sans ratio)',
+            duplicateFormats: '{ compId?, ratio? } déclinaisons de la comp (active, ou compId) dans d\'autres formats (toutes sans ratio), contenu recentré ; un nom en « _16-9 » donne « _1-1 » ; rend l\'id de chaque comp créée ; ne remplace jamais une comp existante',
             workArea: '{ mode: "selection" | "trim" } zone de travail sur les calques sélectionnés, ou rogner la comp à sa zone de travail',
             cropToLayers: '{} recadre la comp sur la boîte visible des calques sélectionnés',
             bakeExpressions: '{} convertit en keyframes les expressions actives (propriétés sélectionnées, sinon calques sélectionnés)',
             revealSource: '{} sélectionne la source des calques sélectionnés dans le panneau Projet',
             convertPsdText: '{} convertit en texte modifiable les calques texte d\'un Photoshop importé',
+            scaleKeep: '{ compId?, layerIds?, factor } multiplie l\'échelle et chacune de ses keyframes par factor : l\'animation garde sa forme (0 → 100 devient 0 → 75). Chaque calque autour de son point d\'ancrage ; pour un bloc, un null porteur (nullFor) puis scaleKeep sur le null. Sans compId / layerIds : comp active et sélection',
+            moveKeep: '{ compId?, layerIds?, dx, dy } ou { edges: { left | right | centerX, top | bottom | centerY: pixels de la comp }, time? } déplace les calques, keyframes comprises, en bloc (asBlock: false : un par un). edges pose un bord de leur boîte visible à l\'endroit donné ; la boîte d\'un null est celle de ses enfants ; seuls comptent les calques allumés à time, la 3D ne compte pas. time : instant de la mesure (tête de lecture par défaut) : donne un instant de repos ; edges avec compId : time obligatoire',
         },
         animations: {
             apply: '{ recipe: "fade" | "grow" | "bounce" | "bounceUp" | "bounceDown" | "bounceTight" | "bounceSpin" | "popElastic" | "popSoft", direction: "in" | "out", frames?: durée en images } pose une animation d\'entrée ou de sortie sur les calques sélectionnés (fade à bounceSpin : calques de texte, lettre par lettre ; popElastic et popSoft : tout calque, sur l\'échelle). Un marqueur de calque donne la fin de l\'entrée ou le début de la sortie ; les options sont dans l\'effet « Simi-ni In · … » du calque',
@@ -175,14 +192,80 @@
                     compId: COMP_ID,
                     time: TIME,
                     maxSize: { type: 'integer', minimum: 256, maximum: 2048, description: 'grand côté maximal en pixels (' + mcp.CAPTURE_SIZE + ' par défaut)' },
+                    margins: { type: 'boolean', description: 'trace les marges de sécurité sur l\'image : actions à 5 % en cyan, titres à 10 % en jaune, sur chaque côté (faux par défaut)' },
                 },
             },
             annotations: READ_ONLY,
         },
         {
+            name: 'capture_sheet',
+            title: 'Voir une planche d\'images',
+            description: 'Planche contact : plusieurs instants d\'une composition en une seule image, pour voir le mouvement et comparer des formats. Chaque vue porte une étiquette « format · instant » (ex. « 16-9 · 7,56 s » ; « source » / « cible » si les deux comps ont le même format) et, par défaut, les marges de sécurité : actions à 5 % en cyan, titres à 10 % en jaune (margins: false les retire). Instants : times (au plus 24), sinon count instants (6 par défaut, de 2 à 24) répartis de from à to, bornes comprises (par défaut la zone de travail de la comp). Avec sourceCompId (la comp d\'origine), chaque instant donne une ligne [source, cible], les mêmes instants dans les deux comps, 3 lignes par image ; sans, 3 colonnes et 2 lignes par image. Plus d\'instants que la place : plusieurs images. Réponse : un texte JSON { comp, source, images: [{ index, views: [{ role, time, frame }] }], saved } puis une image par planche. saveTo : un nom simple en .png ou .jpg, écrit dans le dossier 00_DOCUMENTS/IA/captures du projet enregistré (une planche : nom.png ; plusieurs : nom-1.png, nom-2.png…) ; un fichier existant n\'est jamais remplacé (nom-2.png…), et rien n\'est écrit ni rendu si le nom ou le dossier est refusé. Ne change pas le projet ; seul saveTo écrit un fichier. After Effects doit autoriser les scripts à écrire des fichiers (Préférences › Scripts et expressions).',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    compId: COMP_ID,
+                    sourceCompId: { type: 'integer', description: 'id de la composition d\'origine : les mêmes instants sont rendus dans les deux comps, côte à côte' },
+                    times: { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 1, maxItems: 24, description: 'instants en secondes (au plus 24, triés, sans doublon) ; au lieu de count / from / to' },
+                    from: { type: 'number', minimum: 0, description: 'premier instant en secondes (début de la zone de travail par défaut)' },
+                    to: { type: 'number', minimum: 0, description: 'dernier instant en secondes (dernière image de la zone de travail par défaut)' },
+                    count: { type: 'integer', minimum: 2, maximum: 24, description: 'nombre d\'instants répartis de from à to (6 par défaut)' },
+                    margins: { type: 'boolean', description: 'trace les marges de sécurité (actions 5 % cyan, titres 10 % jaune) ; vrai par défaut' },
+                    maxSize: { type: 'integer', minimum: 256, maximum: 2048, description: 'grand côté maximal de chaque image en pixels (' + mcp.CAPTURE_SIZE + ' par défaut)' },
+                    saveTo: { type: 'string', description: 'nom de fichier à écrire dans 00_DOCUMENTS/IA/captures du projet (lettres, chiffres, point, tiret, tiret bas ; .png ou .jpg), sans dossier' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de chaque appel à After Effects (60 par défaut) ; le fichier de chaque image est attendu 30 s au plus' },
+                },
+            },
+            annotations: READ_ONLY,
+        },
+        {
+            name: 'get_scenes',
+            title: 'Scènes d\'une composition',
+            description: 'Découpe une composition en scènes (suite de moments où les mêmes textes sont visibles) et donne, pour chaque moment, les instants où regarder : entrée, repos (au moins 0,3 s prouvées où les textes visibles ne bougent pas, à 2 px et 2 points d\'opacité près ; ambient: true sur un repos où autre chose bouge : fond, 3D, caméra ; moment sans texte : rien ne bouge) et sortie. moving: true : aucun repos de texte, rest ne tient que le milieu du moment, pas un vrai repos ; unproven: true : pas au-delà de 0,15 s, aucun repos prouvé. Ne voit pas le mouvement dans une précomposition. Les textes de chaque scène, et unmeasured : les calques non mesurés (3D, précomposition, sans boîte à un instant). budgetSeconds (40 par défaut, de 5 à 300, sous timeoutSeconds) : au-delà, arrêt avec capped, partial et until (dernier instant analysé). Lecture seule, indépendante de la tête de lecture. Sert à vérifier une déclinaison de format en mesurant : choisis les instants ici, puis lis ou capture-les.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    compId: COMP_ID,
+                    from: { type: 'number', minimum: 0, description: 'début de l\'analyse en secondes (0 par défaut)' },
+                    to: { type: 'number', minimum: 0, description: 'fin de l\'analyse en secondes (la durée de la comp par défaut)' },
+                    step: { type: 'number', minimum: 0.0001, description: 'pas d\'échantillonnage en secondes (2 images par défaut ; élargi au-delà de 2000 échantillons, capped: true)' },
+                    budgetSeconds: { type: 'integer', minimum: 5, maximum: 300, description: 'temps réel accordé au découpage en secondes (40 par défaut), sous timeoutSeconds ; au-delà : réponse partielle' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la réponse (60 par défaut)' },
+                },
+            },
+            annotations: READ_ONLY,
+            host: 'scenes',
+            tooLong: 'réduis from / to, ou élargis step',
+        },
+        {
+            name: 'check_layout',
+            title: 'Contrôle de mise en page',
+            description: 'Contrôle une composition par des mesures, instant par instant (les instants de repos de get_scenes sur [from, to], ou exactement times : passer ceux de get_scenes évite de remesurer). Une erreur est à corriger avant de montrer ; un avertissement est à regarder et à dire, il peut être voulu (Simon réduit fort et laisse parfois un élément coupé) : ne le « corrige » pas sans raison. Lis d\'abord digest (juste après totals) : une ligne par code et calque, level, count (nombre d\'instants, 0 pour une ligne globale), from / to, text ; au plus 200 lignes (digestTruncated). Erreurs : text-out-of-frame (texte coupé par le cadre de plus de 1 px), text-out-of-margin (texte dans la marge de sécurité : margin × largeur et × hauteur, tolérance en px) ; un texte entièrement dehors n\'a ni l\'un ni l\'autre. Avec sourceCompId (la comp d\'origine, ex. le 16:9 d\'un 1:1), compare les deux comps, calques mariés par leur nom : layer-lost (visible dans la source, entièrement hors du cadre ici ; avertissement si la source a un masque ou un cache), background-detached (un bandeau ne tient plus son texte), cover-lost (le cadre n\'est plus couvert : la phrase donne la part sans aucun calque), keys-flattened (position, échelle, rotation ou opacité animées dans la source, plus ici ; avertissement si le parent a changé ou si ce n\'était qu\'un mouvement lent), la phrase dit pourquoi une ligne est en avertissement ; source-changed (la source a été retouchée depuis le premier contrôle ; resetSource: true la reprend comme référence). Avertissements par instant (avec la source) : text-small (texte sous textMinRatio de sa hauteur d\'origine), edge-lost (bords alignés dans la source, écartés ici), hierarchy-inverted (un texte plus grand que l\'autre dans la source, plus petit ici), text-covered (un calque au-dessus couvre plus le texte), element-cut (un calque entier dans la source, coupé par le cadre ici), layer-hidden (visible dans la source, éteint, opacité 0, échelle 0 ou hors de sa durée ici). Avertissement global : layer-missing (calque de la source sans jumeau ici). Informations globales : timing-moved (entrée, sortie ou clés décalées), layer-added (calque ou nul sans jumeau), ratio (hauteur ici / hauteur dans la source, par calque). Chaque ligne donne le code, le calque, une phrase avec les chiffres et px. Réponse : totals, digest, unmeasured (3D, précomposition, sans boîte : non mesurés, jamais en erreur ; avec un jumeau, scale { source, target } : son échelle dans les deux comps, pour juger un dispositif 3D ou une précomposition), approximate (mesurés entiers alors qu\'une part peut être cachée : cache par approche, animation de texte), partial, puis global (toute la comp) et instants, chacun avec errors / warnings / infos ; moving: true sur un instant pris au milieu d\'un moment où les textes bougent : ses erreurs y sortent en avertissements (mesuré en mouvement). infos: false retire les informations. budgetSeconds (40 par défaut, de 5 à 300, sous timeoutSeconds) : au-delà, les instants restants vont dans notChecked. Angles morts : contenu des précompositions, 3D, caches, effets, lettres cachées par une animation de texte. Lecture seule, indépendante de la tête de lecture.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    compId: COMP_ID,
+                    sourceCompId: { type: 'integer', description: 'id de la composition d\'origine, pour comparer (sans elle : seuls les contrôles de texte)' },
+                    from: { type: 'number', minimum: 0, description: 'début des instants de repos en secondes (0 par défaut)' },
+                    to: { type: 'number', minimum: 0, description: 'fin des instants de repos en secondes (la durée de la comp par défaut)' },
+                    times: { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 1, maxItems: 400, description: 'instants à contrôler en secondes (au lieu des instants de repos)' },
+                    margin: { type: 'number', minimum: 0, maximum: 0.5, description: 'marge de sécurité, une part de la largeur et de la hauteur : 0.05 pour 5 % (par défaut)' },
+                    tolerance: { type: 'number', minimum: 0, description: 'pixels tolérés au-delà de la marge (4 par défaut)' },
+                    textMinRatio: { type: 'number', minimum: 0, maximum: 1, description: 'text-small : part minimale de la hauteur du texte dans la source que le texte doit garder (0.6 par défaut)' },
+                    resetSource: { type: 'boolean', description: 'reprend la source actuelle comme référence de source-changed' },
+                    infos: { type: 'boolean', description: 'informations (timing-moved, layer-added, ratio) ; vrai par défaut, faux pour une réponse plus courte' },
+                    budgetSeconds: { type: 'integer', minimum: 5, maximum: 300, description: 'temps réel accordé au contrôle en secondes (40 par défaut), sous timeoutSeconds ; au-delà : réponse partielle' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la réponse (60 par défaut)' },
+                },
+            },
+            annotations: READ_ONLY,
+            host: 'layout',
+            tooLong: 'réduis from / to, passe times, ou infos: false',
+        },
+        {
             name: 'simini_tool',
             title: 'Geste Simi-ni',
-            description: 'Joue un geste des outils Simi-ni sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation). Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
+            description: 'Joue un geste des outils Simi-ni sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation) ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId. Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -224,11 +307,11 @@
     }
 
     /** Résultat texte : données en JSON, tronquées au-delà de MAX_TEXT. */
-    function textResult(data, isError) {
+    function textResult(data, isError, tooLong) {
         let text = typeof data === 'string' ? data : JSON.stringify(data === undefined ? null : data);
         if (text.length > mcp.MAX_TEXT) {
             text = text.slice(0, mcp.MAX_TEXT) + '\n… (réponse tronquée : ' + (text.length - mcp.MAX_TEXT) +
-                ' caractères de plus ; affine la demande : limit, depth, path, compId)';
+                ' caractères de plus ; ' + (tooLong || 'affine la demande : limit, depth, path, compId') + ')';
         }
         const r = { content: [{ type: 'text', text }] };
         if (isError) r.isError = true;
@@ -248,6 +331,7 @@
     function runFailure(r) {
         const parts = ['Erreur : ' + r.error + (r.line ? ' (ligne ' + r.line + ')' : '')];
         if (r.syntax) parts.push(mcp.SYNTAX_HINT);
+        for (const h of mcp.ERROR_HINTS) if (h.test.test(String(r.error))) parts.push(h.hint);
         if (r.undo) parts.push('Ce qui a été fait avant l\'erreur reste en place, dans le groupe « ' + r.undo + ' » : l\'utilisateur peut l\'annuler par Ctrl+Z (Cmd+Z), ou corrige-le par un autre appel.');
         if (r.logs && r.logs.length) parts.push('Journal :\n' + r.logs.join('\n'));
         return textResult(parts.join('\n'), true);
@@ -259,6 +343,9 @@
             case 'get_comp': return 'lit une composition';
             case 'get_properties': return 'lit les propriétés d\'un calque';
             case 'capture_frame': return 'regarde une frame';
+            case 'capture_sheet': return 'regarde une planche d\'images';
+            case 'get_scenes': return 'liste les scènes';
+            case 'check_layout': return 'contrôle une composition';
             case 'simini_tool': return 'geste ' + String(args.tool) + ' / ' + String(args.action);
             case 'run_extendscript': return String(args.undoName || '').trim() || 'exécute un script';
             case 'ask_user': return 'pose une question';
@@ -281,6 +368,18 @@
         }
 
         const timeoutOf = (args) => clampInt(args.timeoutSeconds, 5, 600, mcp.DEFAULT_TIMEOUT) * 1000;
+
+        // get_scenes et check_layout : l'hôte s'arrête de lui-même avant la fin de l'attente (5 s de marge, au moins 5 s de budget).
+        // Un budget demandé au-dessus est ramené là ; sans budget demandé, on n'ajoute rien sauf si le défaut de l'hôte (40) dépasse.
+        const HOST_BUDGET_DEFAULT = 40;
+        function hostArgs(def, args) {
+            if (def.name !== 'get_scenes' && def.name !== 'check_layout') return args;
+            const limit = Math.max(5, timeoutOf(args) / 1000 - 5);
+            const asked = args.budgetSeconds;
+            const given = asked !== undefined && asked !== null && Number.isFinite(Number(asked));
+            if (given ? Number(asked) <= limit : HOST_BUDGET_DEFAULT <= limit) return args;
+            return Object.assign({}, args, { budgetSeconds: limit });
+        }
 
         const runners = {
             /** Hors file d'attente : une question en attente ne bloque pas After Effects. */
@@ -305,18 +404,102 @@
             },
             async capture_frame(args) {
                 if (typeof capture !== 'function') return errorResult('capture indisponible dans ce service');
-                const r = await capture({
+                const wanted = {
                     compId: args.compId, time: args.time,
                     maxSize: clampInt(args.maxSize, 256, 2048, mcp.CAPTURE_SIZE),
-                });
+                };
+                if (args.margins === true) wanted.margins = true;   // absent ou faux : la demande reste celle d'avant
+                const r = await capture(wanted);
                 return { content: [{ type: 'text', text: JSON.stringify(r.info) }, { type: 'image', data: r.data, mimeType: r.mimeType }] };
+            },
+            /** Planche d'images : plusieurs instants (et la comp source à côté). Valide saveTo et trouve le dossier AVANT
+             *  de rendre quoi que ce soit ; une frame à la fois (le cœur hôte efface la précédente) ; rien n'est écrit
+             *  ni renvoyé si une frame échoue. Le panneau prête fs, path et le document (env). */
+            async capture_sheet(args) {
+                const E = env || {};
+                if (!E.fs || !E.path || !E.doc) return errorResult('planche indisponible dans ce service (fs, path ou document non prêtés)');
+                const timeoutMs = timeoutOf(args);
+
+                let save = null;
+                if (args.saveTo !== undefined && args.saveTo !== null) {
+                    const name = mcp.saveName(args.saveTo);
+                    if (!name) {
+                        return errorResult('saveTo refusé : « ' + String(args.saveTo) + ' » n\'est pas un nom de fichier simple. Donne un nom comme scene-08.png : lettres, chiffres, point, tiret ou tiret bas, fini par .png ou .jpg, sans dossier.');
+                    }
+                    const ctx = await call('mcp', 'context', {}, { timeoutMs });
+                    const projectPath = ctx && ctx.project && ctx.project.path;
+                    if (!projectPath) return errorResult('saveTo : le projet n\'est pas enregistré, donc le dossier des captures est inconnu. Enregistre le projet, ou retire saveTo.');
+                    const dir = mcp.capturesDir(E.path, E.fs, projectPath);
+                    if (!dir) return errorResult('saveTo : dossier 00_DOCUMENTS/IA/captures introuvable (cherché depuis ' + E.path.dirname(projectPath) + ', trois niveaux au-dessus au plus). Retire saveTo, ou crée 00_DOCUMENTS/IA.');
+                    save = { dir, base: name.slice(0, -4), jpeg: name.endsWith('.jpg') };
+                }
+
+                const compInfo = async (compId) => {
+                    const c = await call('mcp', 'comp', { compId, limit: 1 }, { timeoutMs });
+                    if (!c || !Number.isFinite(c.width) || !Number.isFinite(c.height)) throw new Error('composition illisible : ' + String(compId));
+                    return c;
+                };
+                const target = await compInfo(args.compId);
+                const source = args.sourceCompId === undefined || args.sourceCompId === null ? null : await compInfo(args.sourceCompId);
+                const times = mcp.sheetTimes(args, target);
+                const views = [];
+                for (const time of times) {
+                    if (source) views.push({ role: 'source', time, w: source.width, h: source.height });
+                    views.push({ role: 'target', time, w: target.width, h: target.height });
+                }
+                const plan = mcp.sheetPlan(views, { maxSize: clampInt(args.maxSize, 256, 2048, mcp.CAPTURE_SIZE) });
+                const cells = [];
+                for (const page of plan) for (const cell of page.cells) cells[cell.index] = cell;
+
+                const images = [];
+                for (let i = 0; i < views.length; i++) {
+                    const view = views[i];
+                    try {
+                        const r = await call('mcp', 'frame', { compId: (view.role === 'source' ? source : target).id, time: view.time }, { timeoutMs });
+                        const buf = await mcp.waitForPng(E.fs, r.path, { timeoutMs: 30000 });
+                        try { E.fs.unlinkSync(r.path); } catch (e) { /* le cœur hôte la retirera au prochain rendu */ }
+                        // Réduite tout de suite à la taille de sa case : 48 frames pleine taille ne tiennent pas en mémoire
+                        images[i] = await mcp.shrinkPng(E.doc, buf, Math.max(cells[i].w, cells[i].h));
+                        view.frame = r.frame;
+                    } catch (e) {
+                        throw new Error('l\'image à ' + mcp.secondsText(view.time) + (source ? ' (comp ' + (view.role === 'source' ? 'source' : 'cible') + ')' : '') +
+                            ' n\'a pas pu être rendue : ' + ((e && e.message) || String(e)) + '. Aucune planche n\'est renvoyée ni enregistrée.');
+                    }
+                }
+
+                const sheets = await mcp.drawSheet(E.doc, plan, images, { margins: args.margins !== false, jpeg: !!(save && save.jpeg) });
+                const saved = [];
+                if (save) {
+                    sheets.forEach((s, i) => {
+                        saved.push(mcp.writeUnique(E.fs, E.path, save.dir, plan.length > 1 ? save.base + '-' + (i + 1) : save.base,
+                            s.mimeType === 'image/jpeg' ? 'jpg' : 'png', s.data, 'base64'));
+                    });
+                }
+                const brief = (c) => ({ id: c.id, name: c.name, width: c.width, height: c.height });
+                const info = {
+                    comp: brief(target),
+                    source: source ? brief(source) : null,
+                    images: plan.map((page, i) => ({ index: i + 1, views: page.cells.map((c) => ({ role: c.view.role, time: c.view.time, frame: c.view.frame })) })),
+                    saved,
+                };
+                return { content: [{ type: 'text', text: JSON.stringify(info) }].concat(sheets.map((s) => ({ type: 'image', data: s.data, mimeType: s.mimeType }))) };
             },
             async simini_tool(args) {
                 const gestures = mcp.GESTURES[args.tool];
                 if (!gestures || !Object.prototype.hasOwnProperty.call(gestures, args.action)) {
                     return errorResult('geste inconnu : ' + args.tool + ' / ' + args.action + '. Gestes :\n' + gestureCatalog());
                 }
-                const gestureArgs = isObject(args.args) ? args.args : {};
+                let gestureArgs = isObject(args.args) ? args.args : {};
+                if (args.tool === 'toolbox' && args.action === 'duplicateFormats') {
+                    // allowExisting lève la garde « existe déjà » : réservé aux boutons du panneau, jamais à l'agent.
+                    gestureArgs = Object.assign({}, gestureArgs);
+                    delete gestureArgs.allowExisting;
+                }
+                if (args.tool === 'toolbox' && args.action === 'moveKeep' && gestureArgs.edges && gestureArgs.compId !== undefined && gestureArgs.compId !== null &&
+                    (gestureArgs.time === undefined || gestureArgs.time === null)) {
+                    // Sans time, la boîte serait mesurée à la tête de lecture d'une comp qu'on ne regarde peut-être pas.
+                    return textResult({ status: { level: 'warn', text: 'moveKeep : edges avec compId demande time (un instant de repos, en secondes). Rien n\'a bougé.' }, report: null });
+                }
                 if (mcp.PANEL_TOOLS[args.tool]) {
                     // Étape côté panneau (lecture des PSD, réglages) : la fonction du geste appelle l'hôte elle-même
                     // et rend sa réponse entière (liste de fichiers, compos créées, calques changés…).
@@ -345,7 +528,7 @@
                 if (def.unqueued) result = await runners[name](args, meta);
                 else {
                     result = await queued(() => (def.host
-                        ? call('mcp', def.host, args, { timeoutMs: timeoutOf(args) }).then((data) => textResult(data))
+                        ? call('mcp', def.host, hostArgs(def, args), { timeoutMs: timeoutOf(args) }).then((data) => textResult(data, false, def.tooLong))
                         : runners[name](args)));
                 }
             } catch (e) {
@@ -373,7 +556,7 @@
                 case 'ping':
                     return {};
                 case 'tools/list':
-                    return { tools: mcp.TOOLS.map(({ host, unqueued, ...pub }) => pub) };
+                    return { tools: mcp.TOOLS.map(({ host, unqueued, tooLong, ...pub }) => pub) };
                 case 'tools/call':
                     return callTool(params && params.name, params && params.arguments, meta);
                 default:

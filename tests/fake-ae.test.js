@@ -96,6 +96,49 @@ module.exports = function (test) {
         assert.deepEqual(A.sourceRectAtTime(0, false), { top: 0, left: 0, width: 100, height: 100 });
     });
 
+    test('faux AE : marqueurs de calque (temps de la comp), propres à chaque calque et recopiés par duplicate', () => {
+        const s = scene();
+        const A = s.comp.layer(2), B = s.comp.layer(3);
+        assert.strictEqual(A.property('ADBE Marker').numKeys, 0);
+        A.property('ADBE Marker').setValueAtTime(3, { comment: 'b' });
+        A.property('ADBE Marker').setValueAtTime(1, { comment: 'a' });
+        const m = A.property('ADBE Marker');
+        assert.deepEqual([m.numKeys, m.keyTime(1), m.keyTime(2), m.keyValue(1).comment], [2, 1, 3, 'a']);
+        assert.strictEqual(B.property('ADBE Marker').numKeys, 0, 'les marqueurs ne se mélangent pas d\'un calque à l\'autre');
+        const copy = s.comp.duplicate();
+        assert.strictEqual(copy.layer(2).property('ADBE Marker').numKeys, 2);
+        copy.layer(2).property('ADBE Marker').setValueAtTime(5, { comment: 'c' });
+        assert.strictEqual(m.numKeys, 2, 'la copie a ses propres marqueurs');
+    });
+
+    test('faux AE : calque repère, calque sans vidéo, boîte qui lève une erreur, texte lu à un instant', () => {
+        const s = scene();
+        const guide = s.comp.addLayer('Repère', { guideLayer: true });
+        const son = s.comp.addLayer('Son', { hasVideo: false });
+        const bad = s.comp.addLayer('Texte', { kind: 'text', text: 'Salut', rectThrows: true });
+        const find = (name) => s.comp.layer(s.comp.layers.findIndex((st) => st.name === name) + 1);
+        assert.strictEqual(find('Repère').guideLayer, true);
+        assert.strictEqual(s.comp.layer(2).guideLayer, false);
+        assert.strictEqual(find('Son').hasVideo, false);
+        assert.strictEqual(s.comp.layer(2).hasVideo, true, 'avec vidéo par défaut');
+        assert.throws(() => find('Texte').sourceRectAtTime(0, false), /source rect/);
+        assert.deepEqual(s.comp.layer(2).sourceRectAtTime(0, false), { top: 0, left: 0, width: 100, height: 100 });
+        const doc = find('Texte').property('ADBE Text Properties').property('ADBE Text Document');
+        assert.strictEqual(doc.valueAtTime(2, false).text, 'Salut');
+        assert.ok(guide && son && bad);
+    });
+
+    test('faux AE : une expression à valeur changeante se lit par valueAtTime(t, false), pas par la valeur sans expression', () => {
+        const s = scene();
+        const pos = s.comp.layer(2).position;
+        pos.setValue([10, 10]);
+        pos._state.exprFn = (t) => [10 + t * 100, 10];
+        assert.deepEqual(pos.valueAtTime(2, false), [10, 10], 'expression pas encore active');
+        pos.expression = 'value';
+        assert.deepEqual(pos.valueAtTime(2, false), [210, 10]);
+        assert.deepEqual(pos.valueAtTime(2, true), [10, 10], 'preExpression : sans l\'expression');
+    });
+
     test('faux AE : un calque est un nouvel objet à chaque accès', () => {
         const s = scene();
         assert.notStrictEqual(s.comp.layer(1), s.comp.layer(1));
@@ -108,6 +151,50 @@ module.exports = function (test) {
         s.A.locked = true;
         assert.throws(() => { s.comp.layer(2).parent = null; }, /locked/);
         assert.throws(() => { s.comp.layer(1).parent = s.comp.layer(3); }, /cycle/);
+    });
+
+    test('faux AE : strictEase (opt-in) imite AE : changer l\'interpolation remet les lissages par défaut, écrire un lissage change passe le côté en Bézier', () => {
+        const mk = (strict) => {
+            const s = scene();
+            const sc = s.comp.layer(2).scale;
+            sc.setValueAtTime(0, [0, 0]); sc.setValueAtTime(1, [100, 100]);
+            sc._state.strictEase = strict;
+            return sc;
+        };
+        const ease = (speed, infl) => [new KeyframeEase(speed, infl), new KeyframeEase(speed, infl)];
+        const LIN = KeyframeInterpolationType.LINEAR, BEZ = KeyframeInterpolationType.BEZIER;
+        // par défaut : rien de tout cela (les tests des autres outils comptent dessus)
+        let sc = mk(false);
+        sc.setInterpolationTypeAtKey(1, BEZ, BEZ);
+        sc.setTemporalEaseAtKey(1, ease(0, 30), ease(40, 75));
+        sc.setInterpolationTypeAtKey(1, LIN, BEZ);
+        assert.strictEqual(sc.keyOutTemporalEase(1)[0].influence, 75, 'pas de remise à zéro par défaut');
+        sc.setTemporalEaseAtKey(1, ease(9, 50), ease(40, 75));
+        assert.strictEqual(sc.keyInInterpolationType(1), LIN, 'pas de passage en Bézier par défaut');
+        // strict
+        sc = mk(true);
+        sc.setInterpolationTypeAtKey(1, LIN, BEZ);
+        sc.setTemporalEaseAtKey(1, ease(0, 16.666666667), ease(40, 75));      // côté entrant rendu tel quel : reste linéaire
+        assert.deepEqual([sc.keyInInterpolationType(1), sc.keyOutInterpolationType(1)], [LIN, BEZ]);
+        sc.setTemporalEaseAtKey(1, ease(12, 30), ease(40, 75));               // côté entrant changé : passe en Bézier
+        assert.deepEqual([sc.keyInInterpolationType(1), sc.keyOutInterpolationType(1)], [BEZ, BEZ]);
+        sc.setInterpolationTypeAtKey(1, BEZ, BEZ);                            // mêmes types : rien ne change
+        assert.strictEqual(sc.keyOutTemporalEase(1)[0].speed, 40);
+        sc.setInterpolationTypeAtKey(1, LIN, BEZ);                            // un type change : lissages par défaut, des deux côtés
+        assert.deepEqual([sc.keyOutTemporalEase(1)[0].speed, sc.keyOutTemporalEase(1)[0].influence], [0, 16.666666667]);
+        assert.strictEqual(sc.keyInTemporalEase(1)[0].speed, 0);
+    });
+
+    test('faux AE : usedIn liste les compos qui contiennent celle-ci comme calque (vide si aucune)', () => {
+        const inner = new FakeComp(601, 'Interne');
+        const outer = new FakeComp(602, 'Externe');
+        const lone = new FakeComp(603, 'Seule');
+        app.project.items.push(inner, outer, lone);
+        assert.deepEqual(Array.from(inner.usedIn), [], 'rien ne l\'utilise encore');
+        outer.addLayer('Précompo', { source: inner });
+        assert.deepEqual(Array.from(inner.usedIn).map((c) => c.id), [602]);
+        assert.deepEqual(Array.from(outer.usedIn), []);
+        assert.deepEqual(Array.from(lone.usedIn), []);
     });
 
     test('faux AE : projet indexé à partir de 1, reset vide tout', () => {
@@ -280,5 +367,52 @@ module.exports = function (test) {
         const sb = createSandbox();
         vm.runInContext('$.global.X = 42;', sb);
         assert.strictEqual(vm.runInContext('X', sb), 42);
+    });
+
+    test('faux AE : un calque 3D a Orientation, Rotation X et Rotation Y ; un calque 2D ne les montre pas, passer en 3D les montre', () => {
+        const comp = new FakeComp(1, 'C');
+        comp.addLayer('Plat');
+        comp.addLayer('Tel', { threeD: true });
+        const flat = comp.layer(1), tel = comp.layer(2);
+        assert.deepEqual(tel.transform.property('ADBE Orientation').value, [0, 0, 0]);
+        assert.strictEqual(tel.transform.property('ADBE Rotate X').value, 0);
+        assert.strictEqual(tel.transform.property('ADBE Rotate Y').value, 0);
+        tel.transform.property('ADBE Rotate Y').setValueAtTime(0, 0);
+        tel.transform.property('ADBE Rotate Y').setValueAtTime(1, 90);
+        assert.strictEqual(tel.transform.property('ADBE Rotate Y').valueAtTime(0.5, false), 45);
+        assert.strictEqual(flat.transform.property('ADBE Rotate X'), null, '2D : cachée');
+        assert.strictEqual(flat.transform.numProperties, tel.transform.numProperties - 3);
+        flat.threeDLayer = true;
+        assert.notStrictEqual(flat.transform.property('ADBE Orientation'), null, 'passé en 3D : visible');
+        flat.threeDLayer = false;
+        assert.strictEqual(flat.transform.property('ADBE Orientation'), null);
+    });
+
+    test('faux AE : caméra (zoom dans ADBE Camera Options Group), cache par approche (trackMatteType), animateurs de texte', () => {
+        const comp = new FakeComp(1, 'C');
+        comp.addLayer('Cam', { kind: 'camera', threeD: true, zoom: 1200 });
+        comp.addLayer('Photo', { trackMatte: 'ALPHA' });
+        comp.addLayer('Titre', { kind: 'text', text: 'a', animators: 2 });
+        comp.addLayer('Simple', { kind: 'text', text: 'b' });
+        const zoom = comp.layer(1).property('ADBE Camera Options Group').property('ADBE Camera Zoom');
+        assert.strictEqual(zoom.valueAtTime(0, false), 1200);
+        zoom.setValueAtTime(0, 1200); zoom.setValueAtTime(1, 1400);
+        assert.strictEqual(comp.layer(1).property('ADBE Camera Options Group').property('ADBE Camera Zoom').valueAtTime(0.5, false), 1300);
+        assert.strictEqual(comp.layer(2).property('ADBE Camera Options Group'), null, 'pas une caméra');
+        const sb = createSandbox();
+        assert.strictEqual(comp.layer(2).trackMatteType, vm.runInContext('TrackMatteType.ALPHA', sb));
+        assert.strictEqual(comp.layer(3).trackMatteType, vm.runInContext('TrackMatteType.NO_TRACK_MATTE', sb));
+        assert.strictEqual(comp.layer(3).property('ADBE Text Properties').property('ADBE Text Animators').numProperties, 2);
+        assert.strictEqual(comp.layer(4).property('ADBE Text Properties').property('ADBE Text Animators').numProperties, 0);
+    });
+
+    test('faux AE : isTrackMatte (le calque sert de cache) et hasTrackMatte (il en a un), faux par défaut', () => {
+        const comp = new FakeComp(1, 'C');
+        comp.addLayer('Cache', { isTrackMatte: true });
+        comp.addLayer('Photo', { hasTrackMatte: true });
+        comp.addLayer('Seul');
+        assert.deepEqual([comp.layer(1).isTrackMatte, comp.layer(1).hasTrackMatte], [true, false]);
+        assert.deepEqual([comp.layer(2).isTrackMatte, comp.layer(2).hasTrackMatte], [false, true]);
+        assert.deepEqual([comp.layer(3).isTrackMatte, comp.layer(3).hasTrackMatte], [false, false]);
     });
 };

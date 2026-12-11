@@ -111,6 +111,9 @@
             case 'capture_frame': return 'Capture l\'image';
             case 'simini_tool': return 'Geste ' + String(a.tool) + ' / ' + String(a.action);
             case 'ask_user': return 'Pose une question';
+            case 'get_scenes': return 'Liste les scènes';
+            case 'check_layout': return 'Contrôle une composition';
+            case 'capture_sheet': return 'Regarde une planche d\'images';
             case 'run_extendscript': {
                 const u = String(a.undoName || '').trim();
                 return u ? 'Claude : ' + u : 'Exécute un script';

@@ -69,6 +69,9 @@ module.exports = function (test) {
         assert.strictEqual(C.toolLabel('mcp__simini__run_extendscript', {}), 'Exécute un script');
         assert.strictEqual(C.toolLabel('mcp__simini__simini_tool', { tool: 'quicktools', action: 'ease' }), 'Geste quicktools / ease');
         assert.strictEqual(C.toolLabel('mcp__simini__ask_user', {}), 'Pose une question');
+        assert.strictEqual(C.toolLabel('mcp__simini__get_scenes', {}), 'Liste les scènes');
+        assert.strictEqual(C.toolLabel('mcp__simini__check_layout', {}), 'Contrôle une composition');
+        assert.strictEqual(C.toolLabel('mcp__simini__capture_sheet', {}), 'Regarde une planche d\'images');
         assert.strictEqual(C.toolLabel('Bash', {}), 'Bash');
     });
 

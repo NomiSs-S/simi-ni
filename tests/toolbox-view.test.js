@@ -763,4 +763,14 @@ module.exports = function (test) {
             assert.strictEqual(bare.$('[data-role=psd-settings]'), null, 'panneau isolé : pas d\'icône');
         } finally { tree.cleanup(); }
     });
+
+    test('vue boîte à outils : les boutons Décliner passent allowExisting: true à l\'hôte (le panneau garde son comportement)', async () => {
+        const t = await setup();
+        const tool = t.sandbox.SIMINI.getTool('toolbox'), seen = [];
+        const original = tool.duplicateFormats;
+        tool.duplicateFormats = function (args) { seen.push(JSON.parse(JSON.stringify(args))); return original.apply(this, arguments); };
+        await t.click(t.$('[data-role=format-variants]'));
+        await t.click(t.$('[data-role=format-9x16]'), { altKey: true });
+        assert.deepEqual(seen, [{ allowExisting: true }, { ratio: '9:16', allowExisting: true }]);
+    });
 };

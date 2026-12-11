@@ -60,16 +60,22 @@ function makeGroupState(opts, children) {
 function makeTransform(threeD) {
     const zero = threeD ? [0, 0, 0] : [0, 0];
     const hundred = threeD ? [100, 100, 100] : [100, 100];
-    return makeGroupState({ name: 'Transform', matchName: 'ADBE Transform Group' }, [
+    const g = makeGroupState({ name: 'Transform', matchName: 'ADBE Transform Group' }, [
         makePropState({ name: 'Anchor Point', matchName: 'ADBE Anchor Point', value: zero, spatial: true }),
         makePropState({ name: 'Position', matchName: 'ADBE Position', value: zero, spatial: true }),
         makePropState({ name: 'X Position', matchName: 'ADBE Position_0', value: 0, hiddenUnlessSeparated: true }),
         makePropState({ name: 'Y Position', matchName: 'ADBE Position_1', value: 0, hiddenUnlessSeparated: true }),
         makePropState({ name: 'Z Position', matchName: 'ADBE Position_2', value: 0, hiddenUnlessSeparated: true }),
         makePropState({ name: 'Scale', matchName: 'ADBE Scale', value: hundred }),
+        // Calque 3D seulement (cachées sinon, comme dans After) : orientation, rotations X et Y
+        Object.assign(makePropState({ name: 'Orientation', matchName: 'ADBE Orientation', value: [0, 0, 0], spatial: false }), { only3D: true }),
+        Object.assign(makePropState({ name: 'X Rotation', matchName: 'ADBE Rotate X', value: 0 }), { only3D: true }),
+        Object.assign(makePropState({ name: 'Y Rotation', matchName: 'ADBE Rotate Y', value: 0 }), { only3D: true }),
         makePropState({ name: 'Rotation', matchName: 'ADBE Rotate Z', value: 0 }),
         makePropState({ name: 'Opacity', matchName: 'ADBE Opacity', value: 100 }),
     ]);
+    g.threeD = !!threeD;   // les propriétés only3D ne se voient que sur un calque 3D (setThreeD le tient à jour)
+    return g;
 }
 
 function makeEffects() {
@@ -209,7 +215,7 @@ function allProps(g, out) {
 function visibleChildren(g) {
     const pos = g.children.find((c) => c.matchName === 'ADBE Position');
     const separated = !!(pos && pos.separated);
-    return g.children.filter((c) => !c.hiddenUnlessSeparated || separated);
+    return g.children.filter((c) => (!c.hiddenUnlessSeparated || separated) && (!c.only3D || g.threeD === true));
 }
 
 function depthOf(state) {
@@ -288,6 +294,7 @@ class PropertyRef {
     /** preExpression faux : si le test a donné state.exprFn(t), l'expression active en donne la valeur. */
     valueAtTime(t, preExpression) {
         const s = this._state;
+        if (s.valueThrows) throw new Error('Unable to read value');   // test : state.valueThrows, After lève à la lecture
         if (preExpression === false && s.expressionEnabled && typeof s.exprFn === 'function') return copy(s.exprFn(t));
         const keys = this._state.keys;
         if (!keys.length) return copy(this._state.value);
@@ -399,8 +406,16 @@ class PropertyRef {
     setInterpolationTypeAtKey(i, inType, outType) {
         if (this._ctx.layerState.locked) throw new Error('Unable to set interpolation: layer is locked');
         const k = this._key(i);
+        const out = (outType === undefined) ? inType : outType;
+        // Opt-in (state.strictEase = true) : comme AE (NOTES-EXTENDSCRIPT), changer l'interpolation d'une keyframe remet
+        // ses lissages par défaut. Désactivé par défaut : des tests d'autres outils posent leurs lissages sans cette règle.
+        if (this._state.strictEase && (k.inType !== inType || k.outType !== out)) {
+            const n = easeDims(this._state);
+            k.inEase = defaultEase(n);
+            k.outEase = defaultEase(n);
+        }
         k.inType = inType;
-        k.outType = (outType === undefined) ? inType : outType;
+        k.outType = out;
     }
     keyInTemporalEase(i) { return this._key(i).inEase.map((e) => new KeyframeEase(e.speed, e.influence)); }
     keyOutTemporalEase(i) { return this._key(i).outEase.map((e) => new KeyframeEase(e.speed, e.influence)); }
@@ -414,8 +429,15 @@ class PropertyRef {
             }
             return arr.map((e) => new KeyframeEase(e.speed, e.influence));
         };
-        k.inEase = check(inEase, 'in');
-        k.outEase = check(outEase === undefined ? inEase : outEase, 'out');
+        const same = (a, b) => a.length === b.length && a.every((e, j) => e.speed === b[j].speed && e.influence === b[j].influence);
+        const newIn = check(inEase, 'in'), newOut = check(outEase === undefined ? inEase : outEase, 'out');
+        // Opt-in (state.strictEase) : un côté dont on change le lissage (poignée tirée) passe en Bézier ; celui qu'on rend tel quel garde son interpolation
+        if (this._state.strictEase) {
+            if (!same(newIn, k.inEase)) k.inType = KeyframeInterpolationType.BEZIER;
+            if (!same(newOut, k.outEase)) k.outType = KeyframeInterpolationType.BEZIER;
+        }
+        k.inEase = newIn;
+        k.outEase = newOut;
     }
 
     // --- expression ---

@@ -19,7 +19,12 @@
  *  - revealSource : sources des calques sélectionnés dans le panneau Projet ;
  *    revealFile : leur fichier dans l'Explorateur / le Finder ;
  *  - convertPsdText : calques texte d'un Photoshop importé -> texte modifiable ;
- *  - bakeExpressions : expressions actives -> une keyframe par image, expression désactivée.
+ *  - bakeExpressions : expressions actives -> une keyframe par image, expression désactivée ;
+ *  - scaleKeep : multiplie l'échelle des calques (keyframes et lissages compris) par un facteur ;
+ *    moveKeep : décale leur position (keyframes comprises) de dx / dy, ou pose un bord de leur boîte
+ *    visible (edges). Ces deux-là visent { compId, layerIds } (sinon la comp active et sa sélection),
+ *    refusent une comp qui sert dans une autre sans allowNested: true, et rendent aussi
+ *    report.layers : { id, name, before, after, keys } par calque.
  *
  *  Chaque fonction d'API renvoie { report: { done, skipped[] } | null, status: { text, level },
  *  comp: { id, name, width, height, format, bg } | null }.
@@ -194,9 +199,18 @@
 
     var FORMAT_SUFFIX = /\s+(16x9|4x5|1x1|9x16)$/;
 
-    /** Nom d'une déclinaison : « Pub » ou « Pub 16x9 » -> « Pub 9x16 ». */
+    // Format à tirets dans un nom : « FILM_16-9_FR » (début, « _ », espace ou « - » devant ; fin, « _ » ou espace derrière).
+    var DASH_FORMAT = /(^|[_ \-])(16-9|4-5|1-1|9-16)($|[_ ])/;
+
+    /** Nom d'une déclinaison : « Pub » ou « Pub 16x9 » -> « Pub 9x16 » ; un format à tirets est remplacé
+     *  sur place (« FILM_16-9_FR » -> « FILM_9-16_FR »). */
     function variantName(name, id) {
-        return String(name).replace(FORMAT_SUFFIX, '') + ' ' + String(id).replace(':', 'x');
+        var n = String(name);
+        if (DASH_FORMAT.test(n)) {
+            var dashed = String(id).replace(':', '-');
+            return n.replace(DASH_FORMAT, function (all, before, format, after) { return before + dashed + after; });
+        }
+        return n.replace(FORMAT_SUFFIX, '') + ' ' + String(id).replace(':', 'x');
     }
 
     /** Formats à décliner : tous sauf celui de la comp (tous si elle n'en a aucun). */
@@ -214,6 +228,58 @@
     }
 
     function isArray(v) { return Object.prototype.toString.call(v) === '[object Array]'; }
+
+    function inList(list, x) {
+        for (var i = 0; i < list.length; i++) if (list[i] === x) return true;
+        return false;
+    }
+
+    /** Pourquoi `factor` ne sert pas pour scaleKeep (nombre > 0, au plus 10, différent de 1), sinon ''. */
+    function factorProblem(factor) {
+        if (typeof factor !== 'number' || !(factor > 0) || factor > 10) return 'factor doit être un nombre supérieur à 0 et au plus 10';
+        if (factor === 1) return 'factor: 1 ne change rien : donne un facteur différent de 1';
+        return '';
+    }
+
+    /** Valeur d'échelle (nombre ou tableau) multipliée composante par composante par `factor`. */
+    function scaleValue(v, factor) {
+        if (typeof v === 'number') return v * factor;
+        var out = [];
+        for (var i = 0; i < v.length; i++) out.push(v[i] * factor);
+        return out;
+    }
+
+    var EDGES_X = ['left', 'centerX', 'right'];
+    var EDGES_Y = ['top', 'centerY', 'bottom'];
+
+    /** Pourquoi `edges` ne sert pas pour moveKeep (une clé par axe au plus, au moins une, des pixels), sinon ''. */
+    function edgesProblem(edges) {
+        if (!edges || typeof edges !== 'object' || isArray(edges)) return 'edges doit être un objet, par exemple { left: 56 }';
+        var nx = 0, ny = 0, key;
+        for (key in edges) {
+            if (!edges.hasOwnProperty(key)) continue;
+            var onX = inList(EDGES_X, key);
+            if (!onX && !inList(EDGES_Y, key)) return 'Bord inconnu dans edges : ' + key + ' (left, right, centerX, top, bottom, centerY)';
+            if (typeof edges[key] !== 'number' || !isFinite(edges[key])) return 'edges.' + key + ' doit être un nombre de pixels';
+            if (onX) nx++; else ny++;
+        }
+        if (nx > 1 || ny > 1) return 'Une seule clé par axe dans edges : left, right ou centerX, et top, bottom ou centerY';
+        if (nx + ny === 0) return 'edges est vide : donne left, right, centerX, top, bottom ou centerY';
+        return '';
+    }
+
+    /** Décalage [dx, dy] qui amène les bords demandés (edges, déjà vérifié) de la boîte
+     *  { left, top, right, bottom } à leur place ; un axe sans bord ne bouge pas. */
+    function edgeDelta(edges, box) {
+        var dx = 0, dy = 0;
+        if (edges.hasOwnProperty('left')) dx = edges.left - box.left;
+        else if (edges.hasOwnProperty('right')) dx = edges.right - box.right;
+        else if (edges.hasOwnProperty('centerX')) dx = edges.centerX - (box.left + box.right) / 2;
+        if (edges.hasOwnProperty('top')) dy = edges.top - box.top;
+        else if (edges.hasOwnProperty('bottom')) dy = edges.bottom - box.bottom;
+        else if (edges.hasOwnProperty('centerY')) dy = edges.centerY - (box.top + box.bottom) / 2;
+        return [dx, dy];
+    }
 
     /** Échantillons allégés : une valeur égale à ses deux voisines est retirée (résultat identique
      *  en interpolation linéaire). Valeurs nombres ou tableaux ; tout le reste est gardé. */
@@ -443,6 +509,7 @@
         var time = comp.time, at = function () { return d; };
         for (var i = 1; i <= comp.numLayers; i++) {
             var layer = comp.layer(i);
+            if (layer.hasVideo === false) continue;   // son seul : rien à recentrer, et rien à signaler
             if (layer.parent !== null) continue;   // il suit son parent
             var locked = layer.locked;
             try {
@@ -700,17 +767,290 @@
         return reply(comp, (skipped && skipped.length) ? { done: 0, skipped: skipped } : null, text, 'warn');
     }
 
+    /** rep.partial (calques écrits à moitié) et rep.layers[].changed (interpolations changées par l'écriture) :
+     *  scaleKeep et moveKeep seulement ; l'un ou l'autre met le statut en avertissement. */
     function result(comp, summary, rep) {
-        var text = summary;
+        var text = summary, partial = rep.partial ? rep.partial.length : 0, changed = 0, i;
+        if (rep.layers) for (i = 0; i < rep.layers.length; i++) if (rep.layers[i].changed) changed += rep.layers[i].changed.length;
+        if (partial > 0) text += ' · ' + S.plural(partial, 'calque écrit à moitié', 'calques écrits à moitié') + ' : annule avec Ctrl+Z';
+        if (changed > 0) text += ' · interpolation changée sur ' + S.plural(changed, 'keyframe', 'keyframes') + ' (report.layers[].changed)';
         if (rep.skipped.length > 0) text += ' · ' + rep.skipped.length + ' ignoré(s)';
         if (rep.done > 0) text += ' · Ctrl+Z pour annuler';
-        return reply(comp, rep, text, (rep.skipped.length > 0 || rep.done === 0) ? 'warn' : 'ok');
+        return reply(comp, rep, text, (rep.skipped.length > 0 || rep.done === 0 || partial > 0 || changed > 0) ? 'warn' : 'ok');
     }
 
     function sequenceSummary(mode, frames, group) {
         return MODE_NAMES[mode] + ', écart ' + S.plural(frames, 'image', 'images') +
             (group > 1 ? ', par paquets de ' + group : '');
     }
+
+    // ------------------------------------------------------------------------
+    //  Gestes qui gardent l'animation : scaleKeep, moveKeep
+    // ------------------------------------------------------------------------
+
+    var MSG_NO_LAYERS = 'Aucun calque : sélectionne des calques dans la timeline, ou donne layerIds';
+    var MSG_NESTED = 'cette composition sert dans une autre : passe allowNested: true si c\'est voulu';
+
+    function isNumber(v) { return typeof v === 'number' && isFinite(v); }
+
+    /** Comp et calques visés par un geste : compId (sinon la comp active), layerIds (sinon la sélection de
+     *  cette comp), chaque calque une seule fois. { comp, layers, error } : error non vide (comp ou calque
+     *  inconnu, aucune comp active) = rien à faire de plus. */
+    function targetOf(args) {
+        var a = args || {}, comp, picked = [], unknown = [], layers = [], seen = {}, i;
+        if (a.compId !== undefined && a.compId !== null) {
+            comp = ae.findCompById(Number(a.compId));   // "300" vaut 300, comme dans layout et mcp
+            if (!comp) return { comp: null, layers: layers, error: 'Composition introuvable : id ' + a.compId };
+        } else {
+            comp = ae.getActiveComp();
+            if (!comp) return { comp: null, layers: layers, error: MSG_NO_COMP };
+        }
+        if (a.layerIds !== undefined && a.layerIds !== null) {
+            var wanted = isArray(a.layerIds) ? a.layerIds : [a.layerIds];
+            for (i = 0; i < wanted.length; i++) {
+                var found = ae.findLayerById(comp, Number(wanted[i]));
+                if (found) picked.push(found); else unknown.push(String(wanted[i]));
+            }
+        } else {
+            picked = comp.selectedLayers;
+        }
+        if (unknown.length) {
+            return { comp: comp, layers: layers, error: (unknown.length === 1 ? 'Calque introuvable' : 'Calques introuvables') +
+                ' dans « ' + comp.name + ' » : id ' + unknown.join(', ') };
+        }
+        for (i = 0; i < picked.length; i++) {
+            var id = ae.layerId(picked[i]);
+            if (seen[id] === true) continue;
+            seen[id] = true;
+            layers.push(picked[i]);
+        }
+        return { comp: comp, layers: layers, error: '' };
+    }
+
+    /** Garde-fou : une comp qui sert dans une autre ne se change pas sans allowNested: true. '' si tout va bien. */
+    function nestedProblem(comp, args) {
+        var used = null;
+        try { used = comp.usedIn; } catch (e) { used = null; }
+        return (used && used.length > 0 && !(args && args.allowNested === true)) ? MSG_NESTED : '';
+    }
+
+    /** Un parent du calque (de proche en proche) est-il dans `ids` ({ id: true }) ? */
+    function hasAncestorIn(layer, ids) {
+        var p = layer.parent, guard = 0;
+        while (p !== null && guard++ < 200) {
+            if (ids[ae.layerId(p)] === true) return true;
+            p = p.parent;
+        }
+        return false;
+    }
+
+    /** Les calques de la liste, puis tous ceux de la comp qui en descendent (sans doublon). */
+    function familyOf(comp, layers, ids) {
+        var out = [], seen = {}, i;
+        for (i = 0; i < layers.length; i++) { out.push(layers[i]); seen[ae.layerId(layers[i])] = true; }
+        for (i = 1; i <= comp.numLayers; i++) {
+            var layer = comp.layer(i), id = ae.layerId(layer);
+            if (seen[id] !== true && hasAncestorIn(layer, ids)) { out.push(layer); seen[id] = true; }
+        }
+        return out;
+    }
+
+    /** Boîte visible d'un calque dans la comp à `time`, ou null (caméra, lumière, rien de visible).
+     *  Un null n'en a pas : il compte par ses enfants. Un calque 3D non plus : sa boîte à plat serait fausse
+     *  (`unmeasured`, s'il est donné, le reçoit : { id, name, why: '3D' }). */
+    function boxOf(layer, time, unmeasured) {
+        if (layer.nullLayer) return null;
+        if (layer.threeDLayer) {
+            if (unmeasured) {
+                var id = ae.layerId(layer), known = false;
+                for (var i = 0; i < unmeasured.length; i++) if (unmeasured[i].id === id) known = true;
+                if (!known) unmeasured.push({ id: id, name: layer.name, why: '3D' });
+            }
+            return null;
+        }
+        try { return ae.layerBox(layer, time); } catch (e) { return null; }
+    }
+
+    /** « (3D non mesuré : A, B) » quand des calques 3D ont été laissés hors de la boîte, sinon ''. */
+    function unmeasuredText(unmeasured) {
+        if (!unmeasured.length) return '';
+        var names = [];
+        for (var i = 0; i < unmeasured.length; i++) names.push(unmeasured[i].name);
+        return ' (3D non mesuré : ' + names.join(', ') + ')';
+    }
+
+    /** Le calque est-il allumé et dans son entrée / sortie à `time` ? */
+    function liveAt(layer, time) {
+        return layer.enabled !== false && time >= layer.inPoint && time < layer.outPoint;
+    }
+
+    /** Union des boîtes de ces calques, ou null si aucun n'en a. Seuls comptent les calques allumés et dans leur
+     *  entrée / sortie à `time` ; s'il n'y en a aucun, tous. Les calques 3D ne comptent pas (`unmeasured`). */
+    function unionBox(layers, time, unmeasured) {
+        var live = [], all = [], i;
+        for (i = 0; i < layers.length; i++) {
+            var b = boxOf(layers[i], time, unmeasured);
+            if (!b) continue;
+            all.push(b);
+            if (liveAt(layers[i], time)) live.push(b);
+        }
+        if (live.length) return G.union(live);
+        return all.length ? G.union(all) : null;
+    }
+
+    var MSG_PARTIAL = 'écriture partielle : annule avec Ctrl+Z';
+
+    /** Nom lisible d'un type d'interpolation. */
+    function interpName(t) {
+        if (t === KeyframeInterpolationType.BEZIER) return 'bezier';
+        if (t === KeyframeInterpolationType.LINEAR) return 'linear';
+        if (t === KeyframeInterpolationType.HOLD) return 'hold';
+        return String(t);
+    }
+
+    /** Entrée de `changed` : la keyframe `key` est passée des types (wasIn, wasOut) à (nowIn, nowOut). */
+    function typeChange(key, wasIn, wasOut, nowIn, nowOut) {
+        return { key: key, was: { 'in': interpName(wasIn), out: interpName(wasOut) }, now: { 'in': interpName(nowIn), out: interpName(nowOut) } };
+    }
+
+    function sameValue(a, b) {
+        if (isArray(a) || isArray(b)) {
+            if (!isArray(a) || !isArray(b) || a.length !== b.length) return false;
+            for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+            return true;
+        }
+        return a === b;
+    }
+
+    /** Relevé des keyframes de ces propriétés avant écriture : valeur et types d'interpolation de chaque clé
+     *  (sans clé : la valeur). Sert à dire, après coup, ce qui a été écrit et quelle interpolation a changé. */
+    function keysState(props) {
+        var out = [];
+        for (var i = 0; i < props.length; i++) {
+            var p = props[i], keys = [];
+            if (p.numKeys === 0) keys.push({ value: p.value });
+            for (var k = 1; k <= p.numKeys; k++) {
+                keys.push({ value: p.keyValue(k), inType: p.keyInInterpolationType(k), outType: p.keyOutInterpolationType(k) });
+            }
+            out.push(keys);
+        }
+        return out;
+    }
+
+    /** Ce qui a changé depuis le relevé `before` : { touched: une valeur au moins a été écrite, changed: [{ key,
+     *  was, now }] : interpolations changées (axis 'x' / 'y' en dimensions séparées) }. Une lecture qui lève
+     *  compte comme une écriture (prudence : mieux vaut dire « partielle » à tort que « ignoré »). */
+    function keysDiff(before, props) {
+        var touched = false, changed = [];
+        for (var i = 0; i < props.length; i++) {
+            var p = props[i], b = before[i];
+            try {
+                if (p.numKeys === 0) {
+                    if (b.length !== 1 || b[0].inType !== undefined || !sameValue(b[0].value, p.value)) touched = true;
+                    continue;
+                }
+                if (p.numKeys !== b.length) touched = true;
+                for (var k = 1; k <= p.numKeys && k <= b.length; k++) {
+                    if (!sameValue(b[k - 1].value, p.keyValue(k))) touched = true;
+                    var nowIn = p.keyInInterpolationType(k), nowOut = p.keyOutInterpolationType(k);
+                    if (b[k - 1].inType !== undefined && (nowIn !== b[k - 1].inType || nowOut !== b[k - 1].outType)) {
+                        var c = typeChange(k, b[k - 1].inType, b[k - 1].outType, nowIn, nowOut);
+                        if (props.length === 2) c.axis = i === 0 ? 'x' : 'y';
+                        changed.push(c);
+                    }
+                }
+            } catch (e) {
+                touched = true;
+            }
+        }
+        return { touched: touched, changed: changed };
+    }
+
+    /** Multiplie par `factor` la valeur de l'échelle et chacune de ses keyframes, sans en créer ni en perdre.
+     *  Pour une keyframe : la vitesse de chaque lissage temporel en Bézier (entrée, sortie, chaque dimension) est
+     *  multipliée aussi, l'influence reste. Un côté linéaire ou en maintien est rendu tel quel (sa vitesse se déduit
+     *  des valeurs ; en changer une ferait passer ce côté en Bézier). Ordre de writeKey, éprouvé dans After : type
+     *  d'interpolation, puis lissage (seulement si un côté est en Bézier et pas en auto), puis continuité et Bézier
+     *  auto. Le type n'est jamais reposé après le lissage : changer l'interpolation remet l'ease par défaut
+     *  (NOTES-EXTENDSCRIPT). Après chaque keyframe, ses types d'interpolation sont relus : s'ils ont changé, ils
+     *  ne sont pas réparés (le lissage repartirait de zéro) mais notés dans out.changed. out.writes compte les
+     *  écritures réussies (une exception après la première = écriture partielle). Renvoie le nombre de keyframes. */
+    function scaleProperty(prop, factor, out) {
+        var n = prop.numKeys, BEZ = KeyframeInterpolationType.BEZIER;
+        if (n === 0) {
+            prop.setValue(scaleValue(prop.valueAtTime(0, false), factor));
+            out.writes++;
+            return 0;
+        }
+        function faster(list) {
+            var res = [];
+            for (var e = 0; e < list.length; e++) res.push(new KeyframeEase(list[e].speed * factor, list[e].influence));
+            return res;
+        }
+        for (var k = 1; k <= n; k++) {
+            var inType = prop.keyInInterpolationType(k), outType = prop.keyOutInterpolationType(k);
+            var cont = prop.keyTemporalContinuous(k), auto = prop.keyTemporalAutoBezier(k);
+            var inEase = prop.keyInTemporalEase(k), outEase = prop.keyOutTemporalEase(k);
+            prop.setValueAtKey(k, scaleValue(prop.keyValue(k), factor));
+            out.writes++;
+            if (!auto && (inType === BEZ || outType === BEZ)) {   // auto : After recalcule la vitesse seul
+                prop.setInterpolationTypeAtKey(k, inType, outType);
+                prop.setTemporalEaseAtKey(k, inType === BEZ ? faster(inEase) : inEase, outType === BEZ ? faster(outEase) : outEase);
+                try { prop.setTemporalContinuousAtKey(k, cont); prop.setTemporalAutoBezierAtKey(k, false); } catch (e) { /* idem writeKey */ }
+            }
+            var nowIn = prop.keyInInterpolationType(k), nowOut = prop.keyOutInterpolationType(k);
+            if (nowIn !== inType || nowOut !== outType) out.changed.push(typeChange(k, inType, outType, nowIn, nowOut));
+        }
+        return n;
+    }
+
+    /** Propriétés qui portent la position : [Position], ou [X, Y] en dimensions séparées. */
+    function positionProps(layer) {
+        var tr = layer.property('ADBE Transform Group'), pos = tr.property('ADBE Position');
+        return pos.dimensionsSeparated ? [tr.property('ADBE Position_0'), tr.property('ADBE Position_1')] : [pos];
+    }
+
+    function positionAt(props, time) {
+        if (props.length === 2) return [props[0].valueAtTime(time, false), props[1].valueAtTime(time, false)];
+        return props[0].valueAtTime(time, false);
+    }
+
+    function keyCount(props) {
+        var n = 0;
+        for (var i = 0; i < props.length; i++) n += props[i].numKeys;
+        return n;
+    }
+
+    /** Pourquoi la position de ce calque ne peut pas être décalée, sinon '' : expression active, ou parent
+     *  à l'échelle nulle à l'un des instants d'écriture (le décalage ne se convertirait pas dans son espace). */
+    function moveProblem(layer, props, time) {
+        var times = [], i, k;
+        for (i = 0; i < props.length; i++) {
+            if (hasExpression(props[i])) return 'position pilotée par une expression';
+            if (props[i].numKeys === 0) times.push(time);
+            for (k = 1; k <= props[i].numKeys; k++) times.push(props[i].keyTime(k));
+        }
+        var parent = layer.parent;
+        if (parent === null) return '';
+        for (i = 0; i < times.length; i++) {
+            var M = ae.layerToComp(parent, times[i]);
+            if (Math.abs(M[0] * M[3] - M[2] * M[1]) < 1e-9) return 'son parent est à l\'échelle nulle';
+        }
+        return '';
+    }
+
+    /** Décale la position de d = [dx, dy] (espace de la comp, converti dans celui du parent à chaque keyframe),
+     *  sans créer de keyframe. */
+    function movePosition(layer, props, d, time) {
+        if (props.length === 2) {
+            ae.offsetProperty(props[0], function (t) { return ae.toParentSpace(layer, d, t)[0]; }, time);
+            ae.offsetProperty(props[1], function (t) { return ae.toParentSpace(layer, d, t)[1]; }, time);
+        } else {
+            ae.offsetProperty(props[0], function (t) { return ae.toParentSpace(layer, d, t); }, time);
+        }
+    }
+
+    function pixels(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
 
     // ------------------------------------------------------------------------
     //  API publique
@@ -852,65 +1192,87 @@
         /** Null au centre des calques sélectionnés (au centre de la comp sans sélection),
          *  au-dessus du plus haut d'entre eux, sur leur durée, et relié à eux. Un calque dont le
          *  parent est aussi sélectionné garde son parent ; si tous les autres ont le même parent,
-         *  le null le prend, la hiérarchie est conservée. */
-        nullFor: function () {
-            var comp = ae.getActiveComp();
-            if (!comp) return reply(null, null, MSG_NO_COMP, 'error');
-            var layers = comp.selectedLayers, time = comp.time, i;
-            var boxes = [], ids = {}, all3D = layers.length > 0, z = 0;
-            for (i = 0; i < layers.length; i++) {
-                try { boxes.push(ae.layerBox(layers[i], time)); } catch (e0) { /* caméra, lumière, boîte vide */ }
-                ids[ae.layerId(layers[i])] = true;
-                if (!layers[i].threeDLayer) all3D = false;
+         *  le null le prend, la hiérarchie est conservée.
+         *  args : { compId?, layerIds?, name?, time? } ; sans compId / layerIds : la comp active et sa sélection.
+         *  name remplace « Contrôle … » ; time (défaut comp.time) est l'instant où le centre est mesuré, la durée
+         *  du null reste celle du groupe. Si time diffère de comp.time, la tête de lecture y passe le temps de mesurer, de poser
+         *  le null et ses parents (After Effects garde un calque en place à l'image de la tête de lecture et arrondit
+         *  comp.time à l'image : la mesure se fait à l'instant relu), puis revient.
+         *  Rend report.null = { id, name } et report.time = l'instant réellement utilisé. */
+        nullFor: function (args) {
+            var a = args || {}, target = targetOf(a);
+            if (target.error) return reply(target.comp, null, target.error, 'error');
+            var comp = target.comp, layers = target.layers, time = comp.time, i;
+            var hasName = (a.name !== undefined && a.name !== null);
+            if (hasName && (typeof a.name !== 'string' || a.name === '')) return warn(comp, 'name doit être un texte non vide');
+            if (a.time !== undefined && a.time !== null) {
+                if (!isNumber(a.time)) return warn(comp, 'time doit être un nombre de secondes');
+                time = a.time;
             }
-            var center = [comp.width / 2, comp.height / 2];
-            if (boxes.length) {
-                var u = G.union(boxes);
-                center = [(u.left + u.right) / 2, (u.top + u.bottom) / 2];
-            }
-            var roots = [], parentId, same = true, top = null, minIn = null, maxOut = null;
-            for (i = 0; i < layers.length; i++) {
-                var L = layers[i], p = L.parent;
-                if (all3D) z += positionZ(L, time) / layers.length;
-                if (top === null || L.index < top) top = L.index;
-                if (minIn === null || L.inPoint < minIn) minIn = L.inPoint;
-                if (maxOut === null || L.outPoint > maxOut) maxOut = L.outPoint;
-                if (p !== null && ids[ae.layerId(p)]) continue;
-                var pid = (p === null) ? null : ae.layerId(p);
-                if (roots.length === 0) parentId = pid;
-                else if (pid !== parentId) same = false;
-                roots.push(L);
-            }
-            var name = (layers.length === 1) ? 'Contrôle ' + layers[0].name : 'Contrôle';
+            // Poser layer.parent garde le calque en place à l'image de la tête de lecture, et After arrondit
+            // comp.time à l'image : si time diffère de comp.time, on y amène la tête d'abord, on relit l'instant
+            // que montre After, on mesure à cet instant-là, puis la tête revient (même si quelque chose lève).
+            var home = comp.time, moved = false;
+            var boxes = [], ids = {}, all3D = layers.length > 0, z = 0, center, roots = [], parentId, same = true, top = null, minIn = null, maxOut = null;
+            var name = hasName ? a.name : ((layers.length === 1) ? 'Contrôle ' + layers[0].name : 'Contrôle');
             var rep = { done: 0, skipped: [] };
-            ae.undo(TOOL_NAME + ' : ajouter un null', function () {
-                var nul = comp.layers.addNull(comp.duration);
-                spanComp(nul, comp);
-                nul.name = name;
-                if (all3D) nul.threeDLayer = true;
-                nul.property('ADBE Transform Group').property('ADBE Position').setValue(all3D ? [center[0], center[1], z] : center);
-                if (layers.length) {
-                    nul.inPoint = minIn;
-                    nul.outPoint = maxOut;
-                    nul.moveBefore(comp.layer(top + 1));   // + 1 : le null vient d'être ajouté tout en haut
-                    if (same && parentId !== null && parentId !== undefined) {
-                        var common = ae.findLayerById(comp, parentId);
-                        if (common) nul.parent = common;
-                    }
-                    for (var r = 0; r < roots.length; r++) {
-                        try {
-                            if (roots[r].locked) throw new Error('calque verrouillé');
-                            roots[r].parent = nul;
-                            rep.done++;
-                        } catch (e) {
-                            rep.skipped.push(roots[r].name + ' : ' + e.message);
+            try {
+                if (time !== home) { moved = true; comp.time = time; time = comp.time; }
+                rep.time = time;
+                for (i = 0; i < layers.length; i++) {
+                    try { boxes.push(ae.layerBox(layers[i], time)); } catch (e0) { /* caméra, lumière, boîte vide */ }
+                    ids[ae.layerId(layers[i])] = true;
+                    if (!layers[i].threeDLayer) all3D = false;
+                }
+                center = [comp.width / 2, comp.height / 2];
+                if (boxes.length) {
+                    var u = G.union(boxes);
+                    center = [(u.left + u.right) / 2, (u.top + u.bottom) / 2];
+                }
+                for (i = 0; i < layers.length; i++) {
+                    var L = layers[i], p = L.parent;
+                    if (all3D) z += positionZ(L, time) / layers.length;
+                    if (top === null || L.index < top) top = L.index;
+                    if (minIn === null || L.inPoint < minIn) minIn = L.inPoint;
+                    if (maxOut === null || L.outPoint > maxOut) maxOut = L.outPoint;
+                    if (p !== null && ids[ae.layerId(p)]) continue;
+                    var pid = (p === null) ? null : ae.layerId(p);
+                    if (roots.length === 0) parentId = pid;
+                    else if (pid !== parentId) same = false;
+                    roots.push(L);
+                }
+                ae.undo(TOOL_NAME + ' : ajouter un null', function () {
+                    var nul = comp.layers.addNull(comp.duration);
+                    spanComp(nul, comp);
+                    nul.name = name;
+                    rep['null'] = { id: ae.layerId(nul), name: name };   // « null » : mot réservé d'ES3, jamais après un point
+                    if (all3D) nul.threeDLayer = true;
+                    nul.property('ADBE Transform Group').property('ADBE Position').setValue(all3D ? [center[0], center[1], z] : center);
+                    if (layers.length) {
+                        nul.inPoint = minIn;
+                        nul.outPoint = maxOut;
+                        nul.moveBefore(comp.layer(top + 1));   // + 1 : le null vient d'être ajouté tout en haut
+                        if (same && parentId !== null && parentId !== undefined) {
+                            var common = ae.findLayerById(comp, parentId);
+                            if (common) nul.parent = common;
+                        }
+                        for (var r = 0; r < roots.length; r++) {
+                            try {
+                                if (roots[r].locked) throw new Error('calque verrouillé');
+                                roots[r].parent = nul;
+                                rep.done++;
+                            } catch (e) {
+                                rep.skipped.push(roots[r].name + ' : ' + e.message);
+                            }
                         }
                     }
-                }
-                deselectLayers(comp);
-                nul.selected = true;
-            });
-            if (!layers.length) return reply(comp, null, 'Null « ' + name + ' » ajouté au centre de la composition (aucun calque sélectionné) · Ctrl+Z pour annuler', 'ok');
+                    deselectLayers(comp);
+                    nul.selected = true;
+                });
+            } finally {
+                if (moved) comp.time = home;
+            }
+            if (!layers.length) return reply(comp, rep, 'Null « ' + name + ' » ajouté au centre de la composition (aucun calque sélectionné) · Ctrl+Z pour annuler', 'ok');
             var res = result(comp, 'Null « ' + name + ' » relié à ' + S.plural(rep.done, 'calque', 'calques'), rep);
             if (!same && rep.done > 0) res.status.text += ' · leurs anciens parents (différents) sont remplacés';
             return res;
@@ -975,13 +1337,26 @@
 
         /** Décline la comp dans d'autres formats : une copie par format (« Pub 9x16 »), contenu
          *  recentré, l'original intact. args : { ratio } pour un seul format, sinon tous sauf le
-         *  sien. Les copies sont sélectionnées dans le panneau Projet. */
+         *  sien. Les copies sont sélectionnées dans le panneau Projet.
+         *  args : { compId?, ratio? } ; compId : la comp à décliner (sinon l'active). Une composition du projet
+         *  porte déjà un des noms à créer : refus de tout l'appel, rien n'est créé, sauf allowExisting: true
+         *  (réservé au panneau, absent du catalogue de l'agent). Rend report.created =
+         *  [{ id, name, ratio, width, height }]. */
         duplicateFormats: function (args) {
-            var comp = ae.getActiveComp();
-            if (!comp) return reply(null, null, MSG_NO_COMP, 'error');
-            var ids = (args && args.ratio) ? [args.ratio] : otherFormats(formatOf(comp.width, comp.height)), i;
+            var a = args || {}, target = targetOf({ compId: a.compId });
+            if (target.error) return reply(target.comp, null, target.error, 'error');
+            var comp = target.comp;
+            var ids = a.ratio ? [a.ratio] : otherFormats(formatOf(comp.width, comp.height)), i, k;
             for (i = 0; i < ids.length; i++) if (!FORMATS.hasOwnProperty(ids[i])) return warn(comp, 'Format inconnu : ' + ids[i]);
-            var rep = { done: 0, skipped: [] }, made = [];
+            // La garde protège des appels de l'agent ; le panneau passe allowExisting: true (strictement) : ses clics n'ont pas changé.
+            for (i = 0; a.allowExisting !== true && i < ids.length; i++) {
+                var wanted = variantName(comp.name, ids[i]);
+                for (k = 1; k <= app.project.numItems; k++) {
+                    var item = app.project.item(k);
+                    if (item instanceof CompItem && item.name === wanted) return reply(comp, null, wanted + ' existe déjà : rien n\'est créé', 'error');
+                }
+            }
+            var rep = { done: 0, skipped: [], created: [] }, made = [];
             ae.undo(TOOL_NAME + ' : décliner les formats', function () {
                 var sel = app.project.selection;
                 for (var s = 0; s < sel.length; s++) sel[s].selected = false;
@@ -994,6 +1369,7 @@
                         for (var m = 0; m < sub.skipped.length; m++) rep.skipped.push(dup.name + ' › ' + sub.skipped[m]);
                         dup.selected = true;
                         made.push(dup.name);
+                        rep.created.push({ id: dup.id, name: dup.name, ratio: ids[k], width: dup.width, height: dup.height });
                         rep.done++;
                     } catch (e) {
                         rep.skipped.push(ids[k] + ' : ' + e.message);
@@ -1229,6 +1605,144 @@
             var out = result(comp, summary, rep);
             out.status = status(out.status.text, 'warn');
             return out;
+        },
+
+        /** Multiplie l'échelle des calques (et chacune de leurs keyframes) par factor : l'animation garde sa forme
+         *  (0 → 100 devient 0 → 75). Chaque calque autour de son point d'ancrage. args : { compId?, layerIds?,
+         *  factor, allowNested? } ; sans compId / layerIds : la comp active et sa sélection. Une échelle pilotée
+         *  par une expression est sautée. Rien n'est écrit sur un refus (facteur, calque inconnu, comp imbriquée). */
+        scaleKeep: function (args) {
+            var a = args || {}, target = targetOf(a);
+            if (target.error) return reply(target.comp, null, target.error, 'error');
+            var comp = target.comp, layers = target.layers, i;
+            var nested = nestedProblem(comp, a);
+            if (nested) return reply(comp, null, nested, 'error');
+            var bad = factorProblem(a.factor);
+            if (bad) return warn(comp, bad);
+            if (!layers.length) return warn(comp, MSG_NO_LAYERS);
+            var factor = a.factor, time = comp.time, todo = [];
+            var rep = { done: 0, skipped: [], partial: [], layers: [] };
+            for (i = 0; i < layers.length; i++) {
+                var scale = layers[i].property('ADBE Transform Group').property('ADBE Scale');
+                if (!scale) rep.skipped.push(layers[i].name + ' : pas d\'échelle (caméra, lumière)');
+                else if (hasExpression(scale)) rep.skipped.push(layers[i].name + ' : échelle pilotée par une expression');
+                else todo.push({ layer: layers[i], prop: scale });
+            }
+            if (todo.length) {
+                ae.undo(TOOL_NAME + ' : mettre à l\'échelle', function () {
+                    for (var k = 0; k < todo.length; k++) {
+                        var layer = todo[k].layer, prop = todo[k].prop, locked = layer.locked;
+                        var progress = { writes: 0, changed: [] };
+                        try {
+                            if (locked) layer.locked = false;
+                            var before = prop.valueAtTime(time, false);
+                            var keys = scaleProperty(prop, factor, progress);
+                            var entry = { id: ae.layerId(layer), name: layer.name, before: before, after: prop.valueAtTime(time, false), keys: keys };
+                            if (progress.changed.length) entry.changed = progress.changed;
+                            rep.layers.push(entry);
+                            rep.done++;
+                        } catch (e) {
+                            if (progress.writes > 0) rep.partial.push(layer.name + ' : ' + MSG_PARTIAL + ' (' + e.message + ')');
+                            else rep.skipped.push(layer.name + ' : ' + e.message);
+                        } finally {
+                            if (locked) layer.locked = true;
+                        }
+                    }
+                });
+            }
+            return result(comp, rep.done > 0
+                ? 'Échelle × ' + pixels(factor) + ' : ' + S.plural(rep.done, 'calque', 'calques') + ', keyframes comprises'
+                : (rep.partial.length ? 'Échelle × ' + pixels(factor) + ' : aucun calque fini' : 'Aucune échelle changée'), rep);
+        },
+
+        /** Déplace les calques en gardant leur animation : toutes les keyframes de position sont décalées du même
+         *  vecteur, sans en créer. args : { compId?, layerIds?, allowNested? } et soit { dx, dy } (pixels de la comp),
+         *  soit { edges: { left | right | centerX, top | bottom | centerY : pixels }, time?, asBlock? } qui pose un
+         *  bord de la boîte visible : celle de l'ensemble des calques et de leurs enfants (un null compte par ses
+         *  enfants), ou, avec asBlock: false, celle de chaque calque. Seules les racines bougent : un enfant suit son
+         *  parent. Position pilotée par une expression, ou parent à l'échelle nulle : sauté. */
+        moveKeep: function (args) {
+            var a = args || {}, target = targetOf(a);
+            if (target.error) return reply(target.comp, null, target.error, 'error');
+            var comp = target.comp, layers = target.layers, i;
+            var nested = nestedProblem(comp, a);
+            if (nested) return reply(comp, null, nested, 'error');
+            var hasEdges = (a.edges !== undefined && a.edges !== null);
+            var hasDx = (a.dx !== undefined && a.dx !== null), hasDy = (a.dy !== undefined && a.dy !== null);
+            if (hasEdges && (hasDx || hasDy)) return warn(comp, 'Donne dx / dy ou edges, pas les deux');
+            if (!hasEdges && !hasDx && !hasDy) return warn(comp, 'Donne dx / dy (pixels de la comp) ou edges (left, right, centerX, top, bottom, centerY)');
+            var time = comp.time, problem = '';
+            if (hasEdges) problem = edgesProblem(a.edges);
+            else if ((hasDx && !isNumber(a.dx)) || (hasDy && !isNumber(a.dy))) problem = 'dx et dy doivent être des nombres de pixels';
+            if (!problem && a.time !== undefined && a.time !== null) {
+                if (isNumber(a.time)) time = a.time; else problem = 'time doit être un nombre de secondes';
+            }
+            if (problem) return warn(comp, problem);
+            if (!layers.length) return warn(comp, MSG_NO_LAYERS);
+
+            // Seules les racines bougent : un calque dont un ancêtre est aussi listé suit cet ancêtre.
+            var ids = {}, roots = [];
+            for (i = 0; i < layers.length; i++) ids[ae.layerId(layers[i])] = true;
+            for (i = 0; i < layers.length; i++) if (!hasAncestorIn(layers[i], ids)) roots.push(layers[i]);
+
+            // Décalage : commun (dx / dy, ou bords du bloc), ou propre à chaque racine (asBlock: false).
+            var perLayer = hasEdges && a.asBlock === false, common = null, block = null, unmeasured = [];
+            if (!hasEdges) {
+                common = [hasDx ? a.dx : 0, hasDy ? a.dy : 0];
+                if (common[0] === 0 && common[1] === 0) return warn(comp, 'Déplacement nul : donne un dx ou un dy différent de 0');
+            } else if (!perLayer) {
+                block = unionBox(familyOf(comp, layers, ids), time, unmeasured);
+                if (!block) return warn(comp, 'Rien à déplacer : aucune boîte à mesurer dans ces calques ni dans leurs enfants' + unmeasuredText(unmeasured));
+                common = edgeDelta(a.edges, block);
+                if (Math.abs(common[0]) < 1e-9 && Math.abs(common[1]) < 1e-9) return reply(comp, null, 'Déjà en place : rien à déplacer', 'info');
+            }
+
+            var rep = { done: 0, skipped: [], partial: [], delta: common, time: time, layers: [] }, todo = [];
+            if (block) rep.box = block;
+            for (i = 0; i < roots.length; i++) {
+                var root = roots[i], d = common;
+                if (perLayer) {
+                    var own = {};
+                    own[ae.layerId(root)] = true;
+                    var box = boxOf(root, time, unmeasured) || (root.nullLayer ? unionBox(familyOf(comp, [], own), time, unmeasured) : null);
+                    if (!box) { rep.skipped.push(root.name + ' : aucune boîte à mesurer' + unmeasuredText(unmeasured)); continue; }
+                    d = edgeDelta(a.edges, box);
+                }
+                var props = positionProps(root), why = moveProblem(root, props, time);
+                if (why) rep.skipped.push(root.name + ' : ' + why);
+                else todo.push({ layer: root, props: props, delta: d });
+            }
+            if (todo.length) {
+                ae.undo(TOOL_NAME + ' : déplacer', function () {
+                    for (var k = 0; k < todo.length; k++) {
+                        var layer = todo[k].layer, ps = todo[k].props, locked = layer.locked, state = null;
+                        try {
+                            if (locked) layer.locked = false;
+                            state = keysState(ps);
+                            var before = positionAt(ps, time);
+                            movePosition(layer, ps, todo[k].delta, time);
+                            var entry = { id: ae.layerId(layer), name: layer.name, before: before, after: positionAt(ps, time), keys: keyCount(ps) };
+                            if (perLayer) entry.delta = todo[k].delta;
+                            var diff = keysDiff(state, ps);
+                            if (diff.changed.length) entry.changed = diff.changed;
+                            rep.layers.push(entry);
+                            rep.done++;
+                        } catch (e) {
+                            if (state && keysDiff(state, ps).touched) rep.partial.push(layer.name + ' : ' + MSG_PARTIAL + ' (' + e.message + ')');
+                            else rep.skipped.push(layer.name + ' : ' + e.message);
+                        } finally {
+                            if (locked) layer.locked = true;
+                        }
+                    }
+                });
+            }
+            if (unmeasured.length) rep.unmeasured = unmeasured;
+            var summary = rep.partial.length ? 'Déplacement : aucun calque fini' : 'Aucun calque déplacé';
+            if (rep.done > 0) {
+                summary = (perLayer ? 'Bords posés calque par calque' : 'Déplacement de ' + pixels(common[0]) + ' ; ' + pixels(common[1]) + ' px') +
+                    ' : ' + S.plural(rep.done, 'calque', 'calques') + ', keyframes comprises';
+            }
+            return result(comp, summary, rep);
         }
     };
 
@@ -1256,7 +1770,11 @@
         moveKeys:         moveKeys,
         commandId:        commandId,
         writeAllowed:     writeAllowed,
-        convertTextsIn:   convertTextsIn
+        convertTextsIn:   convertTextsIn,
+        factorProblem:    factorProblem,
+        scaleValue:       scaleValue,
+        edgesProblem:     edgesProblem,
+        edgeDelta:        edgeDelta
     };
 
     S.registerTool('toolbox', api);

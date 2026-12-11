@@ -260,6 +260,177 @@ module.exports = function (test) {
         assert.deepEqual(comp.layer(i3).position.value, [50, 50, 300]);
     });
 
+    test('API nullFor { compId, layerIds, name } : sans sélection ni comp active, null nommé, parent des calques, sur leur durée, id rendu', () => {
+        const r = rig();
+        const comp = r.comp;
+        r.A.inPoint = 1; r.A.outPoint = 3;
+        r.B.inPoint = 2; r.B.outPoint = 6;
+        const other = new FakeComp(301, 'Autre');
+        app.project.items.push(other);
+        app.project.activeItem = other;
+        comp.select();
+        const { call } = host();
+        const st = call('nullFor', { compId: 300, layerIds: [r.A.id, r.B.id], name: 'TEXTE' });
+        assert.strictEqual(st.status.level, 'ok');
+        assert.strictEqual(st.status.text, 'Null « TEXTE » relié à 2 calques · Ctrl+Z pour annuler');
+        const nul = comp.layer(1);
+        assert.strictEqual(nul.name, 'TEXTE');
+        assert.strictEqual(nul.nullLayer, true);
+        assert.deepEqual([nul.inPoint, nul.outPoint], [1, 6], 'ceux du groupe');
+        assert.strictEqual(r.L(r.A).parent.name, 'TEXTE');
+        assert.strictEqual(r.L(r.B).parent.name, 'TEXTE');
+        assert.strictEqual(r.L(r.C).parent, null, 'C n\'est pas dans layerIds');
+        assert.deepEqual(nul.position.value, [350, 250]);
+        assert.deepEqual({ id: st.report.null.id, name: st.report.null.name }, { id: nul.id, name: 'TEXTE' });
+        assert.strictEqual(typeof st.report.null.id, 'number');
+        assert.strictEqual(st.report.done, 2);
+        assert.deepEqual(app.undoGroups, ['Boîte à outils : ajouter un null']);
+        assert.strictEqual(app.project.activeItem, other);
+        assert.strictEqual(other.layers.length, 0);
+    });
+
+    test('API nullFor : report.null rendu aussi avec la sélection, sans calque, et pour un seul calque ; name remplace « Contrôle … »', () => {
+        const r = rig();
+        r.comp.select(r.A);
+        const { call } = host();
+        const one = call('nullFor', {});
+        assert.deepEqual({ id: one.report.null.id, name: one.report.null.name }, { id: r.comp.layer(1).id, name: 'Contrôle A' });
+        r.comp.select();
+        const none = call('nullFor', { compId: 300 });
+        assert.ok(/au centre de la composition \(aucun calque sélectionné\)/.test(none.status.text), none.status.text);
+        assert.deepEqual({ id: none.report.null.id, name: none.report.null.name }, { id: r.comp.layer(1).id, name: 'Contrôle' });
+        const named = call('nullFor', { layerIds: [r.B.id], name: 'Bloc' });
+        assert.strictEqual(r.comp.layer(r.comp.layers.findIndex((s) => s.name === 'Bloc') + 1).nullLayer, true);
+        assert.strictEqual(named.report.null.name, 'Bloc');
+        assert.strictEqual(r.L(r.B).parent.name, 'Bloc');
+    });
+
+    test('API nullFor { time } : le centre se mesure à cet instant, la durée du null reste celle du groupe', () => {
+        const r = rig();
+        const a = r.L(r.A);
+        a.position.setValueAtTime(0, [100, 100]);
+        a.position.setValueAtTime(2, [300, 300]);
+        r.A.inPoint = 1; r.A.outPoint = 4;
+        r.comp.time = 0;
+        const { call } = host();
+        const posOf = (st) => r.comp.layer(r.comp.layers.findIndex((s) => s.id === st.report.null.id) + 1).position.value;
+        const dflt = call('nullFor', { layerIds: [r.A.id] });
+        assert.deepEqual(posOf(dflt), [150, 150], 'sans time : comp.time (0 s), boîte de A [100…200]');
+        r.A.parent = null;
+        const st = call('nullFor', { layerIds: [r.A.id], time: 2 });
+        assert.deepEqual(posOf(st), [350, 350], 'boîte de A à t = 2 s : [300…400]');
+        const nul = r.comp.layers.find((s) => s.id === st.report.null.id);
+        assert.deepEqual([nul.inPoint, nul.outPoint], [1, 4], 'durée du groupe, pas de l\'instant mesuré');
+        assert.strictEqual(r.comp.time, 0, 'comp.time pas touché');
+    });
+
+    /** Comp « Rig » où A et B ont le même parent commun P (non sélectionné) ; espionne comp.time :
+     *  writes = chaque valeur écrite, parents = comp.time à chaque pose de parent (« enfant>parent »). */
+    function spyRig(startTime) {
+        const r = rig();
+        const Par = r.comp.addLayer('P');
+        r.A.parent = Par; r.B.parent = Par;
+        r.comp.time = startTime;
+        let t = startTime;
+        const spy = { writes: [], parents: [] };
+        Object.defineProperty(r.comp, 'time', { get: () => t, set: (v) => { spy.writes.push(v); t = v; }, configurable: true, enumerable: true });
+        r.comp.onSetParent = (child, parent) => { spy.parents.push({ link: child.name + '>' + (parent ? parent.name : 'null'), time: t }); };
+        r.comp.select(r.A, r.B);
+        return Object.assign(r, { spy, Par });
+    }
+
+    test('API nullFor { time } : comp.time vaut time quand le null prend son parent commun et quand les calques le prennent pour parent', () => {
+        const r = spyRig(0);
+        const { call } = host();
+        const st = call('nullFor', { time: 2 });
+        assert.strictEqual(st.status.level, 'ok');
+        assert.deepEqual(r.spy.parents, [
+            { link: 'Contrôle>P', time: 2 },
+            { link: 'A>Contrôle', time: 2 },
+            { link: 'B>Contrôle', time: 2 },
+        ], 'la tête de lecture est à time à chaque pose de parent');
+        assert.strictEqual(st.status.text, 'Null « Contrôle » relié à 2 calques · Ctrl+Z pour annuler');
+    });
+
+    test('API nullFor { time } : comp.time retrouve sa valeur d\'origine après l\'appel', () => {
+        const r = spyRig(0.4);
+        const { call } = host();
+        call('nullFor', { time: 2 });
+        assert.strictEqual(r.comp.time, 0.4);
+        assert.deepEqual(r.spy.writes, [2, 0.4], 'une écriture pour aller à time, une pour revenir');
+    });
+
+    test('API nullFor { time } : une écriture qui lève hors du try des calques remet quand même comp.time', () => {
+        const r = spyRig(0.4);
+        r.comp.onSetParent = (child, parent) => {
+            if (parent && parent.name === 'P') throw new Error('parent refusé');   // le null prend le parent commun : hors du try par calque
+        };
+        const { sandbox } = loadHost();
+        const env = callHost(sandbox, 'toolbox', 'nullFor', { time: 2 });
+        assert.strictEqual(env.ok, false, 'l\'erreur remonte');
+        assert.ok(/parent refusé/.test(env.error.message), env.error.message);
+        assert.strictEqual(r.comp.time, 0.4, 'tête de lecture remise malgré l\'erreur');
+        assert.deepEqual(r.spy.writes, [2, 0.4]);
+    });
+
+    test('API nullFor : sans time, ou avec time égal à comp.time, comp.time n\'est jamais écrit', () => {
+        const r = spyRig(1.5);
+        const { call } = host();
+        const none = call('nullFor', {});
+        assert.deepEqual(r.spy.writes, [], 'sans time');
+        assert.strictEqual(none.report.time, 1.5, 'report.time = comp.time');
+        r.comp.select(r.A, r.B);
+        const same = call('nullFor', { time: 1.5 });
+        assert.deepEqual(r.spy.writes, [], 'time = comp.time');
+        assert.strictEqual(same.report.time, 1.5);
+        assert.strictEqual(r.comp.time, 1.5);
+    });
+
+    test('API nullFor { time } : After arrondit comp.time à l\'image ; le centre se mesure à cet instant arrondi, report.time le dit', () => {
+        const r = rig();
+        const a = r.L(r.A);
+        a.position.setValueAtTime(0, [100, 100]);
+        a.position.setValueAtTime(2, [300, 300]);
+        let t = 0;
+        const writes = [];
+        // faux After qui arrondit la tête de lecture à l'image (25 i/s), comme After Effects
+        Object.defineProperty(r.comp, 'time', {
+            get: () => t,
+            set: (v) => { writes.push(v); t = Math.round(v / r.comp.frameDuration) * r.comp.frameDuration; },
+            configurable: true, enumerable: true,
+        });
+        r.comp.select(r.A);
+        const { call } = host();
+        const st = call('nullFor', { time: 1.01 });          // entre deux images : 1,00 s (image 25)
+        const nul = r.comp.layer(r.comp.layers.findIndex((s) => s.id === st.report.null.id) + 1);
+        near(nul.position.value[0], 250, 'x : boîte de A à 1,00 s = [200…300] (à 1,01 s : 252)');
+        near(nul.position.value[1], 250, 'y');
+        near(st.report.time, 1, 'report.time = l\'instant arrondi');
+        assert.deepEqual(writes, [1.01, 0], 'tête amenée à time, puis remise à 0');
+        assert.strictEqual(r.comp.time, 0);
+        r.comp.select(r.A);
+        const same = call('nullFor', {});
+        near(same.report.time, 0, 'sans time : report.time = comp.time');
+        assert.deepEqual(writes, [1.01, 0], 'sans time : comp.time pas écrit');
+    });
+
+    test('API nullFor : calque, comp, name ou time invalides : rien n\'est écrit', () => {
+        const r = rig();
+        const { call } = host();
+        const n = r.comp.numLayers;
+        const unknown = call('nullFor', { layerIds: [r.A.id, 98765] });
+        assert.strictEqual(unknown.status.level, 'error');
+        assert.ok(/98765/.test(unknown.status.text), unknown.status.text);
+        const nocomp = call('nullFor', { compId: 999, layerIds: [r.A.id] });
+        assert.strictEqual(nocomp.status.level, 'error');
+        assert.ok(/id 999/.test(nocomp.status.text), nocomp.status.text);
+        assert.strictEqual(call('nullFor', { layerIds: [r.A.id], name: 12 }).status.level, 'warn');
+        assert.strictEqual(call('nullFor', { layerIds: [r.A.id], name: '' }).status.level, 'warn');
+        assert.strictEqual(call('nullFor', { layerIds: [r.A.id], time: 'x' }).status.level, 'warn');
+        assert.strictEqual(r.comp.numLayers, n);
+        assert.deepEqual(app.undoGroups, []);
+    });
+
     test('API background : forme « Fond » en bas, rectangle et position par expression, couleur choisie ou celle de la comp', () => {
         const r = rig();
         const comp = r.comp;
@@ -609,8 +780,135 @@ module.exports = function (test) {
         assert.deepEqual(v.layer(2).position.value, [500, 300], 'enfant : suit son parent');
         assert.deepEqual(app.project.selection.map((i) => i.name), ['Pub 4x5', 'Pub 1x1', 'Pub 9x16']);
         assert.deepEqual(app.undoGroups, ['Boîte à outils : décliner les formats']);
-        assert.strictEqual(call('duplicateFormats', { ratio: '1:1' }).status.text, '1 composition créée : Pub 1x1 · Ctrl+Z pour annuler');
+        const count = app.project.items.length;
+        const again = call('duplicateFormats', { ratio: '1:1' });   // « Pub 1x1 » existe déjà : refus, rien n'est créé
+        assert.deepEqual([again.status.level, again.status.text], ['error', 'Pub 1x1 existe déjà : rien n\'est créé']);
+        assert.strictEqual(app.project.items.length, count);
         assert.strictEqual(call('duplicateFormats', { ratio: '3:2' }).status.level, 'warn');
+    });
+
+    test('API duplicateFormats { compId, ratio } : comp visée sans être active, id rendus, un nom existant refuse tout', () => {
+        const r = rig();
+        const other = new FakeComp(301, 'Autre');
+        app.project.items.push(other);
+        app.project.activeItem = other;
+        const { call } = host();
+        const st = call('duplicateFormats', { compId: 300, ratio: '1:1' });
+        assert.strictEqual(st.status.text, '1 composition créée : Rig 1x1 · Ctrl+Z pour annuler');
+        assert.deepEqual(st.report.created.map((c) => [c.name, c.width, c.height]), [['Rig 1x1', 1080, 1080]]);
+        assert.strictEqual(typeof st.report.created[0].id, 'number');
+        assert.strictEqual(st.report.created[0].ratio, '1:1');
+        const made = app.project.items.find((i) => i.name === 'Rig 1x1');
+        assert.strictEqual(made.id, st.report.created[0].id, 'l\'id rendu est celui de la comp créée');
+        assert.strictEqual(app.project.activeItem, other, 'la comp active ne change pas');
+        assert.strictEqual(made.layers.length, 3, 'copie de Rig, pas de la comp active');
+        assert.strictEqual(r.comp.width, 1920, 'source intacte');
+        // existe déjà : refus net, aucun groupe d'annulation de plus
+        const count = app.project.items.length, groups = app.undoGroups.length;
+        const again = call('duplicateFormats', { compId: 300, ratio: '1:1' });
+        assert.strictEqual(again.status.level, 'error');
+        assert.strictEqual(again.status.text, 'Rig 1x1 existe déjà : rien n\'est créé');
+        assert.strictEqual(app.project.items.length, count);
+        assert.strictEqual(app.undoGroups.length, groups);
+        // sans ratio : un seul nom pris refuse tout l'appel (rien n'est créé, même pour les formats libres)
+        const all = call('duplicateFormats', { compId: 300 });
+        assert.strictEqual(all.status.level, 'error');
+        assert.strictEqual(all.status.text, 'Rig 1x1 existe déjà : rien n\'est créé');
+        assert.strictEqual(app.project.items.length, count, 'ni Rig 4x5 ni Rig 9x16');
+        assert.strictEqual(app.undoGroups.length, groups);
+    });
+
+    test('API duplicateFormats : tous les formats avec leurs id ; un métrage du même nom ne bloque pas, une comp oui', () => {
+        const r = rig();
+        app.project.items.push(footage('Rig 4x5'));
+        const { call } = host();
+        const st = call('duplicateFormats', {});
+        assert.strictEqual(st.status.level, 'ok');
+        assert.deepEqual(st.report.created.map((c) => [c.name, c.ratio, c.width, c.height]),
+            [['Rig 4x5', '4:5', 1080, 1350], ['Rig 1x1', '1:1', 1080, 1080], ['Rig 9x16', '9:16', 1080, 1920]]);
+        const ids = st.report.created.map((c) => c.id);
+        assert.strictEqual(new Set(ids).size, 3);
+        for (const c of st.report.created) assert.strictEqual(app.project.items.find((i) => i.id === c.id && i instanceof FakeComp).name, c.name);
+        assert.strictEqual(r.comp.width, 1920);
+        // une comp porte déjà « Pub 9x16 » : tout l'appel est refusé, même pour 4x5 et 1x1
+        const clash = new FakeComp(400, 'Pub');
+        app.project.items.push(clash, new FakeComp(401, 'Pub 9x16'));
+        app.project.activeItem = clash;
+        const count = app.project.items.length;
+        const refused = call('duplicateFormats', {});
+        assert.deepEqual([refused.status.level, refused.status.text], ['error', 'Pub 9x16 existe déjà : rien n\'est créé']);
+        assert.strictEqual(app.project.items.length, count, 'aucune comp de plus');
+    });
+
+    test('API duplicateFormats : comp inconnue, aucune comp active, format inconnu ; compId suffit sans comp active', () => {
+        const { call } = host();
+        const none = call('duplicateFormats', {});
+        assert.strictEqual(none.status.level, 'error');
+        assert.ok(/Aucune composition active/.test(none.status.text), none.status.text);
+        rig();
+        const bad = call('duplicateFormats', { compId: 999, ratio: '1:1' });
+        assert.strictEqual(bad.status.level, 'error');
+        assert.ok(/id 999/.test(bad.status.text), bad.status.text);
+        const count = app.project.items.length;
+        app.project.activeItem = null;
+        const fmt = call('duplicateFormats', { compId: 300, ratio: '3:2' });
+        assert.strictEqual(fmt.status.level, 'warn');
+        assert.ok(/3:2/.test(fmt.status.text));
+        assert.strictEqual(app.project.items.length, count);
+        const ok = call('duplicateFormats', { compId: 300, ratio: '9:16' });
+        assert.strictEqual(ok.status.level, 'ok');
+        assert.strictEqual(ok.report.created[0].name, 'Rig 9x16');
+    });
+
+    test('API duplicateFormats : nom en « _16-9 » -> « _1-1 » ; un calque sans vidéo n\'est ni écrit ni listé dans skipped', () => {
+        const r = rig();
+        r.comp.name = 'NIRIO-BZ_01_D2_16-9';
+        r.comp.addLayer('Son', { hasVideo: false });
+        r.comp.layer(r.comp.numLayers).position.setValue([40, 60]);
+        const { call } = host();
+        const st = call('duplicateFormats', { ratio: '1:1' });
+        assert.deepEqual(st.report.created.map((c) => c.name), ['NIRIO-BZ_01_D2_1-1']);
+        assert.deepEqual(Array.from(st.report.skipped), []);
+        assert.strictEqual(st.status.level, 'ok');
+        const v = app.project.items.find((i) => i.name === 'NIRIO-BZ_01_D2_1-1');
+        const find = (n) => v.layer(v.layers.findIndex((s) => s.name === n) + 1);
+        assert.deepEqual(find('Son').position.value, [40, 60], 'rien écrit sur le calque sans vidéo');
+        assert.deepEqual(find('A').position.value, [100 - 420, 100], 'un calque avec vidéo est recentré');
+        assert.strictEqual(st.report.done, 1);
+    });
+
+    test('API duplicateFormats { allowExisting: true } : lève la garde (le panneau), seulement si c\'est exactement true', () => {
+        const r = rig();
+        const { call } = host();
+        call('duplicateFormats', { compId: 300, ratio: '1:1' });
+        const count = app.project.items.length;
+        for (const flag of ['true', 1, false, null]) {
+            const refused = call('duplicateFormats', { compId: 300, ratio: '1:1', allowExisting: flag });
+            assert.strictEqual(refused.status.level, 'error', 'allowExisting: ' + JSON.stringify(flag));
+            assert.strictEqual(refused.status.text, 'Rig 1x1 existe déjà : rien n\'est créé');
+            assert.strictEqual(app.project.items.length, count);
+        }
+        const again = call('duplicateFormats', { compId: 300, ratio: '1:1', allowExisting: true });
+        assert.strictEqual(again.status.text, '1 composition créée : Rig 1x1 · Ctrl+Z pour annuler');
+        assert.strictEqual(again.report.created.length, 1);
+        assert.strictEqual(app.project.items.length, count + 1, 'deux comps « Rig 1x1 » : comme avant la garde');
+        assert.ok(r.comp);
+    });
+
+    test('API format : un calque sans vidéo n\'est pas recentré ni listé dans skipped, les autres comme avant', () => {
+        const r = rig();
+        r.comp.addLayer('Son', { hasVideo: false });
+        r.comp.layer(r.comp.numLayers).position.setValue([40, 60]);
+        const { call } = host();
+        const st = call('format', { ratio: '9:16' });
+        assert.strictEqual(st.status.level, 'ok', st.status.text);
+        assert.deepEqual(Array.from(st.report.skipped), []);
+        assert.strictEqual(st.report.done, 3, 'A, B et C seulement');
+        assert.deepEqual(r.L(r.A).position.value, [100 - 420, 100 + 420]);
+        assert.deepEqual(r.L(r.B).position.value, [500 - 420, 300 + 420]);
+        assert.deepEqual(r.L(r.C).position.value, [900 - 420, 900 + 420]);
+        const son = r.comp.layer(r.comp.layers.findIndex((s) => s.name === 'Son') + 1);
+        assert.deepEqual(son.position.value, [40, 60]);
     });
 
     test('API workArea : zone de travail sur la sélection ; rogner la comp (calques, keyframes, verrouillé, marqueurs, timecode)', () => {
@@ -684,5 +982,567 @@ module.exports = function (test) {
         assert.strictEqual(rot.expressionEnabled, true, 'expression en erreur : laissée telle quelle');
         comp.select();
         assert.ok(/Aucune expression active/.test(call('bakeExpressions', {}).status.text));
+    });
+
+    // ------------------------------------------------------------------------
+    //  scaleKeep et moveKeep : l'animation garde sa forme
+    // ------------------------------------------------------------------------
+
+    const LINEAR = KeyframeInterpolationType.LINEAR, BEZIER = KeyframeInterpolationType.BEZIER;
+    /** Comp 301 « Autre » rendue active, avec un calque X sélectionné : le piège d'un geste qui lirait la comp active. */
+    function otherActive() {
+        const other = new FakeComp(301, 'Autre');
+        app.project.items.push(other);
+        const X = other.addLayer('X');
+        other.select(X);
+        app.project.activeItem = other;
+        return { other, X, view: other.layer(1) };
+    }
+    /** Comp 302 « Externe » dont un calque est la précompo `comp` : `comp.usedIn` n'est plus vide. */
+    function nestInOther(comp) {
+        const outer = new FakeComp(302, 'Externe');
+        app.project.items.push(outer);
+        outer.addLayer('Rig', { source: comp });
+    }
+    const boxLeft = (r, st, t) => r.L(st).position.valueAtTime(t || 0, false)[0] + st.rect.left;
+    const boxRight = (r, st, t) => boxLeft(r, st, t) + st.rect.width;
+
+    test('API scaleKeep : l\'animation garde sa forme (0 → 100 devient 0 → 75), un seul groupe d\'annulation, position intacte', () => {
+        const r = rig();
+        r.comp.time = 1;
+        const A = r.L(r.A);
+        A.scale.setValueAtTime(0, [0, 0]); A.scale.setValueAtTime(1, [100, 100]);
+        const idA = r.A.id;
+        const { call } = host();
+        const st = call('scaleKeep', { compId: 300, layerIds: [idA], factor: 0.75 });
+        assert.deepEqual([A.scale.keyValue(1), A.scale.keyValue(2)].map((v) => v[0]), [0, 75]);
+        assert.deepEqual(A.scale.keyValue(2), [75, 75]);
+        assert.strictEqual(st.report.layers[0].keys, 2);
+        assert.strictEqual(A.scale.numKeys, 2, 'aucune keyframe créée ou perdue');
+        assert.deepEqual([A.scale.keyTime(1), A.scale.keyTime(2)], [0, 1]);
+        assert.deepEqual(A.position.value, [100, 100], 'autour de son point d\'ancrage : la position ne bouge pas');
+        assert.strictEqual(st.status.level, 'ok', st.status.text);
+        assert.strictEqual(st.report.done, 1);
+        assert.deepEqual(st.report.skipped, []);
+        assert.deepEqual(st.report.layers, [{ id: idA, name: 'A', before: [100, 100], after: [75, 75], keys: 2 }], 'valeurs à comp.time');
+        assert.deepEqual(app.undoGroups, ['Boîte à outils : mettre à l\'échelle']);
+    });
+
+    test('API scaleKeep : calque sans clé (valeur × factor), calque 3D (X, Y et Z), calque doublé dans layerIds compté une fois', () => {
+        const r = rig();
+        const D = r.comp.addLayer('D', { threeD: true });
+        r.L(r.B).scale.setValue([80, 60]);
+        const { call } = host();
+        const st = call('scaleKeep', { compId: 300, layerIds: [r.B.id, r.B.id, D.id], factor: 0.5 });
+        assert.deepEqual(r.L(r.B).scale.value, [40, 30], 'une seule fois : 80 × 0,5 et non × 0,25');
+        assert.deepEqual(r.L(D).scale.value, [50, 50, 50], 'Z comme X et Y');
+        assert.deepEqual(r.L(r.A).scale.value, [100, 100], 'hors liste : intact');
+        assert.strictEqual(st.report.done, 2);
+        assert.deepEqual(st.report.layers.map((l) => [l.name, l.keys]), [['B', 0], ['D', 0]]);
+        assert.deepEqual(st.report.layers[0].before, [80, 60]);
+        assert.deepEqual(st.report.layers[0].after, [40, 30]);
+    });
+
+    test('API scaleKeep : vitesses des lissages × factor, influences, interpolations et marques de keyframe inchangées', () => {
+        const r = rig();
+        const s = r.L(r.A).scale;
+        s.setValueAtTime(0, [0, 0]); s.setValueAtTime(1, [100, 100]);
+        s.setInterpolationTypeAtKey(1, LINEAR, BEZIER);
+        s.setTemporalEaseAtKey(1, [new KeyframeEase(0, 20), new KeyframeEase(0, 20)], [new KeyframeEase(40, 75), new KeyframeEase(60, 75)]);
+        s.setInterpolationTypeAtKey(2, BEZIER, BEZIER);
+        s.setTemporalEaseAtKey(2, [new KeyframeEase(100, 30), new KeyframeEase(-80, 30)], [new KeyframeEase(0, 10), new KeyframeEase(0, 10)]);
+        s.setTemporalContinuousAtKey(2, true);
+        const { call } = host();
+        call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 });
+        const speeds = (list) => list.map((e) => e.speed), infl = (list) => list.map((e) => e.influence);
+        assert.deepEqual(speeds(s.keyOutTemporalEase(1)), [20, 30], 'sortie de la clé 1 : 40 et 60 × 0,5');
+        assert.deepEqual(infl(s.keyOutTemporalEase(1)), [75, 75]);
+        assert.deepEqual(speeds(s.keyInTemporalEase(1)), [0, 0]);
+        assert.deepEqual(infl(s.keyInTemporalEase(1)), [20, 20]);
+        assert.deepEqual(speeds(s.keyInTemporalEase(2)), [50, -40], 'entrée de la clé 2, signe gardé');
+        assert.deepEqual(infl(s.keyInTemporalEase(2)), [30, 30]);
+        assert.deepEqual(infl(s.keyOutTemporalEase(2)), [10, 10]);
+        assert.deepEqual([s.keyInInterpolationType(1), s.keyOutInterpolationType(1)], [LINEAR, BEZIER]);
+        assert.deepEqual([s.keyInInterpolationType(2), s.keyOutInterpolationType(2)], [BEZIER, BEZIER]);
+        assert.strictEqual(s.keyTemporalContinuous(2), true);
+        assert.strictEqual(s.keyTemporalContinuous(1), false);
+        assert.deepEqual(s.keyValue(2), [50, 50]);
+    });
+
+    test('API scaleKeep (faux AE strict) : clés mixtes (linéaire / Bézier, Bézier / maintien) : interpolations inchangées de chaque côté, vitesse du côté Bézier × factor', () => {
+        const r = rig();
+        const s = r.L(r.A).scale;
+        s.setValueAtTime(0, [0, 0]); s.setValueAtTime(1, [50, 50]); s.setValueAtTime(2, [100, 100]);
+        s._state.strictEase = true;   // comme AE : changer l'interpolation remet les lissages par défaut, écrire un lissage passe le côté en Bézier
+        const HOLD = KeyframeInterpolationType.HOLD;
+        const e = (speed, infl) => [new KeyframeEase(speed, infl), new KeyframeEase(speed, infl)];
+        const dflt = 16.666666667;
+        s.setInterpolationTypeAtKey(1, LINEAR, BEZIER);
+        s.setTemporalEaseAtKey(1, e(0, dflt), e(60, 75));
+        s._state.keys[0].inEase = e(40, dflt);   // AE rend la vitesse réelle d'un côté linéaire, pas 0
+        s.setInterpolationTypeAtKey(2, BEZIER, BEZIER);
+        s.setTemporalEaseAtKey(2, e(100, 30), e(20, 60));
+        s.setInterpolationTypeAtKey(3, BEZIER, HOLD);
+        s.setTemporalEaseAtKey(3, e(80, 40), e(0, dflt));
+        const types = () => [1, 2, 3].map((k) => [s.keyInInterpolationType(k), s.keyOutInterpolationType(k)]);
+        const before = types();
+        assert.deepEqual(before, [[LINEAR, BEZIER], [BEZIER, BEZIER], [BEZIER, HOLD]], 'mise en place');
+        const { call } = host();
+        call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.75 });
+        assert.deepEqual(types(), before, 'interpolations inchangées de chaque côté');
+        const sp = (list) => list[0].speed, inf = (list) => list[0].influence;
+        assert.deepEqual([sp(s.keyOutTemporalEase(1)), inf(s.keyOutTemporalEase(1))], [45, 75], 'sortie Bézier de la clé mixte : 60 × 0,75, influence gardée');
+        assert.deepEqual([sp(s.keyInTemporalEase(2)), inf(s.keyInTemporalEase(2))], [75, 30]);
+        assert.deepEqual([sp(s.keyOutTemporalEase(2)), inf(s.keyOutTemporalEase(2))], [15, 60]);
+        assert.deepEqual([sp(s.keyInTemporalEase(3)), inf(s.keyInTemporalEase(3))], [60, 40], 'entrée Bézier avant un maintien');
+        assert.deepEqual([s.keyValue(1)[0], s.keyValue(2)[0], s.keyValue(3)[0]], [0, 37.5, 75]);
+    });
+
+    test('API scaleKeep : échelle pilotée par une expression sautée avec sa raison, les autres faites', () => {
+        const r = rig();
+        r.L(r.B).scale.expression = 'value';
+        const { call } = host();
+        const st = call('scaleKeep', { compId: 300, layerIds: [r.A.id, r.B.id, r.C.id], factor: 0.5 });
+        assert.deepEqual(r.L(r.B).scale.value, [100, 100], 'intact');
+        assert.deepEqual([r.L(r.A).scale.value, r.L(r.C).scale.value], [[50, 50], [50, 50]]);
+        assert.strictEqual(st.report.done, 2);
+        assert.deepEqual(st.report.skipped, ['B : échelle pilotée par une expression']);
+        assert.strictEqual(st.status.level, 'warn');
+    });
+
+    test('API scaleKeep : factor 1, 0, négatif, trop grand ou pas un nombre → avertissement, rien d\'écrit', () => {
+        const r = rig();
+        const { call } = host();
+        for (const factor of [1, 0, -2, 10.5, 'x', '0.5', null, undefined, NaN, Infinity]) {
+            const st = call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor });
+            assert.strictEqual(st.status.level, 'warn', 'factor ' + String(factor) + ' : ' + st.status.text);
+            assert.strictEqual(st.report, null);
+        }
+        assert.deepEqual(r.L(r.A).scale.value, [100, 100]);
+        assert.deepEqual(app.undoGroups, [], 'aucun groupe d\'annulation ouvert');
+        assert.strictEqual(call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 10 }).status.level, 'ok', '10 est permis');
+        assert.deepEqual(r.L(r.A).scale.value, [1000, 1000]);
+    });
+
+    test('API scaleKeep : layerIds inconnu ou compId inconnu → erreur qui le nomme, rien d\'écrit', () => {
+        const r = rig();
+        const { call } = host();
+        let st = call('scaleKeep', { compId: 300, layerIds: [r.A.id, 987654], factor: 0.5 });
+        assert.strictEqual(st.status.level, 'error');
+        assert.ok(/987654/.test(st.status.text), st.status.text);
+        assert.deepEqual(r.L(r.A).scale.value, [100, 100], 'même le calque connu reste intact');
+        st = call('scaleKeep', { compId: 424242, layerIds: [r.A.id], factor: 0.5 });
+        assert.strictEqual(st.status.level, 'error');
+        assert.ok(/424242/.test(st.status.text), st.status.text);
+        assert.deepEqual(app.undoGroups, []);
+    });
+
+    test('API scaleKeep et moveKeep : une comp utilisée dans une autre → erreur ; faite avec allowNested: true', () => {
+        const r = rig();
+        nestInOther(r.comp);
+        const { call } = host();
+        const msg = 'cette composition sert dans une autre : passe allowNested: true si c\'est voulu';
+        let st = call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 });
+        assert.strictEqual(st.status.level, 'error');
+        assert.strictEqual(st.status.text, msg);
+        st = call('moveKeep', { compId: 300, layerIds: [r.A.id], dx: 10, dy: 0 });
+        assert.strictEqual(st.status.level, 'error');
+        assert.strictEqual(st.status.text, msg);
+        assert.deepEqual([r.L(r.A).scale.value, r.L(r.A).position.value], [[100, 100], [100, 100]], 'rien n\'est écrit');
+        assert.deepEqual(app.undoGroups, []);
+        st = call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5, allowNested: false });
+        assert.strictEqual(st.status.level, 'error', 'seul true autorise');
+        call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5, allowNested: true });
+        call('moveKeep', { compId: 300, layerIds: [r.A.id], dx: 10, dy: 5, allowNested: true });
+        assert.deepEqual([r.L(r.A).scale.value, r.L(r.A).position.value], [[50, 50], [110, 105]]);
+    });
+
+    test('API scaleKeep et moveKeep : compId et layerIds donnés → ni la comp active ni la sélection n\'y changent rien', () => {
+        const r = rig();
+        r.comp.select(r.B);
+        const o = otherActive();
+        const { call } = host();
+        call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 });
+        call('moveKeep', { compId: 300, layerIds: [r.A.id], dx: 20, dy: 30 });
+        assert.deepEqual([r.L(r.A).scale.value, r.L(r.A).position.value], [[50, 50], [120, 130]]);
+        assert.deepEqual([r.L(r.B).scale.value, r.L(r.B).position.value], [[100, 100], [500, 300]], 'sélectionné dans Rig : pas touché');
+        assert.deepEqual([o.view.scale.value, o.view.position.value], [[100, 100], [0, 0]], 'comp active : pas touchée');
+        const st = call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 });
+        assert.strictEqual(st.comp.id, 300, 'la réponse parle de la comp visée');
+    });
+
+    test('API scaleKeep et moveKeep : sans compId ni layerIds, la comp active et sa sélection ; sans sélection, avertissement', () => {
+        const r = rig();
+        const { call } = host();
+        let st = call('scaleKeep', { factor: 0.5 });
+        assert.strictEqual(st.status.level, 'warn');
+        assert.ok(/Aucun calque/.test(st.status.text), st.status.text);
+        st = call('moveKeep', { dx: 1, dy: 1 });
+        assert.strictEqual(st.status.level, 'warn');
+        assert.ok(/Aucun calque/.test(st.status.text), st.status.text);
+        assert.deepEqual(app.undoGroups, []);
+        r.comp.select(r.A, r.C);
+        call('scaleKeep', { factor: 0.5 });
+        call('moveKeep', { dx: 10, dy: 0 });
+        assert.deepEqual([r.A, r.B, r.C].map((s) => r.L(s).scale.value[0]), [50, 100, 50]);
+        assert.deepEqual([r.A, r.B, r.C].map((s) => r.L(s).position.value[0]), [110, 500, 910]);
+        app.project.activeItem = null;
+        assert.strictEqual(call('scaleKeep', { factor: 0.5 }).status.level, 'error', 'aucune comp active');
+        assert.strictEqual(call('moveKeep', { dx: 1, dy: 1 }).status.level, 'error');
+    });
+
+    test('API scaleKeep et moveKeep : calque verrouillé déverrouillé le temps d\'écrire, puis reverrouillé', () => {
+        const r = rig();
+        r.A.locked = true;
+        const { call } = host();
+        const s = call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 });
+        const m = call('moveKeep', { compId: 300, layerIds: [r.A.id], dx: 10, dy: 10 });
+        assert.strictEqual(s.report.done + m.report.done, 2, JSON.stringify([s.report, m.report]));
+        assert.deepEqual([r.L(r.A).scale.value, r.L(r.A).position.value], [[50, 50], [110, 110]]);
+        assert.strictEqual(r.A.locked, true, 'reverrouillé');
+    });
+
+    test('API moveKeep { edges } : le bord gauche du bloc A + B arrive à 56, B garde son écart avec A', () => {
+        const r = rig();
+        const { call } = host();
+        const idA = r.A.id, idB = r.B.id;
+        const st = call('moveKeep', { compId: 300, layerIds: [idA, idB], edges: { left: 56 }, time: 0 });
+        const posA = r.L(r.A).position.value, posB = r.L(r.B).position.value;
+        near(boxLeft(r, r.A), 56); near(posB[0] - posA[0], 400);
+        assert.deepEqual([posA[1], posB[1]], [100, 300], 'axe vertical intact');
+        assert.deepEqual(r.L(r.C).position.value, [900, 900], 'hors liste : intact');
+        assert.strictEqual(st.status.level, 'ok', st.status.text);
+        assert.deepEqual(st.report.delta, [-44, 0]);
+        assert.strictEqual(st.report.done, 2);
+        assert.deepEqual(st.report.skipped, []);
+        assert.deepEqual(st.report.layers, [
+            { id: idA, name: 'A', before: [100, 100], after: [56, 100], keys: 0 },
+            { id: idB, name: 'B', before: [500, 300], after: [456, 300], keys: 0 },
+        ]);
+        assert.deepEqual(app.undoGroups, ['Boîte à outils : déplacer']);
+    });
+
+    test('API moveKeep { dx, dy } : clés de position toutes décalées du même vecteur, sans clé créée, interpolations et tangentes gardées', () => {
+        const r = rig();
+        const p = r.L(r.A).position;
+        p.setValueAtTime(0, [100, 100]); p.setValueAtTime(1, [200, 100]); p.setValueAtTime(2, [300, 150]);
+        p.setInterpolationTypeAtKey(2, LINEAR, BEZIER);
+        p.setSpatialTangentsAtKey(2, [-10, 0], [25, 5]);
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [r.A.id, r.B.id], dx: 30, dy: -10 });
+        assert.strictEqual(p.numKeys, 3, 'aucune clé créée');
+        assert.deepEqual([1, 2, 3].map((k) => p.keyValue(k)), [[130, 90], [230, 90], [330, 140]]);
+        assert.deepEqual([1, 2, 3].map((k) => p.keyTime(k)), [0, 1, 2]);
+        assert.deepEqual([p.keyInInterpolationType(2), p.keyOutInterpolationType(2)], [LINEAR, BEZIER]);
+        assert.deepEqual([p.keyInSpatialTangent(2), p.keyOutSpatialTangent(2)], [[-10, 0], [25, 5]], 'tangentes relatives : inchangées');
+        assert.deepEqual(r.L(r.B).position.value, [530, 290], 'calque sans clé : sa valeur');
+        assert.deepEqual(st.report.delta, [30, -10]);
+        assert.deepEqual(st.report.layers.map((l) => l.keys), [3, 0]);
+        assert.deepEqual(st.report.layers[0].before, [100, 100], 'position à comp.time');
+        assert.deepEqual(st.report.layers[0].after, [130, 90]);
+    });
+
+    test('API moveKeep : enfant d\'un parent tourné de 90° → le dx de la comp devient un dy dans l\'espace du parent', () => {
+        const r = rig();
+        const P = r.comp.addLayer('P');
+        const D = r.comp.addLayer('D');
+        r.L(P).position.setValue([0, 0]);
+        r.L(P).rotation.setValue(90);
+        r.L(D).parent = r.L(P);
+        r.L(D).position.setValue([50, 50]);
+        const { call } = host();
+        call('moveKeep', { compId: 300, layerIds: [D.id], dx: 30, dy: 10 });
+        const v = r.L(D).position.value;
+        near(v[0], 60); near(v[1], 20);   // (30, 10) de la comp = (10, -30) dans l'espace du parent
+        assert.deepEqual(r.L(P).position.value, [0, 0], 'le parent ne bouge pas');
+    });
+
+    test('API moveKeep : dimensions séparées, clés de X et de Y décalées sans clé créée', () => {
+        const r = rig();
+        const D = r.comp.addLayer('D');
+        const d = r.L(D);
+        d.position.dimensionsSeparated = true;
+        const X = d.transform.property('ADBE Position_0'), Y = d.transform.property('ADBE Position_1');
+        X.setValueAtTime(0, 200); X.setValueAtTime(1, 300);
+        Y.setValue(300);
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [D.id], dx: 10, dy: 20 });
+        assert.deepEqual([X.numKeys, X.keyValue(1), X.keyValue(2), Y.numKeys, Y.value], [2, 210, 310, 0, 320]);
+        assert.strictEqual(st.report.layers[0].keys, 2);
+        assert.deepEqual(st.report.layers[0].before, [200, 300]);
+        assert.deepEqual(st.report.layers[0].after, [210, 320]);
+    });
+
+    test('API moveKeep { edges } : un nul sans boîte compte par ses enfants ; sans enfant, aucune boîte à mesurer', () => {
+        const r = rig();
+        const N = r.comp.addLayer('N', { nullLayer: true });
+        const E1 = r.comp.addLayer('E1');
+        const E2 = r.comp.addLayer('E2');
+        const lone = r.comp.addLayer('Seul', { nullLayer: true });
+        r.L(N).position.setValue([1000, 500]);
+        r.L(E1).parent = r.L(N); r.L(E1).position.setValue([0, 0]);
+        r.L(E2).parent = r.L(N); r.L(E2).position.setValue([200, 0]);
+        const { call } = host();
+        // boîte des enfants : de 1000 à 1300 (centre 1150)
+        const st = call('moveKeep', { compId: 300, layerIds: [N.id], edges: { centerX: 960 } });
+        near(r.L(N).position.value[0], 810);
+        assert.deepEqual([r.L(E1).position.value, r.L(E2).position.value], [[0, 0], [200, 0]], 'les enfants suivent leur parent');
+        near(r.L(N).position.value[0] + r.L(E1).position.value[0], 810, 'la boîte de E1 est maintenant à 810');
+        assert.deepEqual(st.report.delta, [-190, 0]);
+        assert.deepEqual(st.report.layers.map((l) => l.name), ['N']);
+        const none = call('moveKeep', { compId: 300, layerIds: [lone.id], edges: { left: 0 } });
+        assert.strictEqual(none.status.level, 'warn');
+        assert.ok(/aucune boîte à mesurer/.test(none.status.text), none.status.text);
+        assert.deepEqual(r.L(lone).position.value, [0, 0], 'rien d\'écrit');
+        assert.deepEqual(app.undoGroups, ['Boîte à outils : déplacer'], 'un seul groupe : celui du premier appel');
+    });
+
+    test('API moveKeep { edges } : seules les racines bougent, mais la boîte d\'un descendant listé (ou non) compte', () => {
+        const r = rig();
+        const K = r.comp.addLayer('K');
+        r.L(K).parent = r.L(r.A);
+        r.L(K).position.setValue([300, 0]);   // boîte de K dans la comp : de 400 à 500
+        const { call } = host();
+        let st = call('moveKeep', { compId: 300, layerIds: [r.A.id, K.id], edges: { right: 600 } });
+        assert.deepEqual(r.L(r.A).position.value, [200, 100], 'bloc A + K : bord droit 500 → 600');
+        assert.deepEqual(r.L(K).position.value, [300, 0], 'K suit A : pas déplacé en plus');
+        assert.deepEqual(st.report.layers.map((l) => l.name), ['A']);
+        st = call('moveKeep', { compId: 300, layerIds: [r.A.id], edges: { right: 700 } });   // K non listé : compte quand même
+        assert.deepEqual(r.L(r.A).position.value, [300, 100], 'bord droit du bloc 600 → 700');
+        assert.deepEqual(r.L(K).position.value, [300, 0]);
+        st = call('moveKeep', { compId: 300, layerIds: [r.A.id], edges: { right: 700 }, asBlock: false });
+        assert.deepEqual(r.L(r.A).position.value, [600, 100], 'asBlock: false : A seul, son bord droit 400 → 700');
+    });
+
+    test('API moveKeep { edges, asBlock: false } : chaque calque avec sa propre boîte', () => {
+        const r = rig();
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [r.A.id, r.B.id], edges: { left: 56 }, asBlock: false });
+        assert.deepEqual([r.L(r.A).position.value, r.L(r.B).position.value], [[56, 100], [56, 300]]);
+        assert.strictEqual(st.report.delta, null, 'pas de décalage commun');
+        assert.deepEqual(st.report.layers.map((l) => l.delta), [[-44, 0], [-444, 0]]);
+        near(boxLeft(r, r.A), 56); near(boxLeft(r, r.B), 56);
+    });
+
+    test('API moveKeep { edges } : centre, haut et bas ; time : la boîte est mesurée à cet instant', () => {
+        const r = rig();
+        const p = r.L(r.A).position;
+        p.setValueAtTime(0, [100, 100]); p.setValueAtTime(1, [300, 100]);
+        const { call } = host();
+        call('moveKeep', { compId: 300, layerIds: [r.A.id], edges: { left: 0 }, time: 1 });
+        assert.deepEqual([p.keyValue(1), p.keyValue(2)], [[-200, 100], [0, 100]], 'à 1 s le bord gauche était à 300 : décalage de -300');
+        r.comp.time = 0;
+        call('moveKeep', { compId: 300, layerIds: [r.A.id], edges: { left: 10 } });   // sans time : comp.time = 0, bord gauche à -200
+        assert.deepEqual([p.keyValue(1), p.keyValue(2)], [[10, 100], [210, 100]]);
+        call('moveKeep', { compId: 300, layerIds: [r.B.id], edges: { centerY: 0 } });   // B : 300 → 400, centre 350
+        assert.deepEqual(r.L(r.B).position.value, [500, -50]);
+        call('moveKeep', { compId: 300, layerIds: [r.B.id], edges: { bottom: 1080 } });
+        assert.deepEqual(r.L(r.B).position.value, [500, 980], 'haut -50, bas 50 → 1080');
+        call('moveKeep', { compId: 300, layerIds: [r.B.id], edges: { top: 0, right: 0 } });
+        assert.deepEqual(r.L(r.B).position.value, [-100, 0], 'un bord par axe : top et right ensemble');
+    });
+
+    test('API moveKeep : position pilotée par une expression, ou parent à l\'échelle nulle → sauté avec sa raison, les autres faits', () => {
+        const r = rig();
+        r.L(r.B).position.expression = 'value';
+        const Z = r.comp.addLayer('Z');
+        const K = r.comp.addLayer('K');
+        r.L(Z).scale.setValue([0, 0]);
+        r.L(K).parent = r.L(Z);
+        r.L(K).position.setValue([5, 5]);
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [r.A.id, r.B.id, K.id], dx: 10, dy: 0 });
+        assert.deepEqual(r.L(r.A).position.value, [110, 100]);
+        assert.deepEqual(r.L(r.B).position.value, [500, 300]);
+        assert.deepEqual(r.L(K).position.value, [5, 5]);
+        assert.strictEqual(st.report.done, 1);
+        assert.deepEqual(st.report.skipped, ['B : position pilotée par une expression', 'K : son parent est à l\'échelle nulle']);
+        assert.strictEqual(st.status.level, 'warn');
+        assert.deepEqual(st.report.layers.map((l) => l.name), ['A']);
+    });
+
+    test('API moveKeep : arguments incohérents → avertissement, rien d\'écrit', () => {
+        const r = rig();
+        const { call } = host();
+        const bad = [
+            {},                                              // ni dx / dy ni edges
+            { edges: { left: 1, right: 2 } },                // deux bords sur l'axe X
+            { edges: { left: 1, centerX: 2 } },
+            { edges: { top: 1, bottom: 2 } },                // deux bords sur l'axe Y
+            { edges: { middle: 3 } },                        // bord inconnu
+            { edges: { left: 'x' } },                        // pas un nombre
+            { edges: {} },
+            { edges: { left: 5 }, dx: 3 },                   // dx et edges ensemble
+            { dx: 'x', dy: 0 },
+            { dx: 0, dy: 0 },                                // rien à déplacer
+            { edges: { left: 5 }, time: 'x' },
+        ];
+        for (const a of bad) {
+            const st = call('moveKeep', Object.assign({ compId: 300, layerIds: [r.A.id] }, a));
+            assert.strictEqual(st.status.level, 'warn', JSON.stringify(a) + ' : ' + st.status.text);
+            assert.strictEqual(st.report, null);
+        }
+        assert.deepEqual(r.L(r.A).position.value, [100, 100]);
+        assert.deepEqual(app.undoGroups, []);
+        const ok = call('moveKeep', { compId: 300, layerIds: [r.A.id], dx: 5 });   // dy absent : 0
+        assert.deepEqual(ok.report.delta, [5, 0]);
+    });
+
+    test('API moveKeep : layerIds inconnu → erreur qui le nomme, rien d\'écrit', () => {
+        const r = rig();
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [r.A.id, 777777], dx: 10, dy: 10 });
+        assert.strictEqual(st.status.level, 'error');
+        assert.ok(/777777/.test(st.status.text), st.status.text);
+        assert.deepEqual(r.L(r.A).position.value, [100, 100]);
+        assert.deepEqual(app.undoGroups, []);
+    });
+
+    test('API moveKeep : { edges } déjà en place → information, rien d\'écrit', () => {
+        const r = rig();
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [r.A.id], edges: { left: 100 } });
+        assert.strictEqual(st.status.level, 'info', st.status.text);
+        assert.deepEqual(r.L(r.A).position.value, [100, 100]);
+        assert.deepEqual(app.undoGroups, []);
+    });
+
+    // --- Vague de corrections après la relecture d'ensemble (I8, I11) ---
+
+    /** Remplace le temps d'un test une méthode des propriétés du faux AE (toutes les poignées la partagent). */
+    function patchProps(name, wrap, fn) {
+        const proto = P.PropertyRef.prototype, orig = proto[name];
+        proto[name] = wrap(orig);
+        try { return fn(); } finally { proto[name] = orig; }
+    }
+
+    test('API moveKeep { edges } : la boîte du bloc ne compte que les calques activés et dans leur entrée / sortie à time ; time et box dans le compte rendu', () => {
+        const r = rig();
+        const N = r.comp.addLayer('N', { nullLayer: true });
+        const E1 = r.comp.addLayer('E1', { outPoint: 4 });
+        const E2 = r.comp.addLayer('E2', { inPoint: 4 });
+        r.L(N).position.setValue([500, 500]);
+        r.L(E1).parent = r.L(N); r.L(E1).position.setValue([0, 0]);      // visible à 2 s : boîte 500 → 600
+        r.L(E2).parent = r.L(N); r.L(E2).position.setValue([-300, 0]);   // pas encore là à 2 s : boîte 200 → 300
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [N.id], edges: { left: 56 }, time: 2 });
+        near(r.L(N).position.value[0], 56, 'E1, seul visible, a son bord gauche à 56');
+        assert.deepEqual(st.report.delta, [-444, 0]);
+        assert.strictEqual(st.report.time, 2);
+        assert.deepEqual(st.report.box, { left: 500, top: 500, right: 600, bottom: 600 }, 'la boîte mesurée, avant le déplacement');
+        E2.enabled = false;
+        // à 2 s : E1 seul (E2 éteint et pas encore entré) ; à 5 s : aucun visible, donc tous comptent
+        const late = call('moveKeep', { compId: 300, layerIds: [N.id], edges: { left: 0 }, time: 5 });
+        assert.deepEqual(late.report.box, { left: -244, top: 500, right: 156, bottom: 600 }, 'aucun calque visible à 5 s : la boîte de tous');
+        near(r.L(N).position.value[0], 300);
+    });
+
+    test('API moveKeep { edges } : un calque 3D ne compte pas dans la boîte, il est nommé dans unmeasured ; que du 3D → avertissement, rien d\'écrit', () => {
+        const r = rig();
+        const N = r.comp.addLayer('N', { nullLayer: true });
+        const F = r.comp.addLayer('Plat');
+        const T = r.comp.addLayer('Tel', { threeD: true });
+        r.L(N).position.setValue([500, 500]);
+        r.L(F).parent = r.L(N); r.L(F).position.setValue([0, 0]);
+        r.L(T).parent = r.L(N); r.L(T).position.setValue([-400, 0, 0]);
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [N.id], edges: { left: 100 }, time: 0 });
+        near(r.L(N).position.value[0], 100, 'seule la boîte de « Plat » compte');
+        assert.deepEqual(st.report.unmeasured, [{ id: T.id, name: 'Tel', why: '3D' }]);
+        const lone = r.comp.addLayer('Seul3D', { threeD: true });
+        const before = r.L(lone).position.value;
+        const none = call('moveKeep', { compId: 300, layerIds: [lone.id], edges: { left: 0 }, time: 0 });
+        assert.strictEqual(none.status.level, 'warn');
+        assert.ok(/aucune boîte à mesurer/.test(none.status.text) && /Seul3D/.test(none.status.text), none.status.text);
+        assert.deepEqual(r.L(lone).position.value, before, 'rien d\'écrit');
+    });
+
+    test('API moveKeep { dx } : la conversion dans l\'espace du parent se fait à time (et non à la tête de lecture), time dans le compte rendu', () => {
+        const r = rig();
+        const N = r.comp.addLayer('N', { nullLayer: true });
+        const C = r.comp.addLayer('C2');
+        r.L(N).scale.setValueAtTime(0, [20, 20]); r.L(N).scale.setValueAtTime(1, [100, 100]);
+        r.L(C).parent = r.L(N); r.L(C).position.setValue([0, 0]);
+        r.comp.time = 0;   // tête de lecture où le parent est à 20 %
+        const { call } = host();
+        const st = call('moveKeep', { compId: 300, layerIds: [C.id], dx: 100, dy: 0, time: 1 });
+        near(r.L(C).position.value[0], 100, 'à 1 s le parent est à 100 % : 100 px de la comp = 100 dans son espace');
+        assert.strictEqual(st.report.time, 1);
+        const st2 = call('moveKeep', { compId: 300, layerIds: [C.id], dx: 100, dy: 0 });
+        assert.strictEqual(st2.report.time, 0, 'sans time : la tête de lecture, dite dans le compte rendu');
+    });
+
+    test('API scaleKeep : une interpolation que l\'écriture a changée est dite (layers[].changed), pas réparée, statut d\'avertissement', () => {
+        const r = rig();
+        const s = r.L(r.A).scale;
+        s.setValueAtTime(0, [0, 0]); s.setValueAtTime(1, [100, 100]);
+        s.setInterpolationTypeAtKey(1, LINEAR, BEZIER);
+        const { call } = host();
+        // After qui appliquerait le côté linéaire rendu tel quel : il passe en Bézier
+        const st = patchProps('setTemporalEaseAtKey', (orig) => function (i, a, b) { orig.call(this, i, a, b); this._key(i).inType = BEZIER; },
+            () => call('scaleKeep', { compId: 300, layerIds: [r.A.id], factor: 0.5 }));
+        assert.strictEqual(st.report.done, 1);
+        assert.deepEqual(st.report.layers[0].changed, [{ key: 1, was: { in: 'linear', out: 'bezier' }, now: { in: 'bezier', out: 'bezier' } }],
+            'clé 1 dite ; la clé 2 (linéaire des deux côtés) n\'a pas de lissage réécrit');
+        assert.strictEqual(s.keyInInterpolationType(1), BEZIER, 'pas réparée : réparer remettrait le lissage à zéro');
+        assert.strictEqual(st.status.level, 'warn', st.status.text);
+        assert.ok(/interpolation changée/.test(st.status.text), st.status.text);
+        const plain = call('scaleKeep', { compId: 300, layerIds: [r.B.id], factor: 0.5 });
+        assert.strictEqual(plain.report.layers[0].changed, undefined, 'rien de changé : pas de champ');
+    });
+
+    test('API scaleKeep : exception au milieu des clés d\'un calque → dans partial (pas skipped), « écriture partielle : annule avec Ctrl+Z » ; exception avant toute écriture → skipped', () => {
+        const r = rig();
+        const s = r.L(r.A).scale;
+        s.setValueAtTime(0, [0, 0]); s.setValueAtTime(1, [50, 50]); s.setValueAtTime(2, [100, 100]);
+        const c = r.L(r.C).scale;
+        c.setValueAtTime(0, [10, 10]); c.setValueAtTime(1, [20, 20]);
+        const { call } = host();
+        const boom = (orig) => function (i, v) {
+            if (this._state.matchName === 'ADBE Scale' && i === 2 && this._ctx.layerState.name === 'A') throw new Error('boum');
+            if (this._state.matchName === 'ADBE Scale' && i === 1 && this._ctx.layerState.name === 'C') throw new Error('refus');
+            return orig.call(this, i, v);
+        };
+        const st = patchProps('setValueAtKey', boom, () => call('scaleKeep', { compId: 300, layerIds: [r.A.id, r.B.id, r.C.id], factor: 0.5 }));
+        assert.deepEqual(st.report.partial, ['A : écriture partielle : annule avec Ctrl+Z (boum)']);
+        assert.deepEqual(st.report.skipped, ['C : refus'], 'rien écrit sur C : ignoré comme avant');
+        assert.strictEqual(st.report.done, 1, 'B seul fini');
+        assert.deepEqual(s.keyValue(1), [0, 0]);
+        assert.deepEqual(c.keyValue(1), [10, 10]);
+        assert.strictEqual(st.status.level, 'warn');
+        assert.ok(/à moitié/.test(st.status.text) && /Ctrl\+Z/.test(st.status.text), st.status.text);
+    });
+
+    test('API scaleKeep : compId et layerIds donnés en texte ("300") valent leurs nombres, comme dans layout et mcp', () => {
+        const r = rig();
+        const { call } = host();
+        const st = call('scaleKeep', { compId: '300', layerIds: [String(r.A.id)], factor: 0.5 });
+        assert.strictEqual(st.status.level, 'ok', st.status.text);
+        assert.deepEqual(r.L(r.A).scale.value, [50, 50]);
+        const bad = call('scaleKeep', { compId: 300, layerIds: ['abc'], factor: 0.5 });
+        assert.strictEqual(bad.status.level, 'error');
+        assert.ok(/abc/.test(bad.status.text), bad.status.text);
+    });
+
+    test('API moveKeep : exception au milieu des clés → partial ; interpolation changée par l\'écriture → layers[].changed', () => {
+        const r = rig();
+        const p = r.L(r.A).position;
+        p.setValueAtTime(0, [100, 100]); p.setValueAtTime(1, [200, 100]); p.setValueAtTime(2, [300, 100]);
+        const q = r.L(r.B).position;
+        q.setValueAtTime(0, [500, 300]); q.setValueAtTime(1, [600, 300]);
+        const { call } = host();
+        const HOLD = KeyframeInterpolationType.HOLD;
+        const wrap = (orig) => function (i, v) {
+            if (this._state.matchName === 'ADBE Position' && i === 2 && this._ctx.layerState.name === 'A') throw new Error('boum');
+            orig.call(this, i, v);
+            if (this._state.matchName === 'ADBE Position' && i === 1 && this._ctx.layerState.name === 'B') this._key(i).outType = HOLD;
+        };
+        const st = patchProps('setValueAtKey', wrap, () => call('moveKeep', { compId: 300, layerIds: [r.A.id, r.B.id], dx: 10, dy: 0, time: 0 }));
+        assert.deepEqual(st.report.partial, ['A : écriture partielle : annule avec Ctrl+Z (boum)']);
+        assert.deepEqual(st.report.skipped, []);
+        assert.strictEqual(st.report.done, 1);
+        assert.deepEqual(st.report.layers.map((l) => l.name), ['B']);
+        assert.deepEqual(st.report.layers[0].changed, [{ key: 1, was: { in: 'linear', out: 'linear' }, now: { in: 'linear', out: 'hold' } }]);
+        assert.strictEqual(st.status.level, 'warn');
     });
 };
