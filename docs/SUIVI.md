@@ -998,6 +998,29 @@ le doute, un avertissement, et la planche d'images et le relecteur font le reste
   lève. `report.time` rend l'instant réellement utilisé (sans `time` : `comp.time`). 5 tests ajoutés en tout (faux After qui arrondit
   la tête à l'image, posé dans le test). Suite : 792 réussis, 0 échec.
 
+### 2026-12-12 : Simi-ni 2.1.0 publiée, signée sur le Mac avec un nouveau certificat
+
+Demande de Simon : l'installeur Windows à jour, puis « rends le dépôt public et publie la release », puis « signe sur le Mac ».
+- **Dépôt `NomiSs-S/simi-ni` repassé en public** (il était privé : l'API répondait 404, les installeurs ne pouvaient rien
+  télécharger). Historique de toutes les branches fouillé avant : ni certificat, ni mot de passe, ni jeton. Le compte `gh` actif du
+  Mac est `simon-dvd`, qui ne voit pas le dépôt : les commandes passent par `GH_TOKEN=$(gh auth token --user NomiSs-S)`, sans
+  changer le compte actif.
+- **Nouveau certificat, sur le Mac** (décision de Simon : le certificat de SIMING est sur le PC, injoignable). ZXPSignCmd 4.1.3 macOS
+  (x86_64, tourne par Rosetta) téléchargé du dépôt officiel `Adobe-CEP/CEP-Resources` dans `~/.simini/` (sha256 `bc773fae…fb095`) ;
+  `node tools/make-cert.js` : `~/.simini/simini-cert.p12` (CN Simi-ni, valable jusqu'au 2036-12-09), mot de passe aléatoire dans
+  `~/.simini/cert-password.txt` (600). **Toutes les versions suivantes se signent avec celui-ci** ; celui du PC (`~/.siming`) ne sert plus.
+  Sans risque pour les collègues : depuis la 2.0.0 c'est une autre extension (`com.simini`) et l'installeur extrait le `.zxp` tel quel.
+  À sauvegarder hors du Mac (le dossier entier).
+- **Signer depuis le disque exFAT mettait des « ._ » dans le `.zxp`** (`CSXS/._manifest.xml`, `META-INF/._signatures.xml`,
+  `._META-INF`, `._mimetype`) : macOS les écrit pour le manifeste régénéré et pour ce que ZXPSignCmd pose dans le dossier signé.
+  `release.js` signe maintenant une copie sans « ._ » dans le dossier temporaire du système (`stageClean`, effacée après) ; test ajouté.
+  Suite : 793 réussis, 0 échec.
+- **Release `v2.1.0`** (https://github.com/NomiSs-S/simi-ni/releases/tag/v2.1.0), tag sur `40d8121` de `feat/simi-ni` (`main` est encore
+  à SIMING 1.6.0, rien fusionné) : `Simi-ni-2.1.0.zxp` (69 fichiers, `-verify` : signature et horodatage valides),
+  `Simi-ni-Installer-Windows.bat`, `Simi-ni-Installer-macOS.zip`. Notes : renommage, Animations, mesures de Claude, VFX, correction PSD.
+  Vérifié sans authentification, comme l'installeur : l'API liste `v2.1.0` en premier, le `.zxp` téléchargé est identique à `dist/`.
+  **Pas encore fait** : lancer l'installeur sur un vrai PC Windows.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
@@ -1043,7 +1066,7 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 **Hub et distribution**
 - Vérification automatique des mises à jour dans le panneau.
 - Réglages communs au hub, aux panneaux isolés et au service (un `localStorage` par extension, constaté le 2026-12-04) : les ranger dans un fichier de `<USER_DATA>/Simi-ni/`, comme `claude.json`.
-- Publication automatisée des Releases avec `gh`.
+- Publication automatisée des Releases avec `gh` (faite à la main pour la 2.1.0 : `gh release create`, compte `NomiSs-S`).
 - Passage à UXP quand After Effects le permettra pleinement (seul `bridge.js` à refaire).
 
 ## Erreurs et pièges rencontrés

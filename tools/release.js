@@ -88,6 +88,18 @@ function removeAppleDouble(dir) {
     return removed;
 }
 
+/**
+ * Copie de dir dans le dossier temporaire du système, sans les « ._ ». Signer sur place, sur le disque
+ * exFAT, en recrée : macOS en écrit un pour le manifeste régénéré, et pour META-INF et mimetype que
+ * ZXPSignCmd pose dans le dossier signé ; ils finissaient dans le .zxp. Rend le chemin de la copie.
+ */
+function stageClean(dir) {
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-sign-'));
+    const out = path.join(stage, 'extension');
+    fs.cpSync(dir, out, { recursive: true, filter: (src) => !/^\._/.test(path.basename(src)) });
+    return out;
+}
+
 function sign(list) {
     const tool = process.env.ZXPSIGNCMD;
     if (!tool || !fs.existsSync(tool)) throw new Error('ZXPSIGNCMD doit pointer vers ZXPSignCmd');
@@ -98,7 +110,12 @@ function sign(list) {
     fs.mkdirSync(DIST, { recursive: true });
     const out = path.join(DIST, 'Simi-ni-' + list.version + '.zxp');
     if (fs.existsSync(out)) fs.unlinkSync(out);
-    runZxpSign(tool, ['-sign', path.join(ROOT, 'extension'), out, cert, pwd, '-tsa', TSA]);
+    const src = stageClean(path.join(ROOT, 'extension'));
+    try {
+        runZxpSign(tool, ['-sign', src, out, cert, pwd, '-tsa', TSA]);
+    } finally {
+        fs.rmSync(path.dirname(src), { recursive: true, force: true });
+    }
     return out;
 }
 
@@ -121,7 +138,7 @@ function main(argv) {
     console.log('Première ligne des notes : « Ajout : … » ou « Correction : … » (affichée par l\'installeur).');
 }
 
-module.exports = { installers, writeInstallers, checkRepository, sign, runZxpSign, removeAppleDouble, main, DIST };
+module.exports = { installers, writeInstallers, checkRepository, sign, runZxpSign, removeAppleDouble, stageClean, main, DIST };
 
 if (require.main === module) {
     try {

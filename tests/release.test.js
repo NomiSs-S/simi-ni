@@ -187,6 +187,21 @@ module.exports = function (test) {
         assert.ok(fs.existsSync(path.join(dir, 'host/tools/mcp.jsx')) && fs.existsSync(path.join(dir, 'index.html')));
     });
 
+    test('publication : signature d\'une copie temporaire sans « ._ » (disque exFAT)', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simini-src-'));
+        fs.mkdirSync(path.join(dir, 'CSXS'));
+        for (const f of ['CSXS/manifest.xml', 'CSXS/._manifest.xml', '._mimetype', 'index.html']) fs.writeFileSync(path.join(dir, f), 'x');
+        const out = R.stageClean(dir);
+        try {
+            assert.ok(out.startsWith(os.tmpdir()) && path.basename(out) === 'extension');
+            assert.ok(fs.existsSync(path.join(out, 'CSXS/manifest.xml')) && fs.existsSync(path.join(out, 'index.html')));
+            assert.ok(!fs.existsSync(path.join(out, 'CSXS/._manifest.xml')) && !fs.existsSync(path.join(out, '._mimetype')));
+            assert.ok(fs.existsSync(path.join(dir, 'CSXS/._manifest.xml')), 'la source n\'est pas touchée');
+        } finally {
+            fs.rmSync(path.dirname(out), { recursive: true, force: true });
+        }
+    });
+
     test('publication : --dry-run régénère le manifeste sans signer', () => {
         const zxp = path.join(R.DIST, 'Simi-ni-' + M.readList().version + '.zxp');
         const before = fs.existsSync(zxp);
