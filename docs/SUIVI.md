@@ -998,6 +998,34 @@ le doute, un avertissement, et la planche d'images et le relecteur font le reste
   lève. `report.time` rend l'instant réellement utilisé (sans `time` : `comp.time`). 5 tests ajoutés en tout (faux After qui arrondit
   la tête à l'image, posé dans le test). Suite : 792 réussis, 0 échec.
 
+### 2026-12-16 : `check_method`, la méthode contrôlée au lieu d'être relue (2.2.0, branche `claude/project-thread-lhj4zp`)
+
+Demande de Simon : regarder comment s'est passé `KIABI_84_CDC-1`, être critique, et tout corriger pour un niveau pro, sans petite
+erreur. Constat (journaux de SIMI et de l'app, 08/12) : après chaque retour, une règle de plus s'écrit en texte (consignes, `SKILL.md`,
+fiche client), et la V1 suivante l'oublie encore (« plein de méthode pas appliquée » : bloc prix figé, solides, rush étiré à 150-200 %
+avec mélange d'images, baseline ralentie ; le relecteur a trouvé son des rushs allumé, signature coupée, 16 s au lieu de 15). Une règle
+qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée à la mémoire de l'agent.
+- **`host/tools/method.jsx`** (nouveau, lecture seule) : `readLayer` tire d'After une description simple de chaque calque (nature,
+  source, étirement, mélange d'images, son, remappage, clés et expressions, erreurs d'expression, texte vide, parent animé, contenu
+  d'une précomposition animé) ; `api._core.checkLayers(comp, calques, règles)` juge, pur. Relais `mcp.method`, outil MCP
+  **`check_method`** (`host: 'method'`), ligne dans `INSTRUCTIONS` juste après celle de `scaleKeep` / `moveKeep`.
+- Erreurs : `solid`, `stretch` (vidéo seulement : une image fixe peut être étirée), `frame-blending`, `client-asset-speed` (étirement ≠ 100
+  ou remappage à une autre vitesse que ×1 ou 0 : l'image tenue est permise), `forbidden-layer`, `not-animated` (ni lui, ni un parent,
+  ni sa précomposition sur un niveau), `rush-audio` (seulement si une voix ou une musique est posée), `expression-error`,
+  `missing-footage`, `duration` (zone de travail, à une demi-image près). Avertissements : `voice-cut`, `text-empty`, `hidden-layer`
+  (ni cache, ni repère, ni nul, ni son), `split-element` (même métrage bout à bout, à une image près). Informations :
+  `outside-work-area`, `animated-absent`.
+- Les règles propres au client sont des **motifs** passés par l'appel (`forbidden`, `clientAssets`, `animated`, `voice`), comparés au nom
+  du calque et de sa source sans accents ni casse : ils vivent dans la section « Contrôles » de chaque fiche client de la bibliothèque
+  de SIMI, que l'agent recopie dans l'appel.
+- Faux After : `stretch`, `frameBlendingType` (énumération `FrameBlendingType`), `hasAudio`, `audioEnabled`, `timeRemapEnabled` et
+  `property('ADBE Time Remapping')` (clés `opts.timeRemap`), `FootageItem.footageMissing`.
+- Piège de test : un tableau passé par les tests (autre contexte vm) n'est pas `instanceof Array` dans le bac à sable ; `patterns` lit
+  la longueur. Dans After, le JSON du pont donne des tableaux du même contexte : sans effet.
+- Bornes : 3 000 propriétés lues par calque, 8 niveaux, 200 calques dans une précomposition. Angles morts : le contenu d'une
+  précomposition n'est lu que pour « est-elle animée ? » ; le temps (rythme, trous entre les mouvements) reste à l'œil et au relecteur.
+- Suite : 803 réussis, 0 échec. **Rien essayé dans After** (voir `TESTS-MANUELS.md`, « Contrôle de méthode »).
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.

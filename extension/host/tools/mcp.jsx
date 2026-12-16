@@ -805,6 +805,13 @@
 
     function layout(args) { return layoutCall('check', args); }
 
+    /** check_method : relais vers l'outil « method » (règles de la méthode de Simon). */
+    function method(args) {
+        var tool = S.getTool('method');
+        if (!tool || typeof tool.check !== 'function') throw new Error('Outil de contrôle de méthode non chargé');
+        return tool.check(args);
+    }
+
     // ------------------------------------------------------------------------
     //  API publique
     // ------------------------------------------------------------------------
@@ -819,7 +826,8 @@
         activeComp: activeComp,
         snapshot: snapshot,
         scenes: scenes,
-        layout: layout
+        layout: layout,
+        method: method
     };
 
     api._core = {

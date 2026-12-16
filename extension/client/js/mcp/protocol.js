@@ -36,6 +36,7 @@
         '- Vérifie : relis avec get_comp ou get_properties, et regarde l\'image avec capture_frame quand le rendu compte.',
         '- Mesure au lieu de juger à l\'œil : get_scenes donne les scènes d\'une comp et leurs instants (entrée, repos, sortie) ; check_layout contrôle une comp, ou une déclinaison face à sa source (texte hors cadre ou hors marge, calque perdu, fond détaché, keyframes aplaties) ; capture_sheet montre plusieurs instants en une planche, marges dessinées, la source en face. Regarde tous les instants d\'une scène, pas un seul.',
         '- Ne pose jamais la même valeur sur toutes les keyframes d\'une propriété animée, et n\'arrondis pas une valeur lue : pour réduire ou déplacer un calque animé, simini_tool toolbox / scaleKeep et toolbox / moveKeep gardent l\'animation.',
+        '- Avant chaque relecture et avant de montrer une version : check_method sur la comp principale, avec la durée du brief et les motifs de la fiche du client (forbidden, clientAssets, animated). Corrige chaque erreur ; un avertissement se regarde.',
         '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId.',
         '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log().',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
@@ -263,6 +264,25 @@
             tooLong: 'réduis from / to, passe times, ou infos: false',
         },
         {
+            name: 'check_method',
+            title: 'Contrôle de méthode',
+            description: 'Vérifie qu\'une composition suit la méthode de Simon, ce qui se lit dans le projet sans regarder l\'image : à lancer avant chaque relecture et avant de présenter une version. Erreurs : solid (un solide : calque de forme à la bonne taille, calque d\'effets pour assombrir), stretch (vidéo étirée : un rush court se boucle par remappage puis loopOut("pingpong")), frame-blending (mélange d\'images : fond fantôme), client-asset-speed (un asset du client, clientAssets, étiré ou remappé à une autre vitesse que ×1 ou image tenue), forbidden-layer (calque qui ne s\'importe jamais, forbidden), not-animated (calque qui doit s\'animer, animated, sans clé ni expression, ni sur lui, ni sur un parent, ni dans sa précomposition), rush-audio (son d\'un rush allumé alors qu\'une voix ou une musique est posée), expression-error, missing-footage, duration (zone de travail différente de duration, à une demi-image près). Avertissements : voice-cut (une voix, voice, dépasse la fin du film : dernière phrase coupée ?), text-empty, hidden-layer (calque éteint oublié), split-element (le même métrage posé bout à bout en plusieurs calques : un seul calque qui dure). Informations : outside-work-area, animated-absent. Les motifs (forbidden, clientAssets, animated, voice) se cherchent dans le nom du calque et de sa source, sans accents ni casse ; prends-les dans la fiche du client (section « Contrôles »). Réponse : totals, errors, warnings, infos (code, layer { id, name }, text), comp, rules. Chaque erreur se corrige avant de montrer ; un avertissement se regarde. Lecture seule.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    compId: COMP_ID,
+                    duration: { type: 'number', minimum: 0, description: 'durée du film demandée par le brief, en secondes (comparée à la zone de travail)' },
+                    forbidden: { type: 'array', items: { type: 'string' }, description: 'motifs de calques qui ne s\'importent jamais (ex. « kiabi overlay », « mock up reels »)' },
+                    clientAssets: { type: 'array', items: { type: 'string' }, description: 'motifs des assets du client, jamais ralentis (ex. « outro kiabi », « intro kiabi »)' },
+                    animated: { type: 'array', items: { type: 'string' }, description: 'motifs des calques qui doivent s\'animer (ex. « bloc prix »)' },
+                    voice: { type: 'array', items: { type: 'string' }, description: 'motifs des calques de voix (« voix », « voice » par défaut)' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la réponse (60 par défaut)' },
+                },
+            },
+            annotations: READ_ONLY,
+            host: 'method',
+        },
+        {
             name: 'simini_tool',
             title: 'Geste Simi-ni',
             description: 'Joue un geste des outils Simi-ni sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation) ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId. Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
@@ -346,6 +366,7 @@
             case 'capture_sheet': return 'regarde une planche d\'images';
             case 'get_scenes': return 'liste les scènes';
             case 'check_layout': return 'contrôle une composition';
+            case 'check_method': return 'contrôle la méthode';
             case 'simini_tool': return 'geste ' + String(args.tool) + ' / ' + String(args.action);
             case 'run_extendscript': return String(args.undoName || '').trim() || 'exécute un script';
             case 'ask_user': return 'pose une question';

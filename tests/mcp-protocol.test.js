@@ -49,6 +49,7 @@ module.exports = function (test) {
         assert.ok(verify >= 0);
         assert.strictEqual(lines[verify + 1], '- Mesure au lieu de juger à l\'œil : get_scenes donne les scènes d\'une comp et leurs instants (entrée, repos, sortie) ; check_layout contrôle une comp, ou une déclinaison face à sa source (texte hors cadre ou hors marge, calque perdu, fond détaché, keyframes aplaties) ; capture_sheet montre plusieurs instants en une planche, marges dessinées, la source en face. Regarde tous les instants d\'une scène, pas un seul.');
         assert.strictEqual(lines[verify + 2], '- Ne pose jamais la même valeur sur toutes les keyframes d\'une propriété animée, et n\'arrondis pas une valeur lue : pour réduire ou déplacer un calque animé, simini_tool toolbox / scaleKeep et toolbox / moveKeep gardent l\'animation.');
+        assert.ok(/^- Avant chaque relecture .*check_method.*forbidden, clientAssets, animated/.test(lines[verify + 3]), 'check_method juste après : ' + lines[verify + 3]);
         const gestures = lines[at('- Les gestes Simi-ni')];
         const ending = ' ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId.';
         assert.ok(gestures.endsWith(ending), gestures);
@@ -94,10 +95,10 @@ module.exports = function (test) {
         assert.strictEqual((await pending).content[0].text, 'oui');
     });
 
-    test('mcp protocole : tools/list, dix outils décrits, sans détail interne', async () => {
+    test('mcp protocole : tools/list, onze outils décrits, sans détail interne', async () => {
         const t = setup({});
         const { tools } = (await t.rpc('tools/list')).result;
-        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'capture_sheet', 'get_scenes', 'check_layout', 'simini_tool', 'ask_user']);
+        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'capture_sheet', 'get_scenes', 'check_layout', 'check_method', 'simini_tool', 'ask_user']);
         for (const x of tools) {
             assert.strictEqual(x.inputSchema.type, 'object', x.name);
             assert.ok(x.description.length > 40, x.name);

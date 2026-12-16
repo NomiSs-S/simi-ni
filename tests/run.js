@@ -52,6 +52,7 @@ const FILES = [
     './animations-view.test.js',
     './layout-core.test.js',
     './layout-api.test.js',
+    './method.test.js',
     './vfx-core.test.js',
     './vfx-view.test.js',
     './migrate.test.js',

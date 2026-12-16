@@ -130,6 +130,10 @@ LayerRef.prototype.property = function (x) {
         }
         return new P.GroupRef(st.cameraOptions, this._ctx);
     }
+    if (x === 'ADBE Time Remapping' && Array.isArray(st.timeRemap)) {
+        const keys = st.timeRemap;
+        return { numKeys: keys.length, keyTime: (i) => keys[i - 1][0], keyValue: (i) => keys[i - 1][1], name: 'Time Remap' };
+    }
     if (typeof x === 'number') return null;
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
 };
@@ -142,6 +146,18 @@ Object.defineProperty(LayerRef.prototype, 'trackMatteType', {
 /** Le calque sert de cache à un autre (opts.isTrackMatte) ; il a un cache (opts.hasTrackMatte, After récent). Faux par défaut. */
 Object.defineProperty(LayerRef.prototype, 'isTrackMatte', { get() { return this._state.isTrackMatte === true; } });
 Object.defineProperty(LayerRef.prototype, 'hasTrackMatte', { get() { return this._state.hasTrackMatte === true; } });
+
+/** Mélange d'images (énumération FrameBlendingType). opts.frameBlending : 'FRAME_MIX' | 'PIXEL_MOTION'. */
+const FrameBlendingType = { NO_FRAME_BLEND: 4012, FRAME_MIX: 4013, PIXEL_MOTION: 4014 };
+Object.defineProperty(LayerRef.prototype, 'frameBlendingType', {
+    get() { return FrameBlendingType[this._state.frameBlending || 'NO_FRAME_BLEND']; },
+});
+/** Étirement en % (opts.stretch, 100 par défaut) ; son (opts.hasAudio, opts.audioEnabled vrai par défaut) ;
+ *  remappage temporel (opts.timeRemap : [[temps, valeur]…] des clés de « ADBE Time Remapping »). */
+Object.defineProperty(LayerRef.prototype, 'stretch', { get() { return this._state.stretch === undefined ? 100 : this._state.stretch; } });
+Object.defineProperty(LayerRef.prototype, 'hasAudio', { get() { return this._state.hasAudio === true; } });
+Object.defineProperty(LayerRef.prototype, 'audioEnabled', { get() { return this._state.audioEnabled !== false; } });
+Object.defineProperty(LayerRef.prototype, 'timeRemapEnabled', { get() { return Array.isArray(this._state.timeRemap); } });
 
 /** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par Simi-ni.
  *  SUBTRACT et DIVIDE manquent exprès : selon la version d'After Effects, l'énumération ne les a pas. */
@@ -331,6 +347,7 @@ class FootageItem {
         this.mainSource = mainSource;
         this.hasVideo = o.hasVideo !== undefined ? !!o.hasVideo : true;
         this.hasAudio = !!o.hasAudio;
+        if (o.footageMissing) this.footageMissing = true;   // métrage introuvable sur le disque
         this.parentFolder = o.parentFolder || null;
         this.label = 0;
         this.selected = false;   // panneau Projet
@@ -865,7 +882,7 @@ function createSandbox() {
         TextLayer: TextLayerRef, ShapeLayer: ShapeLayerRef,
         FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
         KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType,
-        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode, TrackMatteType,
+        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode, TrackMatteType, FrameBlendingType,
     };
     // new Shape() : tracé de calque de forme / de masque
     sandbox.Shape = function Shape() { this.vertices = []; this.inTangents = []; this.outTangents = []; this.closed = true; };
@@ -884,7 +901,7 @@ function createSandbox() {
 }
 
 module.exports = {
-    BlendingMode, TrackMatteType, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
+    BlendingMode, TrackMatteType, FrameBlendingType, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
     FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
     KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType, PropertyType: P.PropertyType,
 };
