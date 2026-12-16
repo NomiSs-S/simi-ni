@@ -26,7 +26,7 @@ Claude Code (serveur MCP local, Réglages › Claude ; spec
   son flux JSON, `observe.js` différence d'observation, `markdown.js`), `claude.html` (page de l'extension invisible `com.simini.mcp`).
 - `extension/host/` : `simini.jsx` (JSON, helpers AE, géométrie partagée `SIMINI.geom`, sélection
   de propriétés et keyframes, annulation, routeur),
-  `tools/<id>.jsx` (cœur et API de chaque outil ; `mcp.jsx` : ce que Claude Code lit et exécute, et contexte / photo pour l'onglet Claude ; `layout.jsx` : mesures de mise en page (scènes, contrôle d'une comp, `get_scenes` et `check_layout`), relayées par `mcp.jsx`, en lecture seule et bornées par un budget de temps réel (`budgetSeconds`) ; `psdimport.jsx` : import des PSD,
+  `tools/<id>.jsx` (cœur et API de chaque outil ; `mcp.jsx` : ce que Claude Code lit et exécute, et contexte / photo pour l'onglet Claude ; `layout.jsx` : mesures de mise en page (scènes, contrôle d'une comp, `get_scenes` et `check_layout`), relayées par `mcp.jsx`, en lecture seule et bornées par un budget de temps réel (`budgetSeconds`) ; `method.jsx` : contrôle de méthode (`check_method` : règles de Simon lisibles dans le projet, motifs de la fiche du client), relayé par `mcp.jsx`, lecture seule ; `render.jsx` : rendu par la file d'After sans jamais écraser un fichier (`render_comp`, suivi par `render_status` côté service), relayé par `mcp.jsx` ; `psdimport.jsx` : import des PSD,
   formes recréées, styles de calque recopiés du calque PSD par Copier / Coller).
 - `tests/` : `node tests/run.js`. `tools/` : dev-install, make-cert, release.js, installeurs.
 - `docs/SUIVI.md` : journal, pistes, erreurs. À mettre à jour à chaque session.

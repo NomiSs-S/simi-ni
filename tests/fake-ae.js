@@ -130,6 +130,10 @@ LayerRef.prototype.property = function (x) {
         }
         return new P.GroupRef(st.cameraOptions, this._ctx);
     }
+    if (x === 'ADBE Time Remapping' && Array.isArray(st.timeRemap)) {
+        const keys = st.timeRemap;
+        return { numKeys: keys.length, keyTime: (i) => keys[i - 1][0], keyValue: (i) => keys[i - 1][1], name: 'Time Remap' };
+    }
     if (typeof x === 'number') return null;
     return this.transform.property(x) || this.property('ADBE Effect Parade').property(x);
 };
@@ -142,6 +146,19 @@ Object.defineProperty(LayerRef.prototype, 'trackMatteType', {
 /** Le calque sert de cache à un autre (opts.isTrackMatte) ; il a un cache (opts.hasTrackMatte, After récent). Faux par défaut. */
 Object.defineProperty(LayerRef.prototype, 'isTrackMatte', { get() { return this._state.isTrackMatte === true; } });
 Object.defineProperty(LayerRef.prototype, 'hasTrackMatte', { get() { return this._state.hasTrackMatte === true; } });
+
+/** Mélange d'images (énumération FrameBlendingType). opts.frameBlending : 'FRAME_MIX' | 'PIXEL_MOTION'. */
+const FrameBlendingType = { NO_FRAME_BLEND: 4012, FRAME_MIX: 4013, PIXEL_MOTION: 4014 };
+const RQItemStatus = { WILL_CONTINUE: 3012, NEEDS_OUTPUT: 3013, UNQUEUED: 3014, QUEUED: 3015, RENDERING: 3016, USER_STOPPED: 3017, ERR_STOPPED: 3018, DONE: 3019 };
+Object.defineProperty(LayerRef.prototype, 'frameBlendingType', {
+    get() { return FrameBlendingType[this._state.frameBlending || 'NO_FRAME_BLEND']; },
+});
+/** Étirement en % (opts.stretch, 100 par défaut) ; son (opts.hasAudio, opts.audioEnabled vrai par défaut) ;
+ *  remappage temporel (opts.timeRemap : [[temps, valeur]…] des clés de « ADBE Time Remapping »). */
+Object.defineProperty(LayerRef.prototype, 'stretch', { get() { return this._state.stretch === undefined ? 100 : this._state.stretch; } });
+Object.defineProperty(LayerRef.prototype, 'hasAudio', { get() { return this._state.hasAudio === true; } });
+Object.defineProperty(LayerRef.prototype, 'audioEnabled', { get() { return this._state.audioEnabled !== false; } });
+Object.defineProperty(LayerRef.prototype, 'timeRemapEnabled', { get() { return Array.isArray(this._state.timeRemap); } });
 
 /** Modes de fusion (énumération BlendingMode d'ExtendScript), sous-ensemble utilisé par Simi-ni.
  *  SUBTRACT et DIVIDE manquent exprès : selon la version d'After Effects, l'énumération ne les a pas. */
@@ -331,6 +348,7 @@ class FootageItem {
         this.mainSource = mainSource;
         this.hasVideo = o.hasVideo !== undefined ? !!o.hasVideo : true;
         this.hasAudio = !!o.hasAudio;
+        if (o.footageMissing) this.footageMissing = true;   // métrage introuvable sur le disque
         this.parentFolder = o.parentFolder || null;
         this.label = 0;
         this.selected = false;   // panneau Projet
@@ -657,6 +675,74 @@ function importFile(opts) {
     return root;
 }
 
+
+// ---------------------------------------------------------------------------
+//  File de rendu (app.project.renderQueue)
+// ---------------------------------------------------------------------------
+
+/** Module de sortie : modèles connus, fichier ; forceExt imite un modèle qui impose son extension. */
+class FakeOutputModule {
+    constructor() {
+        this.templates = ['High Quality', 'H.264 - Match Render Settings - 15 Mbps', 'Lossless'];
+        this.template = 'High Quality';
+        this.forceExt = null;
+        this._file = null;
+    }
+    applyTemplate(name) {
+        if (this.templates.indexOf(name) < 0) throw new Error('After Effects error: unable to find template ' + name);
+        this.template = name;
+    }
+    get file() { return this._file; }
+    set file(f) {
+        let p = f.fsName;
+        if (this.forceExt) p = p.replace(/\.[^.\\/]+$/, this.forceExt);
+        this._file = new FakeFile(p);
+    }
+}
+
+class FakeRQItem {
+    constructor(queue, comp) {
+        this.queue = queue;
+        this.comp = comp;
+        this.status = RQItemStatus.QUEUED;
+        this._render = true;
+        this.timeSpanStart = 0;
+        this.timeSpanDuration = comp.duration;
+        this._om = new FakeOutputModule();
+    }
+    get render() { return this._render; }
+    set render(v) {
+        this._render = !!v;
+        if (this.status === RQItemStatus.QUEUED || this.status === RQItemStatus.UNQUEUED) this.status = v ? RQItemStatus.QUEUED : RQItemStatus.UNQUEUED;
+    }
+    outputModule() { return this._om; }
+    remove() { const i = this.queue.items.indexOf(this); if (i >= 0) this.queue.items.splice(i, 1); }
+}
+
+/** render() rend chaque élément QUEUED : écrit `bytes` octets dans son fichier et le passe DONE.
+ *  fail = 'error' (lève comme After), 'stopped' (ERR_STOPPED, rien d'écrit) ou 'empty' (DONE, fichier vide). */
+function makeRenderQueue() {
+    const queue = { rendering: false, renders: [], bytes: 1000, fail: null };
+    const items = [];
+    Object.defineProperty(items, 'add', { configurable: true, value(comp) { const it = new FakeRQItem(queue, comp); items.push(it); return it; } });
+    queue.items = items;
+    Object.defineProperty(queue, 'numItems', { get() { return items.length; } });
+    queue.item = (i) => items[i - 1];
+    queue.render = function () {
+        const done = [];
+        if (this.fail === 'error') throw new Error('After Effects error: render failed');
+        for (const it of items) {
+            if (it.status !== RQItemStatus.QUEUED) continue;
+            done.push(it._om.file ? it._om.file.fsName : null);
+            if (this.fail === 'stopped') { it.status = RQItemStatus.ERR_STOPPED; continue; }
+            if (it._om.file) fs.writeFileSync(it._om.file.fsName, Buffer.alloc(this.fail === 'empty' ? 0 : this.bytes));
+            it.status = RQItemStatus.DONE;
+        }
+        this.renders.push(done);
+    };
+    return queue;
+}
+
 const app = {
     // project.item(i) commence à 1, comme dans ExtendScript
     project: {
@@ -671,6 +757,7 @@ const app = {
         get selection() { return this.items.filter((it) => it.selected); },
         file: null,            // FakeFile du projet enregistré (.aep), null s'il ne l'est pas
         rootFolder: new FolderItem('Racine'),
+        renderQueue: makeRenderQueue(),
     },
     preferences: makePreferences(),
     presetsApplied: [],
@@ -746,6 +833,7 @@ const app = {
         this.project.activeItem = null;
         this.project.items = [];
         this.project.file = null;
+        this.project.renderQueue = makeRenderQueue();
         this.preferences = makePreferences();
         this.presetsApplied = [];
         this.undoDepth = 0;
@@ -865,7 +953,7 @@ function createSandbox() {
         TextLayer: TextLayerRef, ShapeLayer: ShapeLayerRef,
         FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
         KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType,
-        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode, TrackMatteType,
+        PropertyValueType: P.PropertyValueType, PropertyType: P.PropertyType, MaskMode, BlendingMode, TrackMatteType, FrameBlendingType, RQItemStatus,
     };
     // new Shape() : tracé de calque de forme / de masque
     sandbox.Shape = function Shape() { this.vertices = []; this.inTangents = []; this.outTangents = []; this.closed = true; };
@@ -884,7 +972,7 @@ function createSandbox() {
 }
 
 module.exports = {
-    BlendingMode, TrackMatteType, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
+    BlendingMode, TrackMatteType, FrameBlendingType, RQItemStatus, CompItem, FakeComp, LayerRef, CameraLayerRef, LightLayerRef, TextLayerRef, ShapeLayerRef, app, FakeFile, FakeFolder, createSandbox, runFile,
     FootageItem, FolderItem, SolidSource, FileSource, PlaceholderSource, ImportOptions, ImportAsType,
     KeyframeEase: P.KeyframeEase, KeyframeInterpolationType: P.KeyframeInterpolationType, PropertyType: P.PropertyType,
 };
