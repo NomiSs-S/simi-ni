@@ -38,7 +38,7 @@
         '- Ne pose jamais la même valeur sur toutes les keyframes d\'une propriété animée, et n\'arrondis pas une valeur lue : pour réduire ou déplacer un calque animé, simini_tool toolbox / scaleKeep et toolbox / moveKeep gardent l\'animation.',
         '- Avant chaque relecture et avant de montrer une version : check_method sur la comp principale, avec la durée du brief et les motifs de la fiche du client (forbidden, clientAssets, animated). Corrige chaque erreur ; un avertissement se regarde.',
         '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId.',
-        '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log().',
+        '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log(), les valeurs séparées par des virgules : log(\'pos\', p), jamais \'pos \' + p (un tableau collé à un texte lève « diviser par zéro »).',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
         '- SVG : After Effects 2026 peut planter (moteur SVG, polices) en dessinant un SVG importé qui contient du texte. N\'importe que des SVG sans texte (texte retiré ou vectorisé) et recrée les textes en calques texte. Essaie d\'abord un seul fichier.',
         '- Un plantage d\'After Effects perd tout ce qui n\'est pas enregistré : avant un import de nombreux fichiers ou une construction longue, propose à l\'utilisateur d\'enregistrer.',
@@ -62,6 +62,23 @@
         { test: /masqu[ée]e|is hidden/i,
           hint: 'Cause fréquente : ce n\'est pas le calque que tu crois (un calque son n\'a pas d\'opacité). Après copyToComp ou layers.add, ne prends pas comp.layer(1) : copyToComp pose la copie au-dessus du calque sélectionné. Retrouve le calque par son nom ou son id, et relis ce que l\'appel a déjà changé.' }
     ];
+
+    /**
+     * Lignes du code où un texte est collé par « + » à une valeur qui peut être un tableau (position, échelle,
+     * couleur, valueAtTime…) : la cause du « diviser par zéro » revenue 17 fois dans les deux KIABI_84
+     * (08 au 15/12/2026), malgré le rappel. Rend [{ line, text }] (au plus 5), à montrer avec l'erreur.
+     */
+    mcp.suspectConcats = function (code) {
+        const ARRAYISH = /(\.value\b|valueAtTime\s*\(|\.position\b|\.scale\b|\.anchorPoint\b|\.color\b|sourceRectAtTime\s*\(|\.keyValue\s*\(|toComp\s*\(|fromComp\s*\()/;
+        const QUOTE_PLUS = /(['"])[^'"]*\1\s*\+|\+\s*(['"])/;
+        const out = [];
+        String(code || '').split('\n').forEach((text, i) => {
+            if (out.length < 5 && QUOTE_PLUS.test(text) && ARRAYISH.test(text) && !/\.toString\s*\(|String\s*\(|\.join\s*\(/.test(text)) {
+                out.push({ line: i + 1, text: text.trim().slice(0, 160) });
+            }
+        });
+        return out;
+    };
 
     /** Gestes Simi-ni joignables par simini_tool : outil -> action -> arguments et effet. */
     mcp.GESTURES = {
@@ -348,10 +365,14 @@
     }
 
     /** Texte d'un échec de run_extendscript : message, ligne, rappel ES3, changements restés, journal. */
-    function runFailure(r) {
+    function runFailure(r, code) {
         const parts = ['Erreur : ' + r.error + (r.line ? ' (ligne ' + r.line + ')' : '')];
         if (r.syntax) parts.push(mcp.SYNTAX_HINT);
         for (const h of mcp.ERROR_HINTS) if (h.test.test(String(r.error))) parts.push(h.hint);
+        if (/diviser par z[ée]ro|divide by zero|bad numeric result/i.test(String(r.error))) {
+            const lines = mcp.suspectConcats(code);
+            if (lines.length) parts.push('Lignes suspectes (texte + valeur qui peut être un tableau) :\n' + lines.map((l) => '  ' + l.line + ' : ' + l.text).join('\n') + '\nRemplace par log(\'texte\', valeur) (une virgule) ou valeur.toString().');
+        }
         if (r.undo) parts.push('Ce qui a été fait avant l\'erreur reste en place, dans le groupe « ' + r.undo + ' » : l\'utilisateur peut l\'annuler par Ctrl+Z (Cmd+Z), ou corrige-le par un autre appel.');
         if (r.logs && r.logs.length) parts.push('Journal :\n' + r.logs.join('\n'));
         return textResult(parts.join('\n'), true);
@@ -418,7 +439,7 @@
                 const code = typeof args.code === 'string' ? args.code : '';
                 if (!code.trim()) return errorResult('code manquant : le corps de fonction ExtendScript à exécuter');
                 const r = await call('mcp', 'run', { code, undoName: args.undoName || '' }, { timeoutMs: timeoutOf(args) });
-                if (!r || !r.ok) return runFailure(r || { error: 'réponse vide du cœur hôte' });
+                if (!r || !r.ok) return runFailure(r || { error: 'réponse vide du cœur hôte' }, code);
                 const out = { value: r.value, undo: r.undo };
                 if (r.logs && r.logs.length) out.logs = r.logs;
                 return textResult(out);

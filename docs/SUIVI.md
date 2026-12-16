@@ -1025,6 +1025,13 @@ qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée �
 - Bornes : 3 000 propriétés lues par calque, 8 niveaux, 200 calques dans une précomposition. Angles morts : le contenu d'une
   précomposition n'est lu que pour « est-elle animée ? » ; le temps (rythme, trous entre les mouvements) reste à l'œil et au relecteur.
 - Suite : 803 réussis, 0 échec. **Rien essayé dans After** (voir `TESTS-MANUELS.md`, « Contrôle de méthode »).
+- **Même jour, d'après les journaux des deux projets (lus sur le PC)** : `diviser par zéro` est revenu 17 fois (8 dans
+  `KIABI_84_CDC-03`, 9 dans `CDC-1`) malgré le rappel. `mcp.suspectConcats(code)` montre maintenant, avec l'erreur, les lignes où un
+  texte est collé par « + » à une valeur qui peut être un tableau (`.value`, `valueAtTime(`, `.position`, `.scale`, `.color`,
+  `sourceRectAtTime(`, `keyValue(`, `toComp(`…), sauf celles déjà converties (`toString(`, `String(`, `join(`), au plus 5 ;
+  `INSTRUCTIONS` dit d'écrire `log('pos', p)`. Aussi relevé, hors de ce dépôt : liaison perdue à chaque relance d'After (trois
+  cartes de reconnexion, 13 min), rendu par `run_extendscript` coupé à 300 s et `aerender` qui plante sur le PC (« connexion fermée
+  par l'hôte distant ») : pistes ci-dessous.
 
 ## Pistes
 
@@ -1067,6 +1074,11 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 **Idées de Simon notées le 2026-10-06 (étude faite, pas encore demandées)**
 - ~~Copier la frame courante dans le presse-papier~~ (fait, Boîte à outils 1.3.0). Restent pour la boîte d'outils rares : exporter la frame, copier timecode / infos de comp / noms de calques, médias manquants, polices, convertir expressions en keyframes, zone de travail.
 - Retours Frame.io : d'abord vérifier le panneau Frame.io intégré d'AE ; sinon API v4 (OAuth Adobe, serveur local Node pour le retour), recherche de la vidéo par nom normalisé, mémoire compo ↔ vidéo dans le commentaire de comp, saut à la frame, cocher un retour. Limites : décalage de timecode et de cadence, versions, annotations dessinées.
+
+**Rendu (vu dans KIABI_84, 14 et 15/12/2026)**
+- Un geste de rendu qui ne bloque pas l'appel MCP : file de rendu lancée, avancement lu ensuite (aujourd'hui `renderQueue.render()` dans
+  `run_extendscript` dépasse 300 s, et `aerender` à côté d'After ouvert plante sur le PC). À concevoir avec Simon.
+- Reconnexion automatique du service MCP après une relance d'After (aujourd'hui l'agent pose des cartes « reconnexion »).
 
 **Hub et distribution**
 - Vérification automatique des mises à jour dans le panneau.

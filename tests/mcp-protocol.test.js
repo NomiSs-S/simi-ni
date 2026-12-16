@@ -177,13 +177,19 @@ module.exports = function (test) {
         assert.ok(!/Cause fréquente/.test(text), 'pas de rappel sans cause connue');
         next = { ok: false, error: 'Erreur : résultat numérique incorrect (diviser par zéro ?)', line: 5, undo: 'Claude : script' };
         assert.ok(/toString\(\)/.test((await t.tool('run_extendscript', { code: 'return "a"+[1,2];' })).content[0].text));
+        // Les lignes où un texte est collé à une valeur qui peut être un tableau sont montrées (KIABI_84 : 17 fois).
+        const code = 'var l = comp.layer(1);\nvar p = l.transform.position.value;\nlog("pos " + l.transform.position.value);\nlog("ok " + l.name);\nreturn "s=" + l.scale.valueAtTime(1, false).toString();';
+        const div = (await t.tool('run_extendscript', { code })).content[0].text;
+        assert.ok(/Lignes suspectes/.test(div) && /  3 : log\("pos " \+ l\.transform\.position\.value\);/.test(div), div);
+        assert.ok(!/  4 :/.test(div) && !/  5 :/.test(div), 'ni un nom, ni une valeur déjà en texte');
+        assert.ok(/log\('texte', valeur\)/.test(div));
         next = { ok: false, error: 'After Effects (erreur) : Opération impossible car la propriété ou une propriété parent est masquée.', line: 9, undo: 'Claude : script' };
         assert.ok(/copyToComp/.test((await t.tool('run_extendscript', { code: 'x();' })).content[0].text));
         next = { ok: false, syntax: true, error: 'Erreur de syntaxe : Expected: ;', logs: [] };
         assert.ok(/ES3/.test((await t.tool('run_extendscript', { code: 'let a = 1' })).content[0].text));
         const empty = await t.tool('run_extendscript', { code: '  ' });
         assert.strictEqual(empty.isError, true);
-        assert.strictEqual(t.calls.length, 5, 'code vide : After Effects pas dérangé');
+        assert.strictEqual(t.calls.length, 6, 'code vide : After Effects pas dérangé');
     });
 
     test('mcp protocole : simini_tool, geste connu, inconnu, statut d\'erreur', async () => {
