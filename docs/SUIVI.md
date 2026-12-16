@@ -1016,7 +1016,12 @@ Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec 
 - **Hôte** (`vfx.jsx`) : `inspect({ objet, parTexte })` ; `promptMode` (cadre, texte, rien) ; le masque l'emporte sur les
   mots ; sans masque `boite: null`, `remplacer.masque: null` ; `objectName(masque, mots)`.
 - **Côté SIMI** (`vfx/`, sur le PC) : `roto_sam3.py`, `chaine_roto.py` (moteur, plusieurs objets), `lancer_roto.py`,
-  `importer_vfx.jsx`, `preparer_sam3.py` + `PREPARER_SAM3.bat`, `installer.ps1` : voir le commit de SIMI.
+  `importer_vfx.jsx` (gérait déjà plusieurs caches ; ligne « Méthode » par objet, récapitulatif), `preparer_sam3.py` +
+  `PREPARER_SAM3.bat`, `installer.ps1`, `essai_sam3.py` (cadre, milieu, texte) : commit local SIMI `852d99c` (25 tests Python
+  verts ; suiveur SAM 3 essayé avec des poids aléatoires, mode texte jamais lancé faute de poids). Corrigé au passage :
+  `etat.json` écrit en cp1252 sous Windows (accents abîmés dans le panneau), maintenant en UTF-8.
+- Limites connues : en mode texte, un objet reconnu seulement au milieu du plan commence à sa première image (masque vide
+  avant, signalé par la relecture) ; une relance qui trouve moins d'objets laisse les calques en trop dans `RUSH_`.
 - Tests : `vfx-core` (mode, noms), `vfx-view` (mots, champs du moteur, configuration du PC, vue avec et sans SAM 3,
   préparation, plusieurs planches). `node tests/run.js` : 799 réussis, 0 échec.
 - **Reste** : Simon se connecte à Hugging Face (Préparer SAM 3), puis mesure SAM 3 contre SAM 2.1 (`vfx/essai_sam3.py`) et
