@@ -4,7 +4,7 @@ Outils pour Adobe After Effects, réunis dans un panneau : un rail d'outils, une
 vue par outil, une ligne de statut commune. Chaque outil peut aussi s'ouvrir seul
 dans son propre panneau.
 
-> Version 2.1.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
+> Version 2.2.0 : extension CEP pour After Effects 2024 et plus (Windows, macOS).
 > Simi-ni s'appelait **SIMING** jusqu'à la 1.7.0 : l'installeur retire l'ancienne extension et Simi-ni reprend
 > ses réglages au premier lancement (`docs/INSTALLATION.md`).
 
@@ -203,6 +203,9 @@ Ce que Claude peut faire (outils MCP du serveur `simini`) :
 | `capture_sheet` | voir une planche : plusieurs instants d'une comp en une image, marges dessinées, la comp source en face (`sourceCompId`) ; `saveTo` l'enregistre dans `00_DOCUMENTS/IA/captures` |
 | `get_scenes` | découper une comp en scènes et donner les instants où regarder (entrée, repos, sortie) ; `budgetSeconds` (40 s par défaut) borne le temps passé ; lecture seule |
 | `check_layout` | contrôler une comp par des mesures (texte hors cadre ou hors marge) et, avec `sourceCompId`, une déclinaison face à sa source (calque perdu, disparu ou éteint : `layer-missing`, `layer-hidden` ; fond détaché, keyframes aplaties…) ; la réponse commence par `totals` puis `digest` (une ligne par code et calque, à lire d'abord) ; à un instant où les textes bougent (`moving`), les erreurs sortent en avertissements ; `budgetSeconds` borne le temps passé, `infos: false` allège la réponse ; lecture seule |
+| `check_method` | contrôler qu'une comp suit la méthode de Simon, sans regarder l'image : solide, vidéo étirée ou en mélange d'images, asset du client ralenti (`clientAssets`), calque qui ne s'importe jamais (`forbidden`), calque qui doit s'animer et reste figé (`animated`), son d'un rush allumé sous la voix, voix coupée par la fin, durée différente du brief (`duration`), expression en erreur, métrage manquant, texte vide, calque éteint oublié, même élément posé bout à bout ; les motifs viennent de la section « Contrôles » de la fiche du client ; lecture seule |
+| `render_comp` | rendre une comp par la file de rendu d'After, dans un fichier neuf : un fichier qui existe est refusé avec le nom libre suivant (`_V01` → `_V02`), zone de travail par défaut, modèle de sortie au choix, autres éléments de la file mis de côté puis remis ; répond tout de suite, After rend derrière |
+| `render_status` | suivre ce rendu (`wait` jusqu'à 240 s) : en cours, fini (octets, durée) ou raté (erreur) ; pendant le rendu, les autres outils d'After répondent « rendu en cours » au lieu d'attendre |
 | `simini_tool` | jouer un geste de Quick Tools, de la Boîte à outils ou des Animations ; lister et importer les PSD, poser les libellés |
 | `ask_user` | poser une question dans l'onglet Claude (sans onglet ouvert : « personne pour répondre ») |
 
