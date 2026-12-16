@@ -1032,6 +1032,16 @@ qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée �
   `INSTRUCTIONS` dit d'écrire `log('pos', p)`. Aussi relevé, hors de ce dépôt : liaison perdue à chaque relance d'After (trois
   cartes de reconnexion, 13 min), rendu par `run_extendscript` coupé à 300 s et `aerender` qui plante sur le PC (« connexion fermée
   par l'hôte distant ») : pistes ci-dessous.
+- **Même jour, rendu** (Simon : « finalise tout ça en autonomie ») : `host/tools/render.jsx` (nouveau), relayé par `mcp.renderPrepare`
+  et `mcp.renderRun`, outils MCP **`render_comp`** et **`render_status`**. `prepare` refuse un chemin relatif, un dossier absent, un
+  fichier qui existe déjà (la réponse donne le nom libre suivant : `KIA_V01_9-16` → `KIA_V02_9-16`, `_V02` à la fin sinon) et un modèle de
+  sortie inconnu (avec la liste) ; ajoute la comp à la file (zone de travail par défaut), relit le chemin que la file écrira (un modèle
+  peut changer l'extension) et décoche le temps du rendu les autres éléments prêts. `run` lance la file, remet ces éléments, rend
+  `ok` seulement si le statut est DONE et le fichier non vide. Côté service, `render_comp` rend la main dès la préparation ; le rendu
+  tourne derrière (délai de 6 h) ; tant qu'il tourne, tout autre outil d'After répond « rendu en cours » tout de suite (au lieu d'un
+  délai de 300 s), et `render_status { wait }` attend la fin jusqu'à 240 s. Faux After : `renderQueue` (éléments, modules de sortie,
+  modèles, `RQItemStatus`, échecs simulés). Une seule ligne dans `INSTRUCTIONS` : rendu après accord, contrôle du fichier, jamais par
+  `run_extendscript`. Suite : 810 réussis, 0 échec. **Rien essayé dans After** (`TESTS-MANUELS.md`, « Rendu »).
 
 ## Pistes
 
@@ -1076,9 +1086,9 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Retours Frame.io : d'abord vérifier le panneau Frame.io intégré d'AE ; sinon API v4 (OAuth Adobe, serveur local Node pour le retour), recherche de la vidéo par nom normalisé, mémoire compo ↔ vidéo dans le commentaire de comp, saut à la frame, cocher un retour. Limites : décalage de timecode et de cadence, versions, annotations dessinées.
 
 **Rendu (vu dans KIABI_84, 14 et 15/12/2026)**
-- Un geste de rendu qui ne bloque pas l'appel MCP : file de rendu lancée, avancement lu ensuite (aujourd'hui `renderQueue.render()` dans
-  `run_extendscript` dépasse 300 s, et `aerender` à côté d'After ouvert plante sur le PC). À concevoir avec Simon.
-- Reconnexion automatique du service MCP après une relance d'After (aujourd'hui l'agent pose des cartes « reconnexion »).
+- Faits le 16/12 : `render_comp` / `render_status` (ci-dessus) et le relais de SIMI qui survit aux relances d'After (dépôt `simi-app`).
+- Rendu par Media Encoder (`renderQueue.queueInAME`) : After resterait libre pendant le rendu. À essayer quand AME est installé sur les deux ordis.
+- Contrôle du fichier rendu sans ffmpeg (images noires) : aujourd'hui l'agent le fait avec ffprobe.
 
 **Hub et distribution**
 - Vérification automatique des mises à jour dans le panneau.

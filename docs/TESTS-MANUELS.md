@@ -279,3 +279,13 @@ Dans une comp d'essai (jamais un vrai projet), demander à Claude Code `check_me
 - [ ] une expression cassée (`wiggle(`) : `expression-error` ; un fichier déplacé sur le disque : `missing-footage` ;
 - [ ] la comp n'a pas changé (Ctrl+Z n'a rien à annuler).
 
+## Rendu (`render_comp`, `render_status`, 2.2.0)
+
+Dans un projet d'essai, une comp courte (5 s), un dossier d'essai vide :
+- [ ] `render_comp { file: "<dossier>/ESSAI_V01.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
+- [ ] pendant le rendu, `get_comp` répond « After Effects rend … » sans attendre ; `render_status { wait: 120 }` finit sur `done`, octets > 0 ;
+- [ ] le même `file` une seconde fois : refusé, la réponse propose `ESSAI_V02.mp4` ; la file n'a pas d'élément de plus ;
+- [ ] un élément déjà prêt dans la file avant l'essai n'est pas rendu, et il est de nouveau coché après ;
+- [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
+- [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.
+

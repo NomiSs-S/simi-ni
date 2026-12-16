@@ -26,7 +26,8 @@
     mcp.PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];   // la plus récente d'abord
     mcp.MAX_TEXT = 120000;          // caractères d'une réponse texte
     mcp.DEFAULT_TIMEOUT = 60;       // secondes
-    mcp.CAPTURE_SIZE = 1568;        // grand côté d'une frame envoyée (taille utile pour Claude)
+    mcp.CAPTURE_SIZE = 1568;
+    mcp.RENDER_TIMEOUT = 6 * 3600 * 1000;   // un rendu peut durer : six heures au plus        // grand côté d'une frame envoyée (taille utile pour Claude)
 
     mcp.INSTRUCTIONS = [
         'Tu pilotes After Effects, ouvert sur l\'ordinateur de l\'utilisateur, à travers l\'extension Simi-ni.',
@@ -37,6 +38,7 @@
         '- Mesure au lieu de juger à l\'œil : get_scenes donne les scènes d\'une comp et leurs instants (entrée, repos, sortie) ; check_layout contrôle une comp, ou une déclinaison face à sa source (texte hors cadre ou hors marge, calque perdu, fond détaché, keyframes aplaties) ; capture_sheet montre plusieurs instants en une planche, marges dessinées, la source en face. Regarde tous les instants d\'une scène, pas un seul.',
         '- Ne pose jamais la même valeur sur toutes les keyframes d\'une propriété animée, et n\'arrondis pas une valeur lue : pour réduire ou déplacer un calque animé, simini_tool toolbox / scaleKeep et toolbox / moveKeep gardent l\'animation.',
         '- Avant chaque relecture et avant de montrer une version : check_method sur la comp principale, avec la durée du brief et les motifs de la fiche du client (forbidden, clientAssets, animated). Corrige chaque erreur ; un avertissement se regarde.',
+        '- Rendu, toujours après l\'accord de l\'utilisateur : render_comp { compId, file } écrit un fichier neuf (un fichier existant est refusé, avec le nom libre suivant) ; puis render_status { wait: 120 } jusqu\'à done, et contrôle le fichier (ffprobe, images extraites) avant de le montrer. Jamais de rendu par run_extendscript.',
         '- Les gestes Simi-ni (lissage, ancrage, aligner, répartir, séquencer, null, fond, formats, import des PSD, libellés…) passent par simini_tool ; ils agissent sur la comp active et sa sélection ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId.',
         '- N\'ouvre jamais de boîte de dialogue (alert, confirm, prompt, fenêtre ScriptUI) : After Effects resterait bloqué. Écris avec log(), les valeurs séparées par des virgules : log(\'pos\', p), jamais \'pos \' + p (un tableau collé à un texte lève « diviser par zéro »).',
         '- Demande à l\'utilisateur avant une action lourde ou difficile à défaire : enregistrer, fermer ou ouvrir un projet, supprimer des éléments du projet, écrire ou effacer des fichiers, lancer un rendu, quitter After Effects.',
@@ -300,6 +302,36 @@
             host: 'method',
         },
         {
+            name: 'render_comp',
+            title: 'Rendre une composition',
+            description: 'Rend une composition par la file de rendu d\'After Effects, dans un fichier neuf : à lancer seulement après l\'accord de l\'utilisateur. file : chemin complet, extension comprise ; un fichier qui existe déjà est refusé (une version n\'est jamais écrasée) et la réponse donne le nom libre suivant (_V01 → _V02). Rend la zone de travail (workArea: false pour toute la comp), avec le modèle de sortie donné (template, nom exact ; un nom inconnu renvoie la liste) ou celui d\'After par défaut. Les autres éléments prêts de la file sont mis de côté le temps du rendu, puis remis. Répond tout de suite (job, file, frames) : After Effects est ensuite occupé jusqu\'à la fin, et les autres outils d\'After répondent « rendu en cours ». Suis le rendu avec render_status { wait }. Jamais de rendu par run_extendscript (renderQueue.render, aerender) : il dépasse le délai et bloque tout.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    compId: COMP_ID,
+                    file: { type: 'string', description: 'chemin complet du fichier à écrire, ex. E:\\SIMON_PRO\\KIABI\\KIABI_84\\05_EXPORTS\\KIABI_84_V02_9-16.mp4' },
+                    template: { type: 'string', description: 'modèle de module de sortie (nom exact) ; par défaut celui d\'After' },
+                    workArea: { type: 'boolean', description: 'rendre la zone de travail (vrai par défaut) ; faux : toute la comp' },
+                    timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la préparation (60 par défaut) ; le rendu lui-même n\'a pas de limite' },
+                },
+                required: ['file'],
+            },
+            annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        },
+        {
+            name: 'render_status',
+            title: 'Suivre un rendu',
+            description: 'État du dernier rendu lancé par render_comp : state (running, done, failed), file, secondes écoulées, octets écrits ; à la fin : statut de la file, octets, durée du rendu, erreur. wait : attendre jusqu\'à ce nombre de secondes que le rendu finisse (240 au plus) plutôt que d\'interroger en boucle. Un rendu fini se contrôle avant d\'être montré : ffprobe (durée, débit), quelques images extraites et regardées (aucune image noire).',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    wait: { type: 'integer', minimum: 0, maximum: 240, description: 'secondes d\'attente au plus si le rendu tourne encore (0 par défaut : réponse immédiate)' },
+                },
+            },
+            annotations: READ_ONLY,
+            unqueued: true,
+        },
+        {
             name: 'simini_tool',
             title: 'Geste Simi-ni',
             description: 'Joue un geste des outils Simi-ni sur la comp active et sa sélection, comme un clic dans le panneau (un groupe d\'annulation) ; scaleKeep, moveKeep et nullFor acceptent compId et layerIds, duplicateFormats accepte compId. Prépare d\'abord la sélection avec run_extendscript : comp.openInViewer(), layer.selected = true, prop.selected = true, prop.setSelectedAtKey(k, true). Gestes (outil / action arguments) :\n' + gestureCatalog(),
@@ -388,6 +420,8 @@
             case 'get_scenes': return 'liste les scènes';
             case 'check_layout': return 'contrôle une composition';
             case 'check_method': return 'contrôle la méthode';
+            case 'render_comp': return 'lance un rendu';
+            case 'render_status': return 'suit le rendu';
             case 'simini_tool': return 'geste ' + String(args.tool) + ' / ' + String(args.action);
             case 'run_extendscript': return String(args.undoName || '').trim() || 'exécute un script';
             case 'ask_user': return 'pose une question';
@@ -410,6 +444,31 @@
         }
 
         const timeoutOf = (args) => clampInt(args.timeoutSeconds, 5, 600, mcp.DEFAULT_TIMEOUT) * 1000;
+
+        // Rendu (render_comp) : After Effects est occupé jusqu'à la fin ; le service, lui, reste libre
+        // pour render_status et ask_user. Les autres outils d'After répondent « rendu en cours » tout de suite
+        // au lieu d'attendre leur délai (KIABI_84 : run_extendscript coupé à 300 s pendant un rendu).
+        let job = null;   // { id, file, prepared, startedAt, state: 'running' | 'done' | 'failed', result, error, promise }
+        let jobSeq = 0;
+        const renderBusy = () => !!job && job.state === 'running';
+        const elapsed = () => Math.round((Date.now() - job.startedAt) / 1000);
+        const busyText = () => 'After Effects rend ' + job.file + ' (depuis ' + elapsed() + ' s) : rien d\'autre ne passe avant la fin. Attends avec render_status { wait: 120 }.';
+        function jobView() {
+            const p = job.prepared || {};
+            const out = { job: job.id, state: job.state, file: job.file, comp: p.comp || null, frames: p.frames, duration: p.duration, elapsedSeconds: elapsed() };
+            if (job.state === 'running' && env && env.fs) {
+                try { out.bytesSoFar = env.fs.statSync(job.file).size; } catch (e) { out.bytesSoFar = 0; }
+            }
+            if (job.result) {
+                out.status = job.result.status;
+                out.bytes = job.result.bytes;
+                out.renderSeconds = job.result.seconds;
+            }
+            if (job.error) out.error = job.error;
+            if (job.state === 'done') out.next = 'Contrôle le fichier avant de le montrer : ffprobe (durée = brief, débit), quelques images extraites et regardées (aucune image noire).';
+            if (job.state === 'failed') out.next = 'Dis-le tout de suite à l\'utilisateur, avec l\'erreur ; ne montre pas ce fichier.';
+            return out;
+        }
 
         // get_scenes et check_layout : l'hôte s'arrête de lui-même avant la fin de l'attente (5 s de marge, au moins 5 s de budget).
         // Un budget demandé au-dessus est ramené là ; sans budget demandé, on n'ajoute rien sauf si le défaut de l'hôte (40) dépasse.
@@ -434,6 +493,39 @@
                     .map((o) => (typeof o.description === 'string' && o.description ? { label: o.label, description: o.description } : { label: o.label }));
                 const text = await ask({ question, options, multiple: args.multiple === true, allowText: args.allowText !== false }, meta || { client: '' });
                 return textResult(String(text === undefined || text === null ? mcp.NO_ANSWER : text));
+            },
+            async render_comp(args) {
+                if (renderBusy()) return errorResult(busyText());
+                const file = typeof args.file === 'string' ? args.file.trim() : '';
+                if (!file) return errorResult('file manquant : le chemin complet du fichier à écrire, extension comprise');
+                const prepared = await call('mcp', 'renderPrepare', { compId: args.compId, file, template: args.template, workArea: args.workArea }, { timeoutMs: timeoutOf(args) });
+                const current = job = { id: 'r' + (++jobSeq), file: prepared.file, prepared, startedAt: Date.now(), state: 'running' };
+                current.promise = Promise.resolve()
+                    .then(() => call('mcp', 'renderRun', { index: prepared.index }, { timeoutMs: mcp.RENDER_TIMEOUT }))
+                    .then((r) => {
+                        current.result = r || null;
+                        current.state = r && r.ok ? 'done' : 'failed';
+                        if (current.state === 'failed') {
+                            current.error = (r && r.error) || ('rendu fini sans fichier valable (statut ' + (r ? r.status : '?') + ', ' + (r ? r.bytes : 0) + ' octets)');
+                        }
+                    }, (e) => {
+                        current.state = 'failed';
+                        current.error = (e && e.message) || String(e);
+                    });
+                return textResult(Object.assign(jobView(), {
+                    othersPaused: prepared.othersPaused,
+                    message: 'Rendu lancé. After Effects est occupé jusqu\'à la fin : suis-le avec render_status { wait: 120 }, sans autre appel à After.',
+                }));
+            },
+            async render_status(args) {
+                if (!job) return textResult({ state: 'none', message: 'Aucun rendu lancé depuis le démarrage de Simi-ni.' });
+                const wait = clampInt(args.wait, 0, 240, 0);
+                if (renderBusy() && wait > 0) {
+                    let timer = null;
+                    await Promise.race([job.promise, new Promise((resolve) => { timer = global.setTimeout(resolve, wait * 1000); })]);
+                    global.clearTimeout(timer);
+                }
+                return textResult(jobView(), job.state === 'failed');
             },
             async run_extendscript(args) {
                 const code = typeof args.code === 'string' ? args.code : '';
@@ -567,7 +659,8 @@
             const args = isObject(rawArgs) ? rawArgs : {};
             let result;
             try {
-                if (def.unqueued) result = await runners[name](args, meta);
+                if (renderBusy() && !def.unqueued) result = errorResult(busyText());
+                else if (def.unqueued) result = await runners[name](args, meta);
                 else {
                     result = await queued(() => (def.host
                         ? call('mcp', def.host, hostArgs(def, args), { timeoutMs: timeoutOf(args) }).then((data) => textResult(data, false, def.tooLong))

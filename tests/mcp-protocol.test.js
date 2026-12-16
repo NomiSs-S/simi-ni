@@ -95,10 +95,10 @@ module.exports = function (test) {
         assert.strictEqual((await pending).content[0].text, 'oui');
     });
 
-    test('mcp protocole : tools/list, onze outils décrits, sans détail interne', async () => {
+    test('mcp protocole : tools/list, treize outils décrits, sans détail interne', async () => {
         const t = setup({});
         const { tools } = (await t.rpc('tools/list')).result;
-        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'capture_sheet', 'get_scenes', 'check_layout', 'check_method', 'simini_tool', 'ask_user']);
+        assert.deepEqual(tools.map((x) => x.name), ['get_project', 'get_comp', 'get_properties', 'run_extendscript', 'capture_frame', 'capture_sheet', 'get_scenes', 'check_layout', 'check_method', 'render_comp', 'render_status', 'simini_tool', 'ask_user']);
         for (const x of tools) {
             assert.strictEqual(x.inputSchema.type, 'object', x.name);
             assert.ok(x.description.length > 40, x.name);

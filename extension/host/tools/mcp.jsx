@@ -812,6 +812,17 @@
         return tool.check(args);
     }
 
+    /** render_comp : relais vers l'outil « render » (file de rendu, jamais d'écrasement). */
+    function renderCall(fnName, args) {
+        var tool = S.getTool('render');
+        if (!tool || typeof tool[fnName] !== 'function') throw new Error('Outil de rendu non chargé : ' + fnName);
+        return tool[fnName](args);
+    }
+
+    function renderPrepare(args) { return renderCall('prepare', args); }
+
+    function renderRun(args) { return renderCall('run', args); }
+
     // ------------------------------------------------------------------------
     //  API publique
     // ------------------------------------------------------------------------
@@ -827,7 +838,9 @@
         snapshot: snapshot,
         scenes: scenes,
         layout: layout,
-        method: method
+        method: method,
+        renderPrepare: renderPrepare,
+        renderRun: renderRun
     };
 
     api._core = {
