@@ -266,3 +266,36 @@ Un projet **d'essai** enregistré dans `…/03_PROJET/`, à côté de `02_RESSOU
 - [ ] Fin : le calque du rush est devenu `RUSH_PLAN` (même place, même temps) ; masque en mode Aucun ; un seul Ctrl+Z défait l'import. Dans `RUSH_PLAN` : plaque, « ballon (détouré) », CACHE masqué. Un texte glissé sous « ballon (détouré) » passe derrière le ballon, bord propre, sans liseré de l'ancien fond.
 - [ ] Marqueurs « SIMI · roto à relire » sur les images annoncées ; « Voir la planche » ouvre l'image.
 - [ ] Relancer Détourer sur le calque `RUSH_PLAN` (cadre corrigé) : mise à jour sur place, rien en double dans le projet.
+
+## VFX : SAM 3 (2.2.0, PC à carte NVIDIA)
+
+- [ ] Avant préparation : l'outil dit « Moteur : SAM 2.1 · SAM 3 pas encore prêt sur ce PC » et montre **Préparer SAM 3** ; pas de champ de mots.
+- [ ] **Préparer SAM 3** : une console s'ouvre, demande le jeton Hugging Face (masqué), télécharge `facebook/sam3`, essaie un chargement, « Appuie sur une touche ». Sans accès accordé : message qui renvoie vers la page du modèle. Pendant ce temps, le panneau reste utilisable ; à la fin il passe seul à SAM 3 (« SAM 3 prêt »).
+- [ ] Champ « Que détourer ? » : « t-shirt rouge » affiche « SAM 3 cherchera « red t-shirt » » ; un mot inconnu le dit. Entrée lance Détourer. Les mots sont retrouvés à la réouverture.
+- [ ] Sans masque, « femme », Un seul : statut « « femme » dans PLAN : … cherché à partir de l'image k » ; barre « SAM 3 cherche « woman » » ; fin : `RUSH_PLAN` avec « femme (détouré) » ; aucun masque touché.
+- [ ] Même plan, **Tous** (deux personnes dans le plan) : bouton « Détourer tous les « personne » », deux objets détourés (`personne`, `personne_2`) dans la même `RUSH_`, « Voir les 2 planches » ouvre le dossier `ROTO`.
+- [ ] Avec un masque **et** des mots : le cadre l'emporte (statut « cadre sur l'image k »), suivi par SAM 3 (« SAM 3 suit l'objet »).
+- [ ] Comparer sur un plan difficile (objet qui se cache, leurres de la même couleur) avec le même cadre en SAM 2.1 : le bord, les images « à relire », le temps.
+
+## Contrôle de méthode (`check_method`, 2.2.0)
+
+Dans une comp d'essai (jamais un vrai projet), demander à Claude Code `check_method` avec `duration`, `forbidden`, `clientAssets`, `animated` :
+- [ ] un solide sort `solid` ; un calque de forme, rien ;
+- [ ] une vidéo à 150 % sort `stretch` ; avec Calque › Mélange d'images › Mixage d'images, aussi `frame-blending` ; une image fixe étirée, rien ;
+- [ ] l'outro du client à 100 % puis remappée avec la dernière image tenue : rien ; à 120 % : `client-asset-speed` (et pas `stretch`) ;
+- [ ] un rush avec son, sous un fichier de voix : `rush-audio` ; audio du rush coupé : plus rien ;
+- [ ] « bloc prix » sans clé : `not-animated` ; une clé d'échelle dans sa précomposition, ou un nul parent animé : plus rien ;
+- [ ] zone de travail de 16 s pour `duration: 15` : `duration` ; une voix qui dépasse la fin : `voice-cut` ;
+- [ ] une expression cassée (`wiggle(`) : `expression-error` ; un fichier déplacé sur le disque : `missing-footage` ;
+- [ ] la comp n'a pas changé (Ctrl+Z n'a rien à annuler).
+
+## Rendu (`render_comp`, `render_status`, 2.2.0)
+
+Dans un projet d'essai, une comp courte (5 s), un dossier d'essai vide :
+- [ ] `render_comp { file: "<dossier>/ESSAI_V01.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
+- [ ] pendant le rendu, `get_comp` répond « After Effects rend … » sans attendre ; `render_status { wait: 120 }` finit sur `done`, octets > 0 ;
+- [ ] le même `file` une seconde fois : refusé, la réponse propose `ESSAI_V02.mp4` ; la file n'a pas d'élément de plus ;
+- [ ] un élément déjà prêt dans la file avant l'essai n'est pas rendu, et il est de nouveau coché après ;
+- [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
+- [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.
+

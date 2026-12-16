@@ -1021,6 +1021,92 @@ Demande de Simon : l'installeur Windows à jour, puis « rends le dépôt public
   Vérifié sans authentification, comme l'installeur : l'API liste `v2.1.0` en premier, le `.zxp` téléchargé est identique à `dist/`.
   **Pas encore fait** : lancer l'installeur sur un vrai PC Windows.
 
+### 2026-12-16 : SAM 3 sur le PC dans l'outil VFX (2.2.0, branche `claude/project-thread-7nmmc0`)
+
+Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec : § « SAM 3 sur le PC » de
+`docs/superpowers/specs/2026-12-04-vfx-design.md`.
+
+- **Constat sur le PC** (SPLASHR-12, lu par Remote Control) : RTX 3080 10 Go, pilote 560.94 (CUDA 12.6) ; environnement
+  `vision` (Python 3.13, torch 2.14 cu126, **transformers 5.26 qui contient SAM 3**) ; un essai SAM 3 préparé le 07/12 dans
+  `SIMI/outils/sam3` (dépôt officiel, SAM 3.1) sans poids ; Simon pas connecté à Hugging Face sur le PC.
+- **Choix** : SAM 3 par `transformers` dans `vision` (un seul Python, même cache hors ligne). Licence SAM de Meta lue :
+  usage commercial permis (interdits : militaire, ITAR, armes).
+- **Panneau** (`tools/vfx.js`) : champ « Que détourer ? » (mots gardés, Entrée lance), *Un seul / Tous*, ce que SAM 3
+  cherchera (traduction `SIMINI.vfx.toPrompt` : lexique du motion design et de la mode, adjectif devant), bouton
+  principal qui dit ce qu'il fait (« Détourer tous les « personne » »), ligne du moteur, bouton **Préparer SAM 3**
+  (console `PREPARER_SAM3.bat`, configuration relue toutes les 3 s), « Voir les N planches » (dossier `ROTO`) ;
+  `SIMINI.vfx.engineFields` ajoute `moteur`, `texte`, `tous` à `travail.json`. `config()` rend `sam3` et `preparer`.
+- **Hôte** (`vfx.jsx`) : `inspect({ objet, parTexte })` ; `promptMode` (cadre, texte, rien) ; le masque l'emporte sur les
+  mots ; sans masque `boite: null`, `remplacer.masque: null` ; `objectName(masque, mots)`.
+- **Côté SIMI** (`vfx/`, sur le PC) : `roto_sam3.py`, `chaine_roto.py` (moteur, plusieurs objets), `lancer_roto.py`,
+  `importer_vfx.jsx` (gérait déjà plusieurs caches ; ligne « Méthode » par objet, récapitulatif), `preparer_sam3.py` +
+  `PREPARER_SAM3.bat`, `installer.ps1`, `essai_sam3.py` (cadre, milieu, texte) : commit local SIMI `852d99c` (25 tests Python
+  verts ; suiveur SAM 3 essayé avec des poids aléatoires, mode texte jamais lancé faute de poids). Corrigé au passage :
+  `etat.json` écrit en cp1252 sous Windows (accents abîmés dans le panneau), maintenant en UTF-8.
+- Limites connues : en mode texte, un objet reconnu seulement au milieu du plan commence à sa première image (masque vide
+  avant, signalé par la relecture) ; une relance qui trouve moins d'objets laisse les calques en trop dans `RUSH_`.
+- Tests : `vfx-core` (mode, noms), `vfx-view` (mots, champs du moteur, configuration du PC, vue avec et sans SAM 3,
+  préparation, plusieurs planches). `node tests/run.js` : 799 réussis, 0 échec.
+- **Installé le jour même** : jeton refusé (collage dans la console), puis jeton publié par erreur dans la conversation
+  (supprimé d'office par Hugging Face). Les 8 fichiers (`model.safetensors` 3,44 Go + config et tokenizer) téléchargés par
+  Simon dans son Chrome, empreintes vérifiées, rangés dans `<vision>/modeles/sam3` (`ranger_sam3.py`, lu en premier par
+  `roto_sam3`) ; `sam3.pret` écrit. SIMI : commits locaux `12cd261`, `ea40ed4` (39 tests Python).
+- **Mesures** (ballon d'essai, 50 images, RTX 3080 ; SAM 2.1 base+ : 0,17 s/image, recouvrement 97,8 %, bord 2,58 / 4,99 px) :
+  SAM 3 cadre 1re image 0,28 s, 98,6 %, 1,71 / 4,64 px ; cadre au milieu 0,28 s, 98,6 %, 1,67 / 2,21 px ; mot « ball »
+  0,35 s, 98,4 %, 1,83 / 2,42 px. Le mot seul avalait une tache du fond à partir de l'image 33 : nettoyage `garder_suivi`
+  (ne garde que les morceaux qui touchent le masque de l'image voisine).
+- **Chaîne complète** (`lancer_roto.py`, 50 images ; SAM 2.1 remesuré au même calcul : 458 s, bord 1,16 / 1,89 px, 4 fautes
+  corrigées puis 2e passage) : SAM 3 cadre 400 s, 1,09 / 1,70 px ; mot « ball » 375 s, 1,10 / 1,81 px ; aucune faute à
+  corriger (le leurre n'est plus avalé). SAM ne prend que 21 à 25 s : le temps est dans ViTMatte et la relecture. Point
+  faible commun : image 27, ViTMatte déborde sur le leurre sombre (~2 000 px). SIMI : commit local `1d09297`.
+- **Reste** : un vrai rush en mode texte (plan Kiabi), accélérer ViTMatte, `TESTS-MANUELS.md` ›
+  « VFX : SAM 3 ». Rien lancé dans After Effects.
+
+### 2026-12-16 : `check_method`, la méthode contrôlée au lieu d'être relue (2.2.0, branche `claude/project-thread-lhj4zp`)
+
+Demande de Simon : regarder comment s'est passé `KIABI_84_CDC-1`, être critique, et tout corriger pour un niveau pro, sans petite
+erreur. Constat (journaux de SIMI et de l'app, 08/12) : après chaque retour, une règle de plus s'écrit en texte (consignes, `SKILL.md`,
+fiche client), et la V1 suivante l'oublie encore (« plein de méthode pas appliquée » : bloc prix figé, solides, rush étiré à 150-200 %
+avec mélange d'images, baseline ralentie ; le relecteur a trouvé son des rushs allumé, signature coupée, 16 s au lieu de 15). Une règle
+qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée à la mémoire de l'agent.
+- **`host/tools/method.jsx`** (nouveau, lecture seule) : `readLayer` tire d'After une description simple de chaque calque (nature,
+  source, étirement, mélange d'images, son, remappage, clés et expressions, erreurs d'expression, texte vide, parent animé, contenu
+  d'une précomposition animé) ; `api._core.checkLayers(comp, calques, règles)` juge, pur. Relais `mcp.method`, outil MCP
+  **`check_method`** (`host: 'method'`), ligne dans `INSTRUCTIONS` juste après celle de `scaleKeep` / `moveKeep`.
+- Erreurs : `solid`, `stretch` (vidéo seulement : une image fixe peut être étirée), `frame-blending`, `client-asset-speed` (étirement ≠ 100
+  ou remappage à une autre vitesse que ×1 ou 0 : l'image tenue est permise), `forbidden-layer`, `not-animated` (ni lui, ni un parent,
+  ni sa précomposition sur un niveau), `rush-audio` (seulement si une voix ou une musique est posée), `expression-error`,
+  `missing-footage`, `duration` (zone de travail, à une demi-image près). Avertissements : `voice-cut`, `text-empty`, `hidden-layer`
+  (ni cache, ni repère, ni nul, ni son), `split-element` (même métrage bout à bout, à une image près). Informations :
+  `outside-work-area`, `animated-absent`.
+- Les règles propres au client sont des **motifs** passés par l'appel (`forbidden`, `clientAssets`, `animated`, `voice`), comparés au nom
+  du calque et de sa source sans accents ni casse : ils vivent dans la section « Contrôles » de chaque fiche client de la bibliothèque
+  de SIMI, que l'agent recopie dans l'appel.
+- Faux After : `stretch`, `frameBlendingType` (énumération `FrameBlendingType`), `hasAudio`, `audioEnabled`, `timeRemapEnabled` et
+  `property('ADBE Time Remapping')` (clés `opts.timeRemap`), `FootageItem.footageMissing`.
+- Piège de test : un tableau passé par les tests (autre contexte vm) n'est pas `instanceof Array` dans le bac à sable ; `patterns` lit
+  la longueur. Dans After, le JSON du pont donne des tableaux du même contexte : sans effet.
+- Bornes : 3 000 propriétés lues par calque, 8 niveaux, 200 calques dans une précomposition. Angles morts : le contenu d'une
+  précomposition n'est lu que pour « est-elle animée ? » ; le temps (rythme, trous entre les mouvements) reste à l'œil et au relecteur.
+- Suite : 803 réussis, 0 échec. **Rien essayé dans After** (voir `TESTS-MANUELS.md`, « Contrôle de méthode »).
+- **Même jour, d'après les journaux des deux projets (lus sur le PC)** : `diviser par zéro` est revenu 17 fois (8 dans
+  `KIABI_84_CDC-03`, 9 dans `CDC-1`) malgré le rappel. `mcp.suspectConcats(code)` montre maintenant, avec l'erreur, les lignes où un
+  texte est collé par « + » à une valeur qui peut être un tableau (`.value`, `valueAtTime(`, `.position`, `.scale`, `.color`,
+  `sourceRectAtTime(`, `keyValue(`, `toComp(`…), sauf celles déjà converties (`toString(`, `String(`, `join(`), au plus 5 ;
+  `INSTRUCTIONS` dit d'écrire `log('pos', p)`. Aussi relevé, hors de ce dépôt : liaison perdue à chaque relance d'After (trois
+  cartes de reconnexion, 13 min), rendu par `run_extendscript` coupé à 300 s et `aerender` qui plante sur le PC (« connexion fermée
+  par l'hôte distant ») : pistes ci-dessous.
+- **Même jour, rendu** (Simon : « finalise tout ça en autonomie ») : `host/tools/render.jsx` (nouveau), relayé par `mcp.renderPrepare`
+  et `mcp.renderRun`, outils MCP **`render_comp`** et **`render_status`**. `prepare` refuse un chemin relatif, un dossier absent, un
+  fichier qui existe déjà (la réponse donne le nom libre suivant : `KIA_V01_9-16` → `KIA_V02_9-16`, `_V02` à la fin sinon) et un modèle de
+  sortie inconnu (avec la liste) ; ajoute la comp à la file (zone de travail par défaut), relit le chemin que la file écrira (un modèle
+  peut changer l'extension) et décoche le temps du rendu les autres éléments prêts. `run` lance la file, remet ces éléments, rend
+  `ok` seulement si le statut est DONE et le fichier non vide. Côté service, `render_comp` rend la main dès la préparation ; le rendu
+  tourne derrière (délai de 6 h) ; tant qu'il tourne, tout autre outil d'After répond « rendu en cours » tout de suite (au lieu d'un
+  délai de 300 s), et `render_status { wait }` attend la fin jusqu'à 240 s. Faux After : `renderQueue` (éléments, modules de sortie,
+  modèles, `RQItemStatus`, échecs simulés). Une seule ligne dans `INSTRUCTIONS` : rendu après accord, contrôle du fichier, jamais par
+  `run_extendscript`. Suite : 810 réussis, 0 échec. **Rien essayé dans After** (`TESTS-MANUELS.md`, « Rendu »).
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
@@ -1062,6 +1148,11 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 **Idées de Simon notées le 2026-10-06 (étude faite, pas encore demandées)**
 - ~~Copier la frame courante dans le presse-papier~~ (fait, Boîte à outils 1.3.0). Restent pour la boîte d'outils rares : exporter la frame, copier timecode / infos de comp / noms de calques, médias manquants, polices, convertir expressions en keyframes, zone de travail.
 - Retours Frame.io : d'abord vérifier le panneau Frame.io intégré d'AE ; sinon API v4 (OAuth Adobe, serveur local Node pour le retour), recherche de la vidéo par nom normalisé, mémoire compo ↔ vidéo dans le commentaire de comp, saut à la frame, cocher un retour. Limites : décalage de timecode et de cadence, versions, annotations dessinées.
+
+**Rendu (vu dans KIABI_84, 14 et 15/12/2026)**
+- Faits le 16/12 : `render_comp` / `render_status` (ci-dessus) et le relais de SIMI qui survit aux relances d'After (dépôt `simi-app`).
+- Rendu par Media Encoder (`renderQueue.queueInAME`) : After resterait libre pendant le rendu. À essayer quand AME est installé sur les deux ordis.
+- Contrôle du fichier rendu sans ffmpeg (images noires) : aujourd'hui l'agent le fait avec ffprobe.
 
 **Hub et distribution**
 - Vérification automatique des mises à jour dans le panneau.
