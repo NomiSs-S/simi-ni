@@ -1032,7 +1032,11 @@ Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec 
   SAM 3 cadre 1re image 0,28 s, 98,6 %, 1,71 / 4,64 px ; cadre au milieu 0,28 s, 98,6 %, 1,67 / 2,21 px ; mot « ball »
   0,35 s, 98,4 %, 1,83 / 2,42 px. Le mot seul avalait une tache du fond à partir de l'image 33 : nettoyage `garder_suivi`
   (ne garde que les morceaux qui touchent le masque de l'image voisine).
-- **Reste** : chaîne complète avec SAM 3 (contre 458 s / 1,28 px), un vrai rush en mode texte, `TESTS-MANUELS.md` ›
+- **Chaîne complète** (`lancer_roto.py`, 50 images ; SAM 2.1 remesuré au même calcul : 458 s, bord 1,16 / 1,89 px, 4 fautes
+  corrigées puis 2e passage) : SAM 3 cadre 400 s, 1,09 / 1,70 px ; mot « ball » 375 s, 1,10 / 1,81 px ; aucune faute à
+  corriger (le leurre n'est plus avalé). SAM ne prend que 21 à 25 s : le temps est dans ViTMatte et la relecture. Point
+  faible commun : image 27, ViTMatte déborde sur le leurre sombre (~2 000 px). SIMI : commit local `1d09297`.
+- **Reste** : un vrai rush en mode texte (plan Kiabi), accélérer ViTMatte, `TESTS-MANUELS.md` ›
   « VFX : SAM 3 ». Rien lancé dans After Effects.
 
 ## Pistes
