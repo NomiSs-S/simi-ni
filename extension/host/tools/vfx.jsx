@@ -3,13 +3,16 @@
  *  VFX  -  outil hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
- *  Le roto d'un objet dans un rush, par les outils de SIMI (SAM 2.1, relecture,
- *  ViTMatte : dépôt SIMI, dossier vfx/), lancés par le panneau.
+ *  Le roto d'un objet dans un rush, par les outils de SIMI (SAM 3 sur le PC, sinon
+ *  SAM 2.1 ; relecture, ViTMatte : dépôt SIMI, dossier vfx/), lancés par le panneau.
  *
  *  1. inspect  : lit le calque sélectionné (un rush, vidéo ou séquence) et le masque
  *                tracé autour de l'objet ; prépare le travail (le cadre, l'image où il est
  *                tracé, le morceau du rush utilisé dans la comp, le dossier
  *                02_RESSOURCES/04_VFX/<RUSH>/ du projet). Ne touche à rien.
+ *                Sans masque, avec SAM 3 (args.parTexte) : l'objet est décrit en mots par
+ *                le panneau (args.objet) ; pas de cadre, l'image sous la tête de lecture sert
+ *                de référence.
  *  2. le panneau écrit le travail, lance Python, suit son avancement ;
  *  3. importer : lit le manifeste écrit par Python (importer_vfx.jsx de SIMI) :
  *                précomp RUSH_<rush> (plaque, objet détouré, cache), qui remplace le rush
@@ -28,6 +31,7 @@
     var IMAGES = { png: 1, jpg: 1, jpeg: 1, tif: 1, tiff: 1, exr: 1, dpx: 1, tga: 1, bmp: 1, psd: 1 };
     var NOMS_PAR_DEFAUT = /^(masque|mask)\s*\d+$/i;
     var MSG_START = 'Trace un masque autour de l\'objet sur le calque du rush, à l\'image de ton choix, puis Détourer.';
+    var MSG_START_SAM3 = 'Écris ce qu\'il faut détourer, ou trace un masque autour, sélectionne le rush, puis Détourer.';
 
     function status(text, level) { return { text: text, level: level || 'info' }; }
     function warn(text) { return { job: null, report: null, status: status(text, 'warn') }; }
@@ -61,12 +65,21 @@
         return (n || 'RUSH').toUpperCase();
     }
 
-    /** Nom de l'objet : celui du masque, s'il n'est pas le nom par défaut. */
-    function objectName(maskName) {
+    /** Nom de l'objet : celui du masque, s'il n'est pas le nom par défaut ; sinon le mot
+     *  écrit dans le panneau (`typed`) ; sinon « objet ». */
+    function objectName(maskName, typed) {
         var n = String(maskName || '');
-        if (!n || NOMS_PAR_DEFAUT.test(n)) return 'objet';
+        if (!n || NOMS_PAR_DEFAUT.test(n)) n = String(typed || '');
         n = n.replace(/[^A-Za-z0-9_\-]+/g, '_').replace(/^_+|_+$/g, '');
         return n ? n.toLowerCase() : 'objet';
+    }
+
+    /** Comment détourer : 'cadre' (un masque), 'texte' (aucun masque, des mots et SAM 3),
+     *  ou null (rien pour savoir quoi détourer). */
+    function promptMode(hasMask, typed, byText) {
+        if (hasMask) return 'cadre';
+        if (byText && /\S/.test(String(typed || ''))) return 'texte';
+        return null;
     }
 
     /** Une séquence d'images (et pas une vidéo, ni une image fixe) ? */
@@ -132,7 +145,8 @@
         return { index: masks.numProperties, mask: masks.property(masks.numProperties) };
     }
 
-    function inspect() {
+    function inspect(args) {
+        args = args || {};
         var comp = ae.getActiveComp();
         if (!comp) return error('Aucune composition active');
         var sel = comp.selectedLayers;
@@ -142,20 +156,30 @@
         if (!item) return warn('« ' + layer.name + ' » n\'est pas un rush (vidéo ou séquence d\'images)');
         if (item.mainSource.isStill) return warn('« ' + layer.name + ' » est une image fixe : il faut un rush');
         var picked = pickMask(layer);
-        if (!picked) return warn('Trace d\'abord un masque autour de l\'objet sur « ' + layer.name + ' »');
+        var mode = promptMode(!!picked, args.objet, !!args.parTexte);
+        if (!mode) {
+            return warn(args.parTexte
+                ? 'Écris ce qu\'il faut détourer, ou trace un masque autour de l\'objet sur « ' + layer.name + ' »'
+                : 'Trace d\'abord un masque autour de l\'objet sur « ' + layer.name + ' »');
+        }
 
         var fps = item.frameRate || comp.frameRate;
         var total = Math.max(1, Math.round(item.duration * fps));
-        var shape = picked.mask.property('ADBE Mask Shape').valueAtTime(comp.time, false);
-        var box = boxFromPoints(shape.vertices, item.width, item.height);
-        if (!box) return warn('Le masque est trop petit, ou hors de l\'image');
+        var box = null;
+        if (mode === 'cadre') {
+            var shape = picked.mask.property('ADBE Mask Shape').valueAtTime(comp.time, false);
+            box = boxFromPoints(shape.vertices, item.width, item.height);
+            if (!box) return warn('Le masque est trop petit, ou hors de l\'image');
+        }
 
         var frameBox = Math.max(0, Math.min(total - 1, sourceFrame(layer, comp.time, fps)));
         var first = sourceFrame(layer, layer.inPoint, fps);
         var last = sourceFrame(layer, layer.outPoint - comp.frameDuration, fps);
         var range = frameRange(Math.max(0, first), Math.min(total - 1, last), total);
         if (frameBox < range[0] || frameBox > range[1]) {
-            return warn('La tête de lecture est hors du calque : place-la sur l\'image où tu as tracé le masque');
+            return warn(mode === 'cadre'
+                ? 'La tête de lecture est hors du calque : place-la sur l\'image où tu as tracé le masque'
+                : 'La tête de lecture est hors du calque : place-la sur une image où l\'objet se voit bien');
         }
 
         if (!app.project.file) return warn('Enregistre d\'abord le projet dans son dossier (à côté de 02_RESSOURCES)');
@@ -165,11 +189,12 @@
         if (!root) return warn('Dossier 02_RESSOURCES introuvable au-dessus du projet : les résultats n\'ont pas où aller');
 
         var rush = rushName(item.name);
-        var objet = objectName(picked.mask.name);
+        var objet = objectName(picked ? picked.mask.name : '', args.objet);
         var job = {
+            mode: mode,
             dossier: root + '/02_RESSOURCES/04_VFX/' + rush,
             sourceId: item.id,
-            remplacer: { compId: comp.id, layerId: ae.layerId(layer), masque: picked.index },
+            remplacer: { compId: comp.id, layerId: ae.layerId(layer), masque: picked ? picked.index : null },
             travail: {
                 source: item.mainSource.file.fsName,
                 sequence: isSequence(item.mainSource.file.name, item.mainSource.isStill),
@@ -189,7 +214,8 @@
         return {
             job: job, report: null,
             status: status('« ' + objet + ' » dans ' + rush + ' : ' + S.plural(n, 'image', 'images') +
-                ' (' + range[0] + ' à ' + range[1] + '), cadre sur l\'image ' + frameBox, 'info')
+                ' (' + range[0] + ' à ' + range[1] + '), ' +
+                (mode === 'cadre' ? 'cadre sur l\'image ' + frameBox : 'cherché à partir de l\'image ' + frameBox), 'info')
         };
     }
 
@@ -206,12 +232,14 @@
     }
 
     var api = {
-        init: function () { return { job: null, report: null, status: status(MSG_START, 'info') }; },
-        inspect: function () { return inspect(); },
+        init: function (args) {
+            return { job: null, report: null, status: status(args && args.parTexte ? MSG_START_SAM3 : MSG_START, 'info') };
+        },
+        inspect: function (args) { return inspect(args); },
         importer: importer
     };
     api._core = {
-        boxFromPoints: boxFromPoints, rushName: rushName, objectName: objectName, isSequence: isSequence,
+        boxFromPoints: boxFromPoints, rushName: rushName, objectName: objectName, promptMode: promptMode, isSequence: isSequence,
         projectRoot: projectRoot, frameRange: frameRange, MARGE: MARGE
     };
 

@@ -7,7 +7,7 @@ const { loadHost, makeDom, hostEvalScript } = require('./helpers');
 const SCRIPTS = ['js/simini.js', 'js/icons.js', 'js/ui/dom.js', 'js/ui/controls.js', 'js/bridge.js', 'js/keys.js', 'tools/vfx.js'];
 
 /** Un faux Node : fichiers en mémoire, pas de vrai processus. */
-function fakeNode(files) {
+function fakeNode(files, platform) {
     const spawned = [];
     const fs = {
         readFileSync: (p) => { if (!(p in files)) throw new Error('ENOENT ' + p); return files[p]; },
@@ -19,7 +19,7 @@ function fakeNode(files) {
     };
     const path = { join: (...a) => a.join('/') };
     const child_process = { spawn: (cmd, args) => { spawned.push({ cmd, args }); return { pid: 4242, unref() {} }; } };
-    return { req: (m) => ({ fs, path, child_process, os: { platform: () => 'darwin', homedir: () => '/Users/s' } })[m], spawned, files };
+    return { req: (m) => ({ fs, path, child_process, os: { platform: () => platform || 'darwin', homedir: () => '/Users/s' } })[m], spawned, files };
 }
 
 function mount(win, bridge, extra) {
@@ -48,7 +48,7 @@ module.exports = function (test) {
         const win = makeDom(SCRIPTS);
         const P = '/Users/s/Library/Application Support/SIMI/outils/vision/simi-vfx.json';
         const ok = fakeNode({ [P]: JSON.stringify({ python: '/py', scripts: '/vfx' }), '/py': '', '/vfx/lancer_roto.py': '' });
-        assert.deepStrictEqual(JSON.parse(JSON.stringify(win.SIMINI.vfx.config(ok.req))), { python: '/py', scripts: '/vfx' });
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(win.SIMINI.vfx.config(ok.req))), { python: '/py', scripts: '/vfx', sam3: false });
         assert.strictEqual(win.SIMINI.vfx.config(fakeNode({}).req), null);
         assert.strictEqual(win.SIMINI.vfx.config(fakeNode({ [P]: JSON.stringify({ python: '/py', scripts: '/vfx' }) }).req), null, 'python absent');
     });
@@ -118,5 +118,117 @@ module.exports = function (test) {
         assert.strictEqual(t.api.getJob(), null);
         assert.strictEqual(t.$('[data-role=report]').textContent, 'Créé RUSH_PLAN');
         assert.ok(!t.$('[data-role=planche]').hidden, 'bouton de la planche');
+    });
+
+    test('vfx : des mots français pour SAM 3 (anglais, adjectif devant)', () => {
+        const win = makeDom(SCRIPTS);
+        const P = (t) => JSON.parse(JSON.stringify(win.SIMINI.vfx.toPrompt(t)));
+        assert.deepStrictEqual(P('le t-shirt rouge'), { prompt: 'red t-shirt', known: true });
+        assert.deepStrictEqual(P('Femme blonde'), { prompt: 'blonde woman', known: true });
+        assert.deepStrictEqual(P('les bouteilles vertes'), { prompt: 'green bottle', known: true });
+        assert.deepStrictEqual(P('un pot de fleurs'), { prompt: 'flower pot', known: true });
+        assert.deepStrictEqual(P('Téléphone'), { prompt: 'phone', known: true });
+        assert.deepStrictEqual(P('red car'), { prompt: 'red car', known: true }, 'déjà en anglais');
+        assert.deepStrictEqual(P('trottinette'), { prompt: 'trottinette', known: false }, 'inconnu : tel quel');
+        assert.deepStrictEqual(P('  '), { prompt: '', known: false });
+    });
+
+    test('vfx : champs du moteur dans travail.json', () => {
+        const win = makeDom(SCRIPTS);
+        const F = (...a) => JSON.parse(JSON.stringify(win.SIMINI.vfx.engineFields(...a)));
+        assert.deepStrictEqual(F('texte', 't-shirt rouge', true, true), { moteur: 'sam3', texte: 'red t-shirt', tous: true });
+        assert.deepStrictEqual(F('cadre', 'ballon', true, true), { moteur: 'auto', texte: null, tous: false }, 'cadre : SAM 3 s\'il est prêt');
+        assert.deepStrictEqual(F('cadre', '', false, false), { moteur: 'sam2', texte: null, tous: false });
+    });
+
+    test('vfx : configuration du PC, SAM 3 prêt ou à préparer', () => {
+        const win = makeDom(SCRIPTS);
+        const P = '/Users/s\\AppData\\Roaming\\SIMI\\outils\\vision\\simi-vfx.json';
+        const base = { python: '/py', scripts: '/vfx' };
+        const files = (c, bat) => Object.assign({ [P]: JSON.stringify(c), '/py': '', '/vfx/lancer_roto.py': '' }, bat ? { '/vfx\\PREPARER_SAM3.bat': '' } : {});
+        const cfg = (c, bat) => JSON.parse(JSON.stringify(win.SIMINI.vfx.config(fakeNode(files(c, bat), 'win32').req)));
+        assert.deepStrictEqual(cfg(Object.assign({ sam3: { pret: true } }, base), true), Object.assign({ sam3: true }, base));
+        assert.deepStrictEqual(cfg(base, true), Object.assign({ sam3: false, preparer: '/vfx\\PREPARER_SAM3.bat' }, base));
+        assert.deepStrictEqual(cfg(base, false), Object.assign({ sam3: false }, base), 'pas de double-clic : pas de bouton');
+    });
+
+    test('vue vfx : avec SAM 3, les mots partent à l\'hôte puis dans travail.json', async () => {
+        const win = makeDom(SCRIPTS);
+        const node = fakeNode({});
+        const job = {
+            mode: 'texte', dossier: '/P/02_RESSOURCES/04_VFX/PLAN', sourceId: 7, remplacer: { compId: 1, layerId: 2, masque: null },
+            travail: { rush: 'PLAN', objet: 't-shirt_rouge', debut: 0, fin: 10, image_boite: 3, boite: null },
+        };
+        const calls = [];
+        const bridge = { call: async (tool, fn, args) => { calls.push({ fn, args }); return fn === 'inspect' ? { job, status: { text: 'prêt', level: 'info' } } : { status: { text: 'go', level: 'info' } }; } };
+        const t = mount(win, bridge, { vfxConfig: { python: '/py', scripts: '/vfx', sam3: true }, nodeRequire: () => node.req });
+        await t.api.ready;
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(calls[0].args)), { parTexte: true });
+        assert.ok(!t.$('[data-role=by-text]').hidden, 'champ des mots visible');
+        assert.ok(/SAM 3/.test(t.$('[data-role=engine]').textContent));
+        assert.ok(t.$('[data-role=prepare]').hidden);
+        const input = t.$('[data-role=subject] input');
+        input.value = 't-shirt rouge';
+        input.dispatchEvent(new win.Event('input'));
+        assert.ok(/red t-shirt/.test(t.$('[data-role=prompt]').textContent));
+        t.$('[data-role=count] [data-index="1"]').click();
+        assert.strictEqual(t.$('[data-role=primary]').textContent, 'Détourer tous les « t-shirt rouge »');
+        t.$('[data-role=primary]').click();
+        await t.api.idle();
+        const insp = calls.find((c) => c.fn === 'inspect');
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(insp.args)), { objet: 't-shirt rouge', parTexte: true });
+        const travail = JSON.parse(node.files['/P/02_RESSOURCES/04_VFX/PLAN/travail.json']);
+        assert.strictEqual(travail.moteur, 'sam3');
+        assert.strictEqual(travail.texte, 'red t-shirt');
+        assert.strictEqual(travail.tous, true);
+        assert.strictEqual(travail.boite, null);
+        assert.strictEqual(win.SIMINI.settings.get('vfx.subject', ''), 't-shirt rouge', 'les mots sont gardés');
+        t.$('[data-role=cancel]').click();
+    });
+
+    test('vue vfx : sans SAM 3, pas de champ de mots ; sur le PC, Préparer SAM 3 ouvre la fenêtre puis bascule', async () => {
+        const win = makeDom(SCRIPTS);
+        const node = fakeNode({});
+        let tick = null;
+        const timers = { setInterval: (fn) => { tick = fn; return 1; }, clearInterval: () => {} };
+        let cfg = { python: '/py', scripts: '/vfx', sam3: false, preparer: 'E:\\vfx\\PREPARER_SAM3.bat' };
+        const bridge = { call: async () => ({ status: { text: 'go', level: 'info' } }) };
+        // vfxConfig lu par un accesseur : le panneau relit la configuration à chaque fois
+        const t2 = (function () {
+            const status = win.SIMINI.ui.statusLine();
+            const view = win.document.createElement('div');
+            win.document.body.append(view, status);
+            const ctx = { bridge, ui: win.SIMINI.ui, status, settings: win.SIMINI.settings, keys: win.SIMINI.keys, timers, nodeRequire: () => node.req,
+                meta: { id: 'vfx', name: 'VFX', icon: 'masque', version: '1.0.0' } };
+            Object.defineProperty(ctx, 'vfxConfig', { get: () => cfg });
+            return { api: win.SIMINI.toolDefs.vfx.mount(view, ctx), view, status, $: (s) => view.querySelector(s) };
+        })();
+        await t2.api.ready;
+        assert.ok(t2.$('[data-role=by-text]').hidden, 'pas de champ sans SAM 3');
+        assert.strictEqual(t2.$('[data-role=primary]').textContent, 'Détourer le calque');
+        assert.ok(/SAM 2\.1/.test(t2.$('[data-role=engine]').textContent));
+        const prep = t2.$('[data-role=prepare]');
+        assert.ok(!prep.hidden, 'bouton Préparer SAM 3');
+        prep.click();
+        assert.deepStrictEqual(Array.from(node.spawned.at(-1).args), ['/c', 'E:\\vfx\\PREPARER_SAM3.bat']);
+        assert.ok(/jeton/.test(t2.status.textContent));
+        cfg = { python: '/py', scripts: '/vfx', sam3: true };
+        tick();
+        assert.ok(!t2.$('[data-role=by-text]').hidden, 'SAM 3 prêt : le champ apparaît');
+        assert.ok(prep.hidden);
+        assert.ok(/SAM 3 prêt/.test(t2.status.textContent));
+    });
+
+    test('vue vfx : plusieurs objets importés -> le bouton ouvre le dossier des planches', async () => {
+        const win = makeDom(SCRIPTS);
+        const D = '/P/02_RESSOURCES/04_VFX/PLAN';
+        const node = fakeNode({ [D + '/etat.json']: JSON.stringify({ fini: true, avancement: 1, manifeste: D + '/vfx.json' }),
+            [D + '/ROTO/femme_relecture.jpg']: '', [D + '/ROTO/femme_2_relecture.jpg']: '' });
+        win.SIMINI.settings.set('vfx.job', JSON.stringify({ dossier: D, sourceId: 7, remplacer: { compId: 1, layerId: 2, masque: null }, pid: 1, rush: 'PLAN', objet: 'femme' }));
+        const bridge = { call: async () => ({ report: 'Créé RUSH_PLAN', status: { text: 'Roto importé', level: 'ok' } }) };
+        const t = mount(win, bridge, { vfxConfig: { python: '/py', scripts: '/vfx', sam3: true }, nodeRequire: () => node.req });
+        await t.api.ready;
+        await new Promise((r) => setTimeout(r, 0));
+        assert.strictEqual(t.$('[data-role=planche]').textContent, 'Voir les 2 planches');
     });
 };

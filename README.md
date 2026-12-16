@@ -244,12 +244,19 @@ chemin de Claude Code, modèle, **Tester**.
 
 ## VFX : principe
 
-Détoure un objet dans un rush avec les outils de SIMI (SAM 2.1, relecture automatique, bord affiné
-au sous-pixel). Trace un masque autour de l'objet sur le calque du rush, laisse la tête de lecture
-sur cette image, puis **Détourer le calque**. Le calcul tourne à part (environ 10 minutes pour
-2 secondes sur un Mac M1) ; à la fin, le rush est remplacé par une précomp `RUSH_<rush>` (plaque,
+Détoure un objet dans un rush avec les outils de SIMI (SAM 3 sur le PC à carte NVIDIA, sinon SAM 2.1 ;
+relecture automatique, bord affiné au sous-pixel). Deux gestes :
+
+- **Par son nom** (SAM 3) : écris ce qu'il faut détourer (« t-shirt rouge », « femme »), sélectionne
+  le rush, **Détourer**. Pas de masque. *Un seul* garde l'objet le plus net, *Tous* détoure chaque
+  objet de ce genre (un cache chacun). Les mots courants sont traduits en anglais pour SAM 3.
+- **Par un cadre** : trace un masque autour de l'objet, laisse la tête de lecture sur cette image,
+  puis **Détourer le calque**. Le cadre l'emporte sur le nom.
+
+Le calcul tourne à part ; à la fin, le rush est remplacé par une précomp `RUSH_<rush>` (plaque,
 objet détouré, cache). L'outil n'apparaît que sur une machine où les outils VFX de SIMI sont
-installés.
+installés. Sur le PC, **Préparer SAM 3** (une fois) ouvre une fenêtre qui demande le jeton Hugging
+Face (compte qui a l'accès à `facebook/sam3`) et télécharge le modèle ; ensuite tout tourne hors ligne.
 
 ## Réglages
 

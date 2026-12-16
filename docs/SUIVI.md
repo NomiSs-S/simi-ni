@@ -998,6 +998,47 @@ le doute, un avertissement, et la planche d'images et le relecteur font le reste
   lève. `report.time` rend l'instant réellement utilisé (sans `time` : `comp.time`). 5 tests ajoutés en tout (faux After qui arrondit
   la tête à l'image, posé dans le test). Suite : 792 réussis, 0 échec.
 
+### 2026-12-16 : SAM 3 sur le PC dans l'outil VFX (2.2.0, branche `claude/project-thread-7nmmc0`)
+
+Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec : § « SAM 3 sur le PC » de
+`docs/superpowers/specs/2026-12-04-vfx-design.md`.
+
+- **Constat sur le PC** (SPLASHR-12, lu par Remote Control) : RTX 3080 10 Go, pilote 560.94 (CUDA 12.6) ; environnement
+  `vision` (Python 3.13, torch 2.14 cu126, **transformers 5.26 qui contient SAM 3**) ; un essai SAM 3 préparé le 07/12 dans
+  `SIMI/outils/sam3` (dépôt officiel, SAM 3.1) sans poids ; Simon pas connecté à Hugging Face sur le PC.
+- **Choix** : SAM 3 par `transformers` dans `vision` (un seul Python, même cache hors ligne). Licence SAM de Meta lue :
+  usage commercial permis (interdits : militaire, ITAR, armes).
+- **Panneau** (`tools/vfx.js`) : champ « Que détourer ? » (mots gardés, Entrée lance), *Un seul / Tous*, ce que SAM 3
+  cherchera (traduction `SIMINI.vfx.toPrompt` : lexique du motion design et de la mode, adjectif devant), bouton
+  principal qui dit ce qu'il fait (« Détourer tous les « personne » »), ligne du moteur, bouton **Préparer SAM 3**
+  (console `PREPARER_SAM3.bat`, configuration relue toutes les 3 s), « Voir les N planches » (dossier `ROTO`) ;
+  `SIMINI.vfx.engineFields` ajoute `moteur`, `texte`, `tous` à `travail.json`. `config()` rend `sam3` et `preparer`.
+- **Hôte** (`vfx.jsx`) : `inspect({ objet, parTexte })` ; `promptMode` (cadre, texte, rien) ; le masque l'emporte sur les
+  mots ; sans masque `boite: null`, `remplacer.masque: null` ; `objectName(masque, mots)`.
+- **Côté SIMI** (`vfx/`, sur le PC) : `roto_sam3.py`, `chaine_roto.py` (moteur, plusieurs objets), `lancer_roto.py`,
+  `importer_vfx.jsx` (gérait déjà plusieurs caches ; ligne « Méthode » par objet, récapitulatif), `preparer_sam3.py` +
+  `PREPARER_SAM3.bat`, `installer.ps1`, `essai_sam3.py` (cadre, milieu, texte) : commit local SIMI `852d99c` (25 tests Python
+  verts ; suiveur SAM 3 essayé avec des poids aléatoires, mode texte jamais lancé faute de poids). Corrigé au passage :
+  `etat.json` écrit en cp1252 sous Windows (accents abîmés dans le panneau), maintenant en UTF-8.
+- Limites connues : en mode texte, un objet reconnu seulement au milieu du plan commence à sa première image (masque vide
+  avant, signalé par la relecture) ; une relance qui trouve moins d'objets laisse les calques en trop dans `RUSH_`.
+- Tests : `vfx-core` (mode, noms), `vfx-view` (mots, champs du moteur, configuration du PC, vue avec et sans SAM 3,
+  préparation, plusieurs planches). `node tests/run.js` : 799 réussis, 0 échec.
+- **Installé le jour même** : jeton refusé (collage dans la console), puis jeton publié par erreur dans la conversation
+  (supprimé d'office par Hugging Face). Les 8 fichiers (`model.safetensors` 3,44 Go + config et tokenizer) téléchargés par
+  Simon dans son Chrome, empreintes vérifiées, rangés dans `<vision>/modeles/sam3` (`ranger_sam3.py`, lu en premier par
+  `roto_sam3`) ; `sam3.pret` écrit. SIMI : commits locaux `12cd261`, `ea40ed4` (39 tests Python).
+- **Mesures** (ballon d'essai, 50 images, RTX 3080 ; SAM 2.1 base+ : 0,17 s/image, recouvrement 97,8 %, bord 2,58 / 4,99 px) :
+  SAM 3 cadre 1re image 0,28 s, 98,6 %, 1,71 / 4,64 px ; cadre au milieu 0,28 s, 98,6 %, 1,67 / 2,21 px ; mot « ball »
+  0,35 s, 98,4 %, 1,83 / 2,42 px. Le mot seul avalait une tache du fond à partir de l'image 33 : nettoyage `garder_suivi`
+  (ne garde que les morceaux qui touchent le masque de l'image voisine).
+- **Chaîne complète** (`lancer_roto.py`, 50 images ; SAM 2.1 remesuré au même calcul : 458 s, bord 1,16 / 1,89 px, 4 fautes
+  corrigées puis 2e passage) : SAM 3 cadre 400 s, 1,09 / 1,70 px ; mot « ball » 375 s, 1,10 / 1,81 px ; aucune faute à
+  corriger (le leurre n'est plus avalé). SAM ne prend que 21 à 25 s : le temps est dans ViTMatte et la relecture. Point
+  faible commun : image 27, ViTMatte déborde sur le leurre sombre (~2 000 px). SIMI : commit local `1d09297`.
+- **Reste** : un vrai rush en mode texte (plan Kiabi), accélérer ViTMatte, `TESTS-MANUELS.md` ›
+  « VFX : SAM 3 ». Rien lancé dans After Effects.
+
 ### 2026-12-16 : `check_method`, la méthode contrôlée au lieu d'être relue (2.2.0, branche `claude/project-thread-lhj4zp`)
 
 Demande de Simon : regarder comment s'est passé `KIABI_84_CDC-1`, être critique, et tout corriger pour un niveau pro, sans petite
