@@ -1024,8 +1024,16 @@ Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec 
   avant, signalé par la relecture) ; une relance qui trouve moins d'objets laisse les calques en trop dans `RUSH_`.
 - Tests : `vfx-core` (mode, noms), `vfx-view` (mots, champs du moteur, configuration du PC, vue avec et sans SAM 3,
   préparation, plusieurs planches). `node tests/run.js` : 799 réussis, 0 échec.
-- **Reste** : Simon se connecte à Hugging Face (Préparer SAM 3), puis mesure SAM 3 contre SAM 2.1 (`vfx/essai_sam3.py`) et
-  `TESTS-MANUELS.md` › « VFX : SAM 3 ». Rien lancé dans After Effects.
+- **Installé le jour même** : jeton refusé (collage dans la console), puis jeton publié par erreur dans la conversation
+  (supprimé d'office par Hugging Face). Les 8 fichiers (`model.safetensors` 3,44 Go + config et tokenizer) téléchargés par
+  Simon dans son Chrome, empreintes vérifiées, rangés dans `<vision>/modeles/sam3` (`ranger_sam3.py`, lu en premier par
+  `roto_sam3`) ; `sam3.pret` écrit. SIMI : commits locaux `12cd261`, `ea40ed4` (39 tests Python).
+- **Mesures** (ballon d'essai, 50 images, RTX 3080 ; SAM 2.1 base+ : 0,17 s/image, recouvrement 97,8 %, bord 2,58 / 4,99 px) :
+  SAM 3 cadre 1re image 0,28 s, 98,6 %, 1,71 / 4,64 px ; cadre au milieu 0,28 s, 98,6 %, 1,67 / 2,21 px ; mot « ball »
+  0,35 s, 98,4 %, 1,83 / 2,42 px. Le mot seul avalait une tache du fond à partir de l'image 33 : nettoyage `garder_suivi`
+  (ne garde que les morceaux qui touchent le masque de l'image voisine).
+- **Reste** : chaîne complète avec SAM 3 (contre 458 s / 1,28 px), un vrai rush en mode texte, `TESTS-MANUELS.md` ›
+  « VFX : SAM 3 ». Rien lancé dans After Effects.
 
 ## Pistes
 
