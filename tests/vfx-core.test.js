@@ -31,6 +31,18 @@ module.exports = function (test) {
         assert.strictEqual(c.objectName('Mask 3'), 'objet');
         assert.strictEqual(c.objectName('Ballon'), 'ballon');
         assert.strictEqual(c.objectName('le pot de fleur'), 'le_pot_de_fleur');
+        assert.strictEqual(c.objectName('Masque 1', 'T-shirt rouge'), 't-shirt_rouge', 'masque sans nom : le mot écrit');
+        assert.strictEqual(c.objectName('Ballon', 'femme'), 'ballon', 'le nom du masque l\'emporte');
+        assert.strictEqual(c.objectName('', '  '), 'objet');
+    });
+
+    test('vfx : cadre, texte (SAM 3) ou rien pour savoir quoi détourer', () => {
+        const c = core();
+        assert.strictEqual(c.promptMode(true, '', false), 'cadre');
+        assert.strictEqual(c.promptMode(true, 'femme', true), 'cadre', 'le masque l\'emporte sur les mots');
+        assert.strictEqual(c.promptMode(false, 'femme', true), 'texte');
+        assert.strictEqual(c.promptMode(false, 'femme', false), null, 'sans SAM 3, les mots ne suffisent pas');
+        assert.strictEqual(c.promptMode(false, '   ', true), null);
     });
 
     test('vfx : séquence d\'images ou vidéo', () => {
@@ -71,8 +83,11 @@ module.exports = function (test) {
         app.project.activeItem = comp;
         app.project.items.push(comp);
         comp.addLayer('Titre', { kind: 'text', text: 'Bonjour' });
+        assert.ok(/masque/.test(call('init', {}).status.text));
+        assert.ok(/Écris/.test(call('init', { parTexte: true }).status.text), 'avec SAM 3, l\'aide parle des mots');
         const st = call('inspect', {});
         assert.strictEqual(st.status.level, 'warn');
+        assert.strictEqual(call('inspect', { objet: 'femme', parTexte: true }).status.level, 'warn', 'un titre n\'est pas un rush');
         assert.strictEqual(st.job, null);
         assert.strictEqual(call('importer', {}).status.level, 'error', 'import sans manifeste');
     });

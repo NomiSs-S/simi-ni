@@ -52,3 +52,30 @@ place.
 - Windows (chemins prévus, jamais essayé ; le PC de Simon a sans doute une carte NVIDIA).
 - Suivi de surface (Corner Pin) et suivi 3D par ce bouton : la chaîne existe côté SIMING_MAX, pas le geste.
 - Un vrai rush tourné (grain, compression) : seulement des plans d'essai rendus par Blender.
+
+## SAM 3 sur le PC (16/12/2026, Simi-ni 2.2.0)
+
+Simon a l'accès à `facebook/sam3` (Hugging Face, modèle à accès accordé par Meta). Le PC (RTX 3080, 10 Go)
+le fait tourner ; le Mac garde SAM 2.1.
+
+- **Où** : `transformers` 5.26 de l'environnement `vision` (déjà là sur le PC) contient SAM 3 : un seul Python,
+  le même cache Hugging Face hors ligne. L'essai fait à la main le 07/12 (`SIMI/outils/sam3`, dépôt officiel)
+  reste de côté.
+- **Licence** : « SAM License » de Meta (pas Apache) : usage commercial permis ; interdits : usages militaires,
+  ITAR, armes ; le texte de la licence accompagne toute redistribution des poids (on ne les redistribue pas).
+- **Deux gestes** dans l'outil, sans nouveau bouton principal :
+  - *par son nom* : aucun masque, des mots dans le champ « Que détourer ? ». SAM 3 cherche tous les objets de
+    ce genre ; *Un seul* garde le plus net (meilleur score), *Tous* les détoure chacun (`objet`, `objet_2`…),
+    chacun avec sa relecture, son bord et sa couleur, dans la même précomp `RUSH_` ;
+  - *par un cadre* : comme avant, mais suivi par SAM 3 quand il est prêt (`moteur: "auto"`). Le cadre l'emporte
+    sur les mots : c'est le geste pour un objet précis parmi des semblables.
+- **Les mots** : SAM 3 lit de courts groupes nominaux en anglais. Le panneau traduit les mots courants du motion
+  design et de la mode (lexique dans `vfx.js`, adjectif placé devant : « t-shirt rouge » -> « red t-shirt ») et
+  montre ce que SAM 3 cherchera ; un mot inconnu part tel quel.
+- **travail.json** reçoit `moteur` (`auto` | `sam2` | `sam3`), `texte` (anglais ou `null`), `tous` ; `boite` est
+  `null` en mode texte ; `remplacer.masque` est `null` sans masque. En mode texte, SAM 3 absent = erreur claire,
+  jamais de repli silencieux ; en mode cadre, `auto` retombe sur SAM 2.1 (noté au journal).
+- **Préparer SAM 3** : `simi-vfx.json` › `sam3.pret` dit si SAM 3 est prêt. Sinon, sur le PC, le bouton
+  « Préparer SAM 3 » lance `vfx/PREPARER_SAM3.bat` dans sa console (jeton Hugging Face demandé là, jamais par le
+  panneau) ; le panneau relit la configuration toutes les 3 s et passe à SAM 3 seul.
+

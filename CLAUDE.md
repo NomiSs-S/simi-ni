@@ -6,7 +6,7 @@ projet (`extension/host/`). Spec de référence :
 `docs/superpowers/specs/2026-10-05-siming-cep-design.md`. Visuel :
 `docs/CHARTE-GRAPHIQUE.md` (maquettes : https://claude.ai/artifact/XiZ4HWrNKuWiaYUXKGZhgQ).
 
-**État : 2.1.0** (SIMING renommé Simi-ni, identifiant `com.simini` ; specs et plans d'avant gardent l'ancien nom) : Quick Tools (outil par défaut), Boîte à outils (dont Importer les PSD), Unparent, Libellés, onglet **Claude**
+**État : 2.2.0** (VFX : SAM 3 sur le PC, objet trouvé par son nom ; spec `docs/superpowers/specs/2026-12-04-vfx-design.md`) (SIMING renommé Simi-ni, identifiant `com.simini` ; specs et plans d'avant gardent l'ancien nom) : Quick Tools (outil par défaut), Boîte à outils (dont Importer les PSD), Unparent, Libellés, onglet **Claude**
 (hub seulement : discuter avec Claude Code dans AE ; spec `docs/superpowers/specs/2026-11-23-claude-tab-design.md`), et
 Claude Code (serveur MCP local, Réglages › Claude ; spec
 `docs/superpowers/specs/2026-11-06-claude-code-mcp-design.md`)

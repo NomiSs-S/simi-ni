@@ -266,3 +266,13 @@ Un projet **d'essai** enregistré dans `…/03_PROJET/`, à côté de `02_RESSOU
 - [ ] Fin : le calque du rush est devenu `RUSH_PLAN` (même place, même temps) ; masque en mode Aucun ; un seul Ctrl+Z défait l'import. Dans `RUSH_PLAN` : plaque, « ballon (détouré) », CACHE masqué. Un texte glissé sous « ballon (détouré) » passe derrière le ballon, bord propre, sans liseré de l'ancien fond.
 - [ ] Marqueurs « SIMI · roto à relire » sur les images annoncées ; « Voir la planche » ouvre l'image.
 - [ ] Relancer Détourer sur le calque `RUSH_PLAN` (cadre corrigé) : mise à jour sur place, rien en double dans le projet.
+
+## VFX : SAM 3 (2.2.0, PC à carte NVIDIA)
+
+- [ ] Avant préparation : l'outil dit « Moteur : SAM 2.1 · SAM 3 pas encore prêt sur ce PC » et montre **Préparer SAM 3** ; pas de champ de mots.
+- [ ] **Préparer SAM 3** : une console s'ouvre, demande le jeton Hugging Face (masqué), télécharge `facebook/sam3`, essaie un chargement, « Appuie sur une touche ». Sans accès accordé : message qui renvoie vers la page du modèle. Pendant ce temps, le panneau reste utilisable ; à la fin il passe seul à SAM 3 (« SAM 3 prêt »).
+- [ ] Champ « Que détourer ? » : « t-shirt rouge » affiche « SAM 3 cherchera « red t-shirt » » ; un mot inconnu le dit. Entrée lance Détourer. Les mots sont retrouvés à la réouverture.
+- [ ] Sans masque, « femme », Un seul : statut « « femme » dans PLAN : … cherché à partir de l'image k » ; barre « SAM 3 cherche « woman » » ; fin : `RUSH_PLAN` avec « femme (détouré) » ; aucun masque touché.
+- [ ] Même plan, **Tous** (deux personnes dans le plan) : bouton « Détourer tous les « personne » », deux objets détourés (`personne`, `personne_2`) dans la même `RUSH_`, « Voir les 2 planches » ouvre le dossier `ROTO`.
+- [ ] Avec un masque **et** des mots : le cadre l'emporte (statut « cadre sur l'image k »), suivi par SAM 3 (« SAM 3 suit l'objet »).
+- [ ] Comparer sur un plan difficile (objet qui se cache, leurres de la même couleur) avec le même cadre en SAM 2.1 : le bord, les images « à relire », le temps.

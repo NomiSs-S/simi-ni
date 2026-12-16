@@ -998,6 +998,30 @@ le doute, un avertissement, et la planche d'images et le relecteur font le reste
   lève. `report.time` rend l'instant réellement utilisé (sans `time` : `comp.time`). 5 tests ajoutés en tout (faux After qui arrondit
   la tête à l'image, posé dans le test). Suite : 792 réussis, 0 échec.
 
+### 2026-12-16 : SAM 3 sur le PC dans l'outil VFX (2.2.0, branche `claude/project-thread-7nmmc0`)
+
+Demande de Simon : « J'ai accès à SAM 3 (facebook/sam3), pour le PC ». Spec : § « SAM 3 sur le PC » de
+`docs/superpowers/specs/2026-12-04-vfx-design.md`.
+
+- **Constat sur le PC** (SPLASHR-12, lu par Remote Control) : RTX 3080 10 Go, pilote 560.94 (CUDA 12.6) ; environnement
+  `vision` (Python 3.13, torch 2.14 cu126, **transformers 5.26 qui contient SAM 3**) ; un essai SAM 3 préparé le 07/12 dans
+  `SIMI/outils/sam3` (dépôt officiel, SAM 3.1) sans poids ; Simon pas connecté à Hugging Face sur le PC.
+- **Choix** : SAM 3 par `transformers` dans `vision` (un seul Python, même cache hors ligne). Licence SAM de Meta lue :
+  usage commercial permis (interdits : militaire, ITAR, armes).
+- **Panneau** (`tools/vfx.js`) : champ « Que détourer ? » (mots gardés, Entrée lance), *Un seul / Tous*, ce que SAM 3
+  cherchera (traduction `SIMINI.vfx.toPrompt` : lexique du motion design et de la mode, adjectif devant), bouton
+  principal qui dit ce qu'il fait (« Détourer tous les « personne » »), ligne du moteur, bouton **Préparer SAM 3**
+  (console `PREPARER_SAM3.bat`, configuration relue toutes les 3 s), « Voir les N planches » (dossier `ROTO`) ;
+  `SIMINI.vfx.engineFields` ajoute `moteur`, `texte`, `tous` à `travail.json`. `config()` rend `sam3` et `preparer`.
+- **Hôte** (`vfx.jsx`) : `inspect({ objet, parTexte })` ; `promptMode` (cadre, texte, rien) ; le masque l'emporte sur les
+  mots ; sans masque `boite: null`, `remplacer.masque: null` ; `objectName(masque, mots)`.
+- **Côté SIMI** (`vfx/`, sur le PC) : `roto_sam3.py`, `chaine_roto.py` (moteur, plusieurs objets), `lancer_roto.py`,
+  `importer_vfx.jsx`, `preparer_sam3.py` + `PREPARER_SAM3.bat`, `installer.ps1` : voir le commit de SIMI.
+- Tests : `vfx-core` (mode, noms), `vfx-view` (mots, champs du moteur, configuration du PC, vue avec et sans SAM 3,
+  préparation, plusieurs planches). `node tests/run.js` : 799 réussis, 0 échec.
+- **Reste** : Simon se connecte à Hugging Face (Préparer SAM 3), puis mesure SAM 3 contre SAM 2.1 (`vfx/essai_sam3.py`) et
+  `TESTS-MANUELS.md` › « VFX : SAM 3 ». Rien lancé dans After Effects.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
