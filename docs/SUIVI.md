@@ -1211,6 +1211,14 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Import de SVG à texte dans AE 2026 : plantage aussi par Fichier › Importer (fenêtre d'options SVG) ? Avec une police non variable ? Sous Windows ?
 - Claude Code : `navigator.clipboard.writeText` ou `execCommand('copy')` dans le panneau (Copier la commande) ? `e.line` d'une erreur dans le code de `run_extendscript` (ligne du code envoyé ?) ; une capture 4K passe-t-elle sous la limite d'image (réduction par canevas) ?
 
+### 2026-12-28 : une copie de relecture rapide (`render_comp`, `draft`, 2.4.0, branche `claude/project-thread-u4sar8`)
+
+- Pourquoi : sur `RADISSON_01`, un relecteur qui capture dans After prend 15 à 51 min, contre 3 à 6 min sur une vidéo rendue. Il lui faut donc une vidéo, sans payer un rendu complet.
+- `draft: true` coupe le flou de mouvement et passe en demi-résolution, par les réglages de l'élément de la file (`setSetting`) : la comp de Simon ne change pas. Pas de demi-résolution si un côté devenait impair (le H.264 le refuse).
+- Refusé hors de `00_DOCUMENTS` : un brouillon ne peut pas prendre la place d'un export. Il remplace la copie précédente sans rien mettre dans `avant`.
+- Le guide d'Adobe ne donne ni les valeurs de « Motion Blur » ni celles de « Resolution » : l'outil essaie les formes connues, dit celles qu'After refuse (`draft.refused`) et rend quand même.
+- 824 tests. **Pas essayé dans After** (des rendus de Simon tournaient) : le gain de temps n'est pas mesuré, voir `docs/TESTS-MANUELS.md`.
+
 ### 2026-12-28 : `render_comp` écrase au lieu de numéroter (2.3.0, branche `claude/project-thread-3dg8yc`)
 
 - Demande de Simon : « je ne fonctionne pas en Vx, j'écrase la version précédente ». Annule le choix du 16/12 (un rendu n'écrase jamais), pris après `KIABI_84_CDC-03` où une V2 ratée avait remplacé la V1.

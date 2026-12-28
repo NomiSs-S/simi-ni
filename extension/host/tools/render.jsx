@@ -11,6 +11,9 @@
  *  fichier du même nom, mis de côté dans <projet>/00_DOCUMENTS/IA/avant (un seul, le
  *  dernier) ; redo le remplace sans le garder (le fichier en place est lui-même raté).
  *  Sans l'un des deux, un fichier qui existe est refusé.
+ *  draft rend une copie de relecture, vite : sans flou de mouvement et en demi-résolution,
+ *  par les réglages de l'élément de la file (la comp ne bouge pas). Elle ne va que dans
+ *  00_DOCUMENTS : un brouillon ne peut pas prendre la place d'un export.
  *  En deux temps, appelés par Claude Code (render_comp), jamais par une vue :
  *  - prepare : vérifie le chemin (complet, dossier présent, fichier absent ou à
  *    remplacer), ajoute la comp à la file (zone de travail par défaut,
@@ -74,6 +77,16 @@
             dir = dir.substring(0, cut);
         }
         return null;
+    };
+
+    /** Un brouillon reste dans les documents du projet. */
+    core.isDraftPlace = function (p) {
+        return new RegExp('[\\\\/]' + DOCS + '[\\\\/]', 'i').test(String(p));
+    };
+
+    /** La moitié de la taille est-elle paire ? Le H.264 refuse un côté impair (1080 × 1350 → 540 × 675). */
+    core.canHalve = function (width, height) {
+        return width % 4 === 0 && height % 4 === 0;
     };
 
     function fileExists(p) { return new File(p).exists; }
@@ -143,6 +156,29 @@
 
     function round3(x) { return Math.round(x * 1000) / 1000; }
 
+    /** Donne à un réglage de rendu la première valeur acceptée (le guide d'Adobe ne dit pas la forme
+     *  de « Resolution ») ; rend la valeur relue, ou null si After les refuse toutes. */
+    function setRenderSetting(item, key, values) {
+        for (var i = 0; i < values.length; i++) {
+            try { item.setSetting(key, values[i]); } catch (e) { continue; }
+            try { return String(item.getSetting(key + '-str')); } catch (e2) { return 'posé, non relu'; }
+        }
+        return null;
+    }
+
+    /** Réglages d'un brouillon ; ceux qu'After refuse sont dits, le rendu part quand même (juste plus lent). */
+    function applyDraft(item, comp) {
+        var refused = [];
+        var blur = setRenderSetting(item, 'Motion Blur', ['Off for All Layers', 0]);
+        if (blur === null) refused.push('flou de mouvement');
+        var resolution = 'Full';
+        if (core.canHalve(comp.width, comp.height)) {
+            resolution = setRenderSetting(item, 'Resolution', ['Half', { x: 2, y: 2 }, '{"x":2,"y":2}']);
+            if (resolution === null) refused.push('demi-résolution');
+        }
+        return { motionBlur: blur, resolution: resolution, refused: refused };
+    }
+
     // Rendu préparé, en attente de run : { index, others, file, compId }
     var pending = null;
 
@@ -160,7 +196,9 @@
         var parts = core.split(file);
         if (!parts.ext) throw new Error('file : extension manquante (.mp4, .mov…) : ' + file);
         if (!new Folder(parts.dir).exists) throw new Error('Dossier absent : ' + parts.dir + '. Choisis un dossier qui existe (rien n\'a été ajouté à la file).');
-        var redo = args.redo === true;
+        var draft = args.draft === true;
+        if (draft && !core.isDraftPlace(file)) throw new Error('draft : une copie de relecture va dans les documents du projet (00_DOCUMENTS\\IA\\tmp\\relecture), jamais avec les exports : ' + file);
+        var redo = args.redo === true || draft;   // un brouillon ne se garde pas de côté
         var replace = redo || args.overwrite === true;
         if (fileExists(file) && !replace) throw new Error(existsMessage(file));
         var rq = app.project.renderQueue;
@@ -170,6 +208,7 @@
         return ae.undo('Claude : rendu de « ' + comp.name + ' »', function () {
             var item = rq.items.add(comp);
             var index = rq.numItems;
+            var draftSettings = draft ? applyDraft(item, comp) : null;
             var om = item.outputModule(1);
             if (template) {
                 try {
@@ -220,6 +259,7 @@
                 frameRate: round3(fps),
                 frames: Math.round(duration * fps),
                 template: template || null,
+                draft: draftSettings,
                 othersPaused: others.length
             };
         });

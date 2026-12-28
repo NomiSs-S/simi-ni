@@ -175,6 +175,42 @@ module.exports = function (test) {
         }
     });
 
+    test('rendu : draft rend une copie légère dans les documents, et jamais ailleurs', () => {
+        const t = project();
+        const refused = t.host('renderPrepare', { file: t.file, draft: true, overwrite: true });
+        assert.ok(!refused.ok && /jamais avec les exports/.test(refused.error.message), refused.error && refused.error.message);
+        assert.strictEqual(t.size(t.file), 1000, 'l\'export en place est intact');
+
+        const dir = path.join(path.dirname(t.exportsDir), '00_DOCUMENTS', 'IA', 'tmp', 'relecture');
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, 'KIA_9-16.mp4');
+        const p = t.host('renderPrepare', { file, draft: true });
+        assert.ok(p.ok, p.error && p.error.message);
+        assert.deepEqual(p.data.draft, { motionBlur: 'Off for All Layers', resolution: 'Half', refused: [] });
+        assert.strictEqual(t.host('renderRun', { index: p.data.index }).data.ok, true);
+        const again = t.render({ file, draft: true }, 500);   // remplace la précédente, sans la garder
+        assert.deepEqual([t.size(file), again.previous, t.size(t.kept)], [500, null, null]);
+
+        // Un export normal garde tous ses réglages
+        const full = t.host('renderPrepare', { file: t.file, overwrite: true });
+        assert.strictEqual(full.data.draft, null);
+        assert.strictEqual(t.rq.item(full.data.index).settings['Motion Blur'], 'On for Checked Layers');
+    });
+
+    test('rendu : draft sans demi-résolution impaire, et un réglage refusé se dit sans bloquer', () => {
+        const { comp, host, rq, core } = setup();
+        assert.ok(core.canHalve(1080, 1920) && core.canHalve(1920, 1080) && !core.canHalve(1080, 1350));
+        const dir = path.join(tmpDir(), '00_DOCUMENTS', 'IA');
+        fs.mkdirSync(dir, { recursive: true });
+        comp.height = 1350;
+        assert.strictEqual(host('renderPrepare', { file: path.join(dir, 'A.mp4'), draft: true }).data.draft.resolution, 'Full');
+        comp.height = 1920;
+        const origAdd = rq.items.add;
+        Object.defineProperty(rq.items, 'add', { value(c) { const it = origAdd.call(this, c); it.accepts = {}; return it; } });
+        const r = host('renderPrepare', { file: path.join(dir, 'B.mp4'), draft: true });
+        assert.deepEqual(r.data.draft.refused, ['flou de mouvement', 'demi-résolution']);
+    });
+
     test('rendu : chemin relatif, dossier absent, modèle inconnu, run sans préparation', () => {
         const { host, rq } = setup();
         const dir = tmpDir();
