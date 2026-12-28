@@ -289,13 +289,29 @@ Dans une comp d'essai (jamais un vrai projet), demander à Claude Code `check_me
 - [ ] une expression cassée (`wiggle(`) : `expression-error` ; un fichier déplacé sur le disque : `missing-footage` ;
 - [ ] la comp n'a pas changé (Ctrl+Z n'a rien à annuler).
 
-## Rendu (`render_comp`, `render_status`, 2.2.0)
+## Rendu (`render_comp`, `render_status`, 2.3.0)
 
-Dans un projet d'essai, une comp courte (5 s), un dossier d'essai vide :
-- [ ] `render_comp { file: "<dossier>/ESSAI_V01.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
+Dans un projet d'essai qui a `00_DOCUMENTS` et un `05_EXPORTS` vide, une comp courte (5 s) :
+- [ ] `render_comp { file: "<projet>/05_EXPORTS/ESSAI.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
 - [ ] pendant le rendu, `get_comp` répond « After Effects rend … » sans attendre ; `render_status { wait: 120 }` finit sur `done`, octets > 0 ;
-- [ ] le même `file` une seconde fois : refusé, la réponse propose `ESSAI_V02.mp4` ; la file n'a pas d'élément de plus ;
+- [ ] pendant le rendu, le fichier s'appelle `ESSAI_RENDU_EN_COURS.mp4` ; à la fin, `ESSAI.mp4` seul ;
+- [ ] le même `file` une seconde fois : refusé, la réponse parle de `overwrite` et `redo` ; la file n'a pas d'élément de plus ;
+- [ ] avec `overwrite: true` : `ESSAI.mp4` est le nouveau, l'ancien est dans `00_DOCUMENTS/IA/avant/ESSAI.mp4` ;
+- [ ] avec `redo: true` : `ESSAI.mp4` est le nouveau, le fichier de `avant` n'a pas bougé ;
+- [ ] `ESSAI.mp4` ouvert dans un lecteur (Windows), puis `overwrite: true` : rien de perdu, la réponse dit de le fermer ;
 - [ ] un élément déjà prêt dans la file avant l'essai n'est pas rendu, et il est de nouveau coché après ;
 - [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
 - [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.
 
+Copie de relecture (`draft`, 2.4.0), sur une comp qui a du flou de mouvement :
+- [ ] `render_comp { file: "<projet>/00_DOCUMENTS/IA/tmp/relecture/ESSAI.mp4", draft: true }` : la réponse donne `draft.refused` vide, sinon noter ce qu'After a refusé (la forme de « Resolution » n'est pas dans le guide d'Adobe) ;
+- [ ] le fichier est à la moitié de la taille de la comp (ffprobe), sans flou de mouvement, et il se rend plus vite que l'export : noter les deux temps ;
+- [ ] une comp 1080 × 1350 : `draft.resolution` vaut `Full`, le fichier se lit ;
+- [ ] le même `file` une seconde fois : remplacé sans question, rien de neuf dans `00_DOCUMENTS/IA/avant` ;
+- [ ] `draft: true` vers `05_EXPORTS` : refusé, l'export en place n'a pas bougé ;
+- [ ] la comp n'a pas changé (flou et résolution d'affichage comme avant), et un export normal lancé après garde son flou.
+
+## Avancement d'un rendu (2.3.1)
+
+- [ ] Lancer un rendu `.mp4` par Claude, puis `render_status` : `framesDone` monte, `remainingSeconds` baisse, `bytesSoFar` n'est jamais bloqué à 0.
+- [ ] Le même rendu dans SIMI : le bandeau donne les images, le temps restant, et disparaît à la fin.
