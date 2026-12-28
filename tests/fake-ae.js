@@ -882,6 +882,12 @@ class FakeFile {
     remove() {
         try { fs.unlinkSync(this.path); return true; } catch (e) { return false; }
     }
+    /** Nouveau nom, dans le même dossier ; refusé si un fichier le porte déjà. */
+    rename(name) {
+        const to = path.join(path.dirname(this.path), name);
+        if (fs.existsSync(to)) return false;
+        try { fs.renameSync(this.path, to); this.path = to; return true; } catch (e) { return false; }
+    }
     /** Copie vers target (chemin ou File) ; remplace un fichier existant. */
     copy(target) {
         try { fs.copyFileSync(this.path, typeof target === 'string' ? target : target.fsName); return true; } catch (e) { return false; }

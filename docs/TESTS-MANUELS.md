@@ -289,12 +289,16 @@ Dans une comp d'essai (jamais un vrai projet), demander à Claude Code `check_me
 - [ ] une expression cassée (`wiggle(`) : `expression-error` ; un fichier déplacé sur le disque : `missing-footage` ;
 - [ ] la comp n'a pas changé (Ctrl+Z n'a rien à annuler).
 
-## Rendu (`render_comp`, `render_status`, 2.2.0)
+## Rendu (`render_comp`, `render_status`, 2.3.0)
 
-Dans un projet d'essai, une comp courte (5 s), un dossier d'essai vide :
-- [ ] `render_comp { file: "<dossier>/ESSAI_V01.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
+Dans un projet d'essai qui a `00_DOCUMENTS` et un `05_EXPORTS` vide, une comp courte (5 s) :
+- [ ] `render_comp { file: "<projet>/05_EXPORTS/ESSAI.mp4" }` répond tout de suite (`state: running`) ; After rend la zone de travail ;
 - [ ] pendant le rendu, `get_comp` répond « After Effects rend … » sans attendre ; `render_status { wait: 120 }` finit sur `done`, octets > 0 ;
-- [ ] le même `file` une seconde fois : refusé, la réponse propose `ESSAI_V02.mp4` ; la file n'a pas d'élément de plus ;
+- [ ] pendant le rendu, le fichier s'appelle `ESSAI_RENDU_EN_COURS.mp4` ; à la fin, `ESSAI.mp4` seul ;
+- [ ] le même `file` une seconde fois : refusé, la réponse parle de `overwrite` et `redo` ; la file n'a pas d'élément de plus ;
+- [ ] avec `overwrite: true` : `ESSAI.mp4` est le nouveau, l'ancien est dans `00_DOCUMENTS/IA/avant/ESSAI.mp4` ;
+- [ ] avec `redo: true` : `ESSAI.mp4` est le nouveau, le fichier de `avant` n'a pas bougé ;
+- [ ] `ESSAI.mp4` ouvert dans un lecteur (Windows), puis `overwrite: true` : rien de perdu, la réponse dit de le fermer ;
 - [ ] un élément déjà prêt dans la file avant l'essai n'est pas rendu, et il est de nouveau coché après ;
 - [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
 - [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.

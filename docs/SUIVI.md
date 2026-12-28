@@ -1211,6 +1211,13 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Import de SVG à texte dans AE 2026 : plantage aussi par Fichier › Importer (fenêtre d'options SVG) ? Avec une police non variable ? Sous Windows ?
 - Claude Code : `navigator.clipboard.writeText` ou `execCommand('copy')` dans le panneau (Copier la commande) ? `e.line` d'une erreur dans le code de `run_extendscript` (ligne du code envoyé ?) ; une capture 4K passe-t-elle sous la limite d'image (réduction par canevas) ?
 
+### 2026-12-28 : `render_comp` écrase au lieu de numéroter (2.3.0, branche `claude/project-thread-3dg8yc`)
+
+- Demande de Simon : « je ne fonctionne pas en Vx, j'écrase la version précédente ». Annule le choix du 16/12 (un rendu n'écrase jamais), pris après `KIABI_84_CDC-03` où une V2 ratée avait remplacé la V1.
+- La sécurité d'alors est gardée autrement : le rendu s'écrit sous un nom provisoire (`…_RENDU_EN_COURS.mp4`) et ne prend le sien qu'une fois fini et non vide. Un rendu raté est effacé, le fichier en place n'est pas touché.
+- `overwrite: true` remplace et met l'export d'avant dans `<projet>/00_DOCUMENTS/IA/avant`, un seul par fichier. `redo: true` sert à refaire un rendu fini mais mauvais (images noires) : il est remplacé sans être gardé, sinon il chasserait de `avant` le dernier bon export. Sans l'un des deux, un fichier qui existe reste refusé : un master ne s'écrase pas par mégarde.
+- Hors d'un projet de Simon (aucun `00_DOCUMENTS` au-dessus du fichier), `overwrite` remplace sans rien garder.
+- À valider par Simon : garder l'export d'avant, ou rien (carte du 28/12). Pas essayé dans le vrai After : `File.rename` et `File.copy` y sont à vérifier (`docs/TESTS-MANUELS.md`).
 
 ### 2026-11-24 : l'import PSD ne bloque plus After sur une police absente
 
