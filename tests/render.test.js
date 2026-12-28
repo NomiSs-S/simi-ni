@@ -32,7 +32,7 @@ function protocol(env) {
     let finish = null;
     const call = async (tool, fn, args, o) => {
         calls.push({ fn, args, timeoutMs: o && o.timeoutMs });
-        if (fn === 'renderPrepare') return { index: 2, file: args.file, comp: { id: 7, name: 'KIA_9-16' }, frames: 375, duration: 15, othersPaused: 1 };
+        if (fn === 'renderPrepare') return { index: 2, file: args.file, partial: args.file.replace(/(\.\w+)$/, '_RENDU_EN_COURS$1'), comp: { id: 7, name: 'KIA_9-16' }, frames: 375, duration: 15, othersPaused: 1 };
         if (fn === 'renderRun') return new Promise((resolve) => { finish = resolve; });
         if (fn === 'comp') return { id: 7 };
         throw new Error('inattendu : ' + fn);
@@ -57,17 +57,14 @@ function h264(frames, filler) {
 }
 
 module.exports = function (test) {
-    test('rendu : nom libre suivant, jamais le même fichier', () => {
+    test('rendu : nom provisoire à côté du vrai, place de l\'export d\'avant', () => {
         const { core } = setup();
-        const taken = new Set(['E:\\P\\05_EXPORTS\\KIA_V01.mp4', 'E:\\P\\05_EXPORTS\\KIA_V02.mp4', '/p/film.mov']);
-        const exists = (p) => taken.has(p);
-        assert.strictEqual(core.nextFree('E:\\P\\05_EXPORTS\\KIA_V03.mp4', exists), 'E:\\P\\05_EXPORTS\\KIA_V03.mp4');
-        assert.strictEqual(core.nextFree('E:\\P\\05_EXPORTS\\KIA_V01.mp4', exists), 'E:\\P\\05_EXPORTS\\KIA_V03.mp4');
-        assert.strictEqual(core.nextFree('/p/film.mov', exists), '/p/film_V02.mov');
-        taken.add('/p/KIA_V01_9-16.mp4');
-        assert.strictEqual(core.nextFree('/p/KIA_V01_9-16.mp4', exists), '/p/KIA_V02_9-16.mp4');
-        taken.add('/p/REVIEW_V4.mov');
-        assert.strictEqual(core.nextFree('/p/REVIEW_V4.mov', exists), '/p/REVIEW_V05.mov');
+        assert.strictEqual(core.partialOf('E:\\P\\05_EXPORTS\\KIA_9-16.mp4'), 'E:\\P\\05_EXPORTS\\KIA_9-16_RENDU_EN_COURS.mp4');
+        const isFolder = (p) => p === 'E:\\C\\KIA\\00_DOCUMENTS' || p === '/c/KIA/00_DOCUMENTS';
+        assert.deepEqual(core.keepPlace('E:\\C\\KIA\\05_EXPORTS\\KIA_9-16.mp4', isFolder),
+            { root: 'E:\\C\\KIA', sep: '\\', folders: ['00_DOCUMENTS', 'IA', 'avant'], name: 'KIA_9-16.mp4' });
+        assert.deepEqual(core.keepPlace('/c/KIA/05_EXPORTS/FR/KIA_9-16.mp4', isFolder).folders, ['00_DOCUMENTS', 'IA', 'avant', 'FR'], 'deux langues ne se mélangent pas');
+        assert.strictEqual(core.keepPlace('/ailleurs/KIA.mp4', isFolder), null);
         assert.ok(core.isAbsolute('E:\\x.mp4') && core.isAbsolute('/x.mp4') && core.isAbsolute('\\\\srv\\x.mp4'));
         assert.ok(!core.isAbsolute('x.mp4') && !core.isAbsolute('05_EXPORTS/x.mp4'));
     });
@@ -76,7 +73,7 @@ module.exports = function (test) {
         const { comp, host, rq } = setup();
         const dir = tmpDir();
         const other = rq.items.add(comp);   // un élément déjà prêt dans la file de Simon
-        const file = path.join(dir, 'KIA_V01_9-16.mp4');
+        const file = path.join(dir, 'KIA_9-16.mp4');
         const p = host('renderPrepare', { file, template: 'Lossless' });
         assert.strictEqual(p.ok, true, p.error && p.error.message);
         assert.strictEqual(p.data.index, 2);
@@ -95,16 +92,87 @@ module.exports = function (test) {
         assert.strictEqual(r.data.ok, true);
         assert.strictEqual(r.data.status, 'DONE');
         assert.strictEqual(r.data.bytes, 1000);
-        assert.deepEqual(rq.renders, [[file]], 'seul notre élément est rendu');
+        assert.deepEqual(rq.renders, [[path.join(dir, 'KIA_9-16_RENDU_EN_COURS.mp4')]], 'seul notre élément est rendu, sous un nom provisoire');
+        assert.strictEqual(r.data.file, file);
+        assert.deepEqual(fs.readdirSync(dir), ['KIA_9-16.mp4'], 'il prend son nom à la fin');
         assert.strictEqual(other.render, true, 'remis comme avant');
         assert.strictEqual(other.status, RQItemStatus.QUEUED);
         assert.ok(fs.existsSync(file));
 
-        // Le même nom une seconde fois : refusé, avec le nom libre suivant ; rien d'ajouté à la file
+        // Le même nom sans le dire : refusé, rien d'ajouté à la file
         const again = host('renderPrepare', { file });
         assert.strictEqual(again.ok, false);
-        assert.ok(/existe déjà/.test(again.error.message) && again.error.message.includes(path.join(dir, 'KIA_V02_9-16.mp4')), again.error.message);
+        assert.ok(/existe déjà.*overwrite: true.*redo: true/.test(again.error.message), again.error.message);
         assert.strictEqual(rq.numItems, 2);
+    });
+
+    /** Un projet de Simon sur le disque, un premier export de 1000 octets déjà rendu. */
+    function project() {
+        const s = setup();
+        const root = tmpDir();
+        const exportsDir = path.join(root, '05_EXPORTS');
+        fs.mkdirSync(exportsDir);
+        fs.mkdirSync(path.join(root, '00_DOCUMENTS'));
+        const file = path.join(exportsDir, 'KIA_9-16.mp4');
+        const kept = path.join(root, '00_DOCUMENTS', 'IA', 'avant', 'KIA_9-16.mp4');
+        const render = (args, bytes) => {
+            s.rq.bytes = bytes;
+            const p = s.host('renderPrepare', Object.assign({ file }, args));
+            assert.ok(p.ok, p.error && p.error.message);
+            return s.host('renderRun', { index: p.data.index }).data;
+        };
+        assert.strictEqual(render({}, 1000).previous, null);
+        const size = (p) => fs.existsSync(p) ? fs.statSync(p).size : null;
+        return Object.assign(s, { render, size, file, kept, exportsDir });
+    }
+
+    test('rendu : overwrite remplace l\'export et garde de côté celui d\'avant, un seul', () => {
+        const t = project();
+        const r = t.render({ overwrite: true }, 2000);
+        assert.strictEqual(r.file, t.file);
+        assert.strictEqual(r.previous, t.kept);
+        assert.deepEqual([t.size(t.file), t.size(t.kept)], [2000, 1000]);
+        t.render({ overwrite: true }, 3000);
+        assert.deepEqual([t.size(t.file), t.size(t.kept)], [3000, 2000]);
+        assert.deepEqual(fs.readdirSync(t.exportsDir), ['KIA_9-16.mp4'], 'le dossier des exports reste propre');
+    });
+
+    test('rendu : redo remplace un rendu raté sans perdre l\'export d\'avant', () => {
+        const t = project();
+        t.render({ overwrite: true }, 2000);   // fini, mais noir
+        assert.strictEqual(t.render({ redo: true }, 3000).previous, null);
+        assert.deepEqual([t.size(t.file), t.size(t.kept)], [3000, 1000]);
+    });
+
+    test('rendu : un rendu qui échoue laisse le fichier en place intact', () => {
+        const t = project();
+        for (const fail of ['empty', 'error', 'stopped']) {
+            t.rq.fail = fail;
+            assert.strictEqual(t.render({ overwrite: true }, 2000).ok, false, fail);
+            assert.deepEqual([t.size(t.file), t.size(t.kept)], [1000, null], fail);
+            assert.deepEqual(fs.readdirSync(t.exportsDir), ['KIA_9-16.mp4'], fail);
+        }
+    });
+
+    test('rendu : fichier ouvert ailleurs ou copie impossible → rien de perdu, le rendu garde son nom provisoire', () => {
+        const t = project();
+        const partial = path.join(t.exportsDir, 'KIA_9-16_RENDU_EN_COURS.mp4');
+        const { FakeFile } = require('./fake-ae');
+        const { remove, copy } = FakeFile.prototype;
+        try {
+            FakeFile.prototype.remove = function () { return this.path === t.file ? false : remove.call(this); };
+            let r = t.render({ overwrite: true }, 2000);
+            assert.ok(r.ok && /ouvert dans un lecteur/.test(r.warning), r.warning);
+            assert.strictEqual(r.file, partial);
+            assert.deepEqual([t.size(t.file), t.size(partial)], [1000, 2000]);
+            FakeFile.prototype.remove = remove;
+            FakeFile.prototype.copy = () => false;
+            r = t.render({ overwrite: true }, 3000);
+            assert.ok(/mis de côté/.test(r.warning), r.warning);
+            assert.deepEqual([t.size(t.file), t.size(partial)], [1000, 3000]);
+        } finally {
+            Object.assign(FakeFile.prototype, { remove, copy });
+        }
     });
 
     test('rendu : chemin relatif, dossier absent, modèle inconnu, run sans préparation', () => {
@@ -127,7 +195,7 @@ module.exports = function (test) {
         Object.defineProperty(rq.items, 'add', { value(comp) { const it = origAdd.call(this, comp); it.outputModule(1).forceExt = '.mov'; return it; } });
         const r = host('renderPrepare', { file: path.join(dir, 'KIA.mp4') });
         assert.strictEqual(r.ok, false);
-        assert.ok(/KIA\.mov, qui existe déjà/.test(r.error.message), r.error.message);
+        assert.ok(/existe déjà : .*KIA\.mov/.test(r.error.message), r.error.message);
         assert.strictEqual(rq.numItems, 0);
     });
 
@@ -150,20 +218,20 @@ module.exports = function (test) {
 
     test('rendu (protocole) : lancé sans attendre, After dit « rendu en cours », suivi jusqu\'à la fin', async () => {
         const t = protocol();
-        const started = await t.tool('render_comp', { file: 'E:\\P\\KIA_V01.mp4', compId: 7 });
+        const started = await t.tool('render_comp', { file: 'E:\\P\\KIA_9-16.mp4', compId: 7 });
         assert.ok(!started.isError, started.content[0].text);
         const s = t.data(started);
         assert.strictEqual(s.state, 'running');
-        assert.strictEqual(s.file, 'E:\\P\\KIA_V01.mp4');
+        assert.strictEqual(s.file, 'E:\\P\\KIA_9-16.mp4');
         assert.strictEqual(s.othersPaused, 1);
         const run = t.calls.find((c) => c.fn === 'renderRun');
         assert.strictEqual(run.args.index, 2);
         assert.strictEqual(run.timeoutMs, t.mcp.RENDER_TIMEOUT);
 
         const busy = await t.tool('get_comp', {});
-        assert.ok(busy.isError && /rend E:\\P\\KIA_V01\.mp4/.test(busy.content[0].text), busy.content[0].text);
+        assert.ok(busy.isError && /rend E:\\P\\KIA_9-16\.mp4/.test(busy.content[0].text), busy.content[0].text);
         assert.ok(!t.calls.some((c) => c.fn === 'comp'), 'After n\'est pas appelé pendant le rendu');
-        assert.ok((await t.tool('render_comp', { file: 'E:\\P\\KIA_V02.mp4' })).isError, 'un seul rendu à la fois');
+        assert.ok((await t.tool('render_comp', { file: 'E:\\P\\KIA_1-1.mp4' })).isError, 'un seul rendu à la fois');
         assert.strictEqual(t.data(await t.tool('render_status', {})).state, 'running');
 
         t.finish({ ok: true, status: 'DONE', bytes: 2048, seconds: 12.5 });
@@ -211,22 +279,24 @@ module.exports = function (test) {
 
     test('rendu (avancement) : render_status lit les fichiers provisoires d\'After, pas ceux d\'un rendu coupé', async () => {
         const dir = tmpDir();
-        const file = path.join(dir, 'KIA_V02_9-16.mp4');
-        const old = path.join(dir, 'KIA_V02_9-16.111.222.m4v');
+        const file = path.join(dir, 'KIA_9-16.mp4');
+        // L'export d'avant, en place pendant tout le rendu : ses octets ne comptent pas
+        fs.writeFileSync(file, Buffer.alloc(77777));
+        const old = path.join(dir, 'KIA_9-16_RENDU_EN_COURS.111.222.m4v');
         fs.writeFileSync(old, h264(300));
         fs.utimesSync(old, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
-        fs.writeFileSync(path.join(dir, 'KIA_V02_9-16_essai.5.6.m4v'), h264(200));
+        fs.writeFileSync(path.join(dir, 'KIA_9-16_essai.5.6.m4v'), h264(200));
         const t = protocol({ fs, path });
         const status = async () => t.data(await t.tool('render_status', { quiet: true }));
-        await t.tool('render_comp', { file });
+        await t.tool('render_comp', { file, overwrite: true });
         let s = await status();
         assert.strictEqual(s.bytesSoFar, 0);
         assert.strictEqual(s.framesDone, undefined, 'rien d\'écrit : rien d\'inventé');
 
-        const stream = path.join(dir, 'KIA_V02_9-16.57932.59644.m4v');
+        const stream = path.join(dir, 'KIA_9-16_RENDU_EN_COURS.57932.59644.m4v');
         const all = h264(150);
         fs.writeFileSync(stream, all.subarray(0, 3000));
-        fs.writeFileSync(path.join(dir, 'KIA_V02_9-16.57932.59644.aac'), Buffer.alloc(500));
+        fs.writeFileSync(path.join(dir, 'KIA_9-16_RENDU_EN_COURS.57932.59644.aac'), Buffer.alloc(500));
         s = await status();
         assert.strictEqual(s.bytesSoFar, 3500);
         assert.ok(s.framesDone > 0 && s.framesDone < 150, String(s.framesDone));
@@ -238,7 +308,7 @@ module.exports = function (test) {
 
         // After réunit l'image et le son : le flux part, le compte reste
         fs.unlinkSync(stream);
-        fs.writeFileSync(file, Buffer.alloc(9000));
+        fs.writeFileSync(path.join(dir, 'KIA_9-16_RENDU_EN_COURS.mp4'), Buffer.alloc(9000));
         s = await status();
         assert.strictEqual(s.framesDone, 150);
         assert.strictEqual(s.bytesSoFar, 9500);

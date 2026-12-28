@@ -3,16 +3,21 @@
  *  Rendu  -  cœur hôte Simi-ni (ExtendScript, ES3)
  * ============================================================================
  *
- *  Rend une composition par la file de rendu d'After Effects, sans jamais écraser
- *  un fichier (KIABI_84_CDC-03, 15/12/2026 : la V2 a remplacé la V1 sous le même
- *  nom, aerender a planté, une V1 noire est partie, environ 1 h 40 perdue).
+ *  Rend une composition par la file de rendu d'After Effects. Le rendu s'écrit
+ *  toujours sous un nom provisoire, et ne prend le sien qu'une fois fini et non vide :
+ *  un rendu raté ne touche jamais au bon fichier (KIABI_84_CDC-03, 15/12/2026 : une V2
+ *  ratée avait remplacé la V1, environ 1 h 40 perdue).
+ *  Simon ne numérote pas ses exports, il écrase (28/12/2026) : overwrite remplace le
+ *  fichier du même nom, mis de côté dans <projet>/00_DOCUMENTS/IA/avant (un seul, le
+ *  dernier) ; redo le remplace sans le garder (le fichier en place est lui-même raté).
+ *  Sans l'un des deux, un fichier qui existe est refusé.
  *  En deux temps, appelés par Claude Code (render_comp), jamais par une vue :
- *  - prepare : vérifie le chemin (complet, dossier présent, fichier absent ; sinon
- *    le nom libre suivant), ajoute la comp à la file (zone de travail par défaut,
+ *  - prepare : vérifie le chemin (complet, dossier présent, fichier absent ou à
+ *    remplacer), ajoute la comp à la file (zone de travail par défaut,
  *    modèle de sortie facultatif) et décoche le temps du rendu les autres éléments prêts ;
  *  - run : lance la file (After Effects est occupé jusqu'à la fin), remet les autres
- *    éléments comme ils étaient, et dit si le fichier est là et non vide.
- *  Le cœur (api._core) est pur : noms de fichiers et versions.
+ *    éléments comme ils étaient, et met le fichier rendu à sa place s'il est bon.
+ *  Le cœur (api._core) est pur : noms de fichiers.
  *  Contraintes : ES3, UTF-8 avec BOM.
  * ============================================================================
  */
@@ -21,17 +26,13 @@
     var S  = $.global.SIMINI;
     var ae = S.ae;
 
-    var MAX_TRIES = 999;   // versions essayées au plus pour trouver un nom libre
+    var PARTIAL  = '_RENDU_EN_COURS';         // fin du nom provisoire
+    var DOCS     = '00_DOCUMENTS';            // ce dossier marque la racine d'un projet de Simon
+    var KEEP     = [DOCS, 'IA', 'avant'];     // l'export d'avant, un seul par fichier
 
     var core = {};
 
     function hasValue(v) { return v !== undefined && v !== null && v !== ''; }
-
-    function pad(n, width) {
-        var s = String(n);
-        while (s.length < width) s = '0' + s;
-        return s;
-    }
 
     /** Chemin complet : « C:\… », « \\serveur\… » ou « /… ». */
     core.isAbsolute = function (p) {
@@ -50,26 +51,75 @@
         return { dir: dir, sep: sep, base: name.substring(0, dot), ext: name.substring(dot) };
     };
 
-    /** Premier chemin libre à partir de p : p lui-même, sinon la version suivante
-     *  (« KIA_V01_9-16 » → « KIA_V02_9-16 », sans version → « _V02 » à la fin). exists(chemin) dit si un fichier est là. */
-    core.nextFree = function (p, exists) {
-        if (!exists(p)) return p;
+    /** Le nom provisoire d'un rendu, à côté du vrai (« KIA_9-16.mp4 » → « KIA_9-16_RENDU_EN_COURS.mp4 »). */
+    core.partialOf = function (p) {
         var parts = core.split(p);
-        // La dernière version du nom (« KIA_V01_9-16 » : V01), sinon « _V02 » à la fin
-        var m = /^(.*(?:^|[_ \-]))[Vv](\d+)((?:[_ \-].*)?)$/.exec(parts.base);
-        var prefix = m ? m[1] : parts.base + '_';
-        var suffix = m ? m[3] : '';
-        var n = m ? parseInt(m[2], 10) : 1;
-        var width = m ? Math.max(2, m[2].length) : 2;
-        for (var i = 0; i < MAX_TRIES; i++) {
-            n++;
-            var candidate = parts.dir + parts.sep + prefix + 'V' + pad(n, width) + suffix + parts.ext;
-            if (!exists(candidate)) return candidate;
+        return parts.dir + parts.sep + parts.base + PARTIAL + parts.ext;
+    };
+
+    /** Où mettre de côté l'export d'avant : { root, folders, name }, ou null hors d'un projet de Simon.
+     *  « <projet>/05_EXPORTS/FR/KIA.mp4 » → <projet>, [00_DOCUMENTS, IA, avant, FR], KIA.mp4.
+     *  isFolder(chemin) dit si un dossier est là. */
+    core.keepPlace = function (p, isFolder) {
+        var parts = core.split(p);
+        var dir = parts.dir, below = [];
+        while (dir) {
+            if (isFolder(dir + parts.sep + DOCS)) {
+                // below[0] est le dossier des exports : seuls ses sous-dossiers comptent
+                return { root: dir, sep: parts.sep, folders: KEEP.concat(below.slice(1)), name: parts.base + parts.ext };
+            }
+            var cut = Math.max(dir.lastIndexOf('/'), dir.lastIndexOf('\\'));
+            if (cut < 0) return null;
+            below.unshift(dir.substring(cut + 1));
+            dir = dir.substring(0, cut);
         }
         return null;
     };
 
     function fileExists(p) { return new File(p).exists; }
+
+    function folderExists(p) { return new Folder(p).exists; }
+
+    /** Copie le fichier en place dans « avant » (l'ancien « avant » est remplacé) ; rend le chemin
+     *  de la copie, '' hors d'un projet de Simon. Lève si la copie ne se fait pas. */
+    function keepPrevious(file) {
+        var place = core.keepPlace(file, folderExists);
+        if (!place) return '';
+        var dir = place.root;
+        for (var i = 0; i < place.folders.length; i++) {
+            dir += place.sep + place.folders[i];
+            var folder = new Folder(dir);
+            if (!folder.exists) folder.create();
+        }
+        var kept = dir + place.sep + place.name;
+        var source = new File(file);
+        if (!source.copy(kept) || new File(kept).length !== source.length) throw new Error('copie impossible dans ' + dir);
+        return kept;
+    }
+
+    /** Donne son vrai nom au rendu fini. { file, previous, warning } : le fichier à montrer, l'export
+     *  d'avant mis de côté, et pourquoi le rendu a gardé son nom provisoire s'il le garde. */
+    function putInPlace(p) {
+        var previous = '';
+        var target = new File(p.file);
+        if (target.exists) {
+            if (p.keep) {
+                try {
+                    previous = keepPrevious(p.file);
+                } catch (e) {
+                    return { file: p.partial, previous: null, warning: 'L\'export d\'avant n\'a pas pu être mis de côté (' + e.message + ') : il est resté en place, le nouveau rendu est à côté sous son nom provisoire.' };
+                }
+            }
+            if (!target.remove()) {
+                return { file: p.partial, previous: null, warning: 'Impossible de remplacer ' + p.file + ' (sûrement ouvert dans un lecteur) : le nouveau rendu est à côté sous son nom provisoire. Fais-le fermer, puis relance.' };
+            }
+        }
+        var parts = core.split(p.file);
+        if (!new File(p.partial).rename(parts.base + parts.ext)) {
+            return { file: p.partial, previous: previous || null, warning: 'Le rendu n\'a pas pu prendre son nom : il est resté sous son nom provisoire.' };
+        }
+        return { file: p.file, previous: previous || null, warning: null };
+    }
 
     function compOf(args) {
         var id = args ? args.compId : null;
@@ -96,20 +146,23 @@
     // Rendu préparé, en attente de run : { index, others, file, compId }
     var pending = null;
 
+    function existsMessage(file) {
+        return 'Le fichier existe déjà : ' + file + '. Pour le remplacer, passe overwrite: true (l\'export d\'avant est mis de côté), ' +
+            'ou redo: true si ce fichier est un rendu raté. Rien n\'a été ajouté à la file.';
+    }
+
     /** Ajoute la comp à la file de rendu ; rien n'est rendu. */
     function prepare(args) {
         args = args || {};
         var comp = compOf(args);
         var file = String(args.file || '');
-        if (!core.isAbsolute(file)) throw new Error('file : donne le chemin complet du fichier à écrire, extension comprise (ex. E:\\SIMON_PRO\\CLIENT\\PROJET\\05_EXPORTS\\PROJET_V01_9-16.mp4)');
+        if (!core.isAbsolute(file)) throw new Error('file : donne le chemin complet du fichier à écrire, extension comprise (ex. E:\\SIMON_PRO\\CLIENT\\PROJET\\05_EXPORTS\\PROJET_9-16.mp4)');
         var parts = core.split(file);
         if (!parts.ext) throw new Error('file : extension manquante (.mp4, .mov…) : ' + file);
         if (!new Folder(parts.dir).exists) throw new Error('Dossier absent : ' + parts.dir + '. Choisis un dossier qui existe (rien n\'a été ajouté à la file).');
-        if (fileExists(file)) {
-            var free = core.nextFree(file, fileExists);
-            throw new Error('Le fichier existe déjà : ' + file + '. Un rendu n\'écrase jamais une version' +
-                (free ? ' : prends ' + free + '.' : '.') + ' Rien n\'a été ajouté à la file.');
-        }
+        var redo = args.redo === true;
+        var replace = redo || args.overwrite === true;
+        if (fileExists(file) && !replace) throw new Error(existsMessage(file));
         var rq = app.project.renderQueue;
         if (rq.rendering) throw new Error('After Effects rend déjà : attends la fin du rendu en cours.');
         var template = hasValue(args.template) ? String(args.template) : '';
@@ -135,13 +188,16 @@
                 item.timeSpanStart = start;
                 item.timeSpanDuration = duration;
             }
-            om.file = new File(file);
-            // Un modèle peut imposer son extension : le fichier écrit est celui que dit la file
-            var written = om.file ? om.file.fsName : file;
-            if (written !== file && fileExists(written)) {
+            om.file = new File(core.partialOf(file));
+            // Un modèle peut imposer son extension : le fichier final prend celle que dit la file
+            var partial = om.file ? om.file.fsName : core.partialOf(file);
+            var written = parts.dir + parts.sep + parts.base + core.split(partial).ext;
+            if (written !== file && fileExists(written) && !replace) {
                 item.remove();
-                throw new Error('Le modèle écrit ' + written + ', qui existe déjà. Un rendu n\'écrase jamais une version : change le nom. Rien n\'a été ajouté à la file.');
+                throw new Error(existsMessage(written));
             }
+            // Reste d'un rendu coupé
+            if (fileExists(partial)) new File(partial).remove();
             var others = [];
             for (var i = 1; i <= rq.numItems; i++) {
                 if (i === index) continue;
@@ -151,11 +207,13 @@
                     others.push(i);
                 }
             }
-            pending = { index: index, others: others, file: written, compId: comp.id };
+            pending = { index: index, others: others, file: written, partial: partial, keep: !redo, compId: comp.id };
             var fps = comp.frameDuration > 0 ? 1 / comp.frameDuration : 0;
             return {
                 index: index,
                 file: written,
+                partial: partial,
+                replaces: fileExists(written),
                 comp: { id: comp.id, name: comp.name, width: comp.width, height: comp.height },
                 start: round3(start),
                 duration: round3(duration),
@@ -186,14 +244,20 @@
         for (var i = 0; i < p.others.length; i++) {
             try { rq.item(p.others[i]).render = true; } catch (e3) { /* élément retiré pendant le rendu */ }
         }
-        var f = new File(p.file);
+        var f = new File(p.partial);
         var bytes = f.exists ? f.length : 0;
         var done = typeof RQItemStatus !== 'undefined' && status === RQItemStatus.DONE;
+        var ok = !error && done && bytes > 0;
+        var placed = { file: p.file, previous: null, warning: null };
+        if (ok) placed = putInPlace(p);
+        else if (f.exists) f.remove();   // un rendu raté ne laisse rien derrière lui
         return {
-            ok: !error && done && bytes > 0,
+            ok: ok,
             status: statusName(status),
             error: error,
-            file: p.file,
+            file: placed.file,
+            previous: placed.previous,
+            warning: placed.warning,
             bytes: bytes,
             seconds: Math.round(seconds * 10) / 10,
             othersRestored: p.others.length

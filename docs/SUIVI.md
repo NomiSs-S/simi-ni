@@ -1107,21 +1107,6 @@ qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée �
   modèles, `RQItemStatus`, échecs simulés). Une seule ligne dans `INSTRUCTIONS` : rendu après accord, contrôle du fichier, jamais par
   `run_extendscript`. Suite : 810 réussis, 0 échec. **Rien essayé dans After** (`TESTS-MANUELS.md`, « Rendu »).
 
-### 2026-12-28 : l'avancement d'un rendu (2.2.1)
-
-Simon croyait After Effects planté : il était figé par un rendu lancé par le Claude de SIMI, et `render_status` répondait « 0 octet »
-du début à la fin.
-
-- **Cause** : le `.mp4` demandé n'existe qu'à la fin. After écrit d'abord `<nom>.<numéro>.<numéro>.m4v` et `.aac` dans le même dossier
-  (vu dans `RADISSON_01\05_EXPORTS` pendant un vrai rendu), puis les réunit.
-- **`js/mcp/progress.js`** (nouveau) : additionne ces fichiers et compte les images dans le flux H.264 ou HEVC, en ne lisant que ce qui a été
-  ajouté. `render_status` donne `bytesSoFar`, `framesDone`, `percent` et `remainingSeconds` (au rythme moyen depuis le début). Un fichier
-  resté d'un rendu coupé est écarté par sa date. Autre format (`.mov`) : les octets seulement, sans pourcentage.
-- `render_status { quiet: true }` : SIMI regarde toutes les quelques secondes sans remplir l'activité du panneau.
-- **Vérifié** : comptage exact sur de vrais flux H.264 (4 tranches par image) et HEVC faits par ffmpeg. **À prouver dans After Effects** :
-  le contenu de son `.m4v` (je n'ai lu que les noms et les tailles, pour ne pas toucher au rendu en cours). S'il ne se compte pas, il reste
-  la durée et les octets.
-
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.
@@ -1226,6 +1211,30 @@ Idées notées, à trier. Ne pas implémenter sans besoin réel.
 - Import de SVG à texte dans AE 2026 : plantage aussi par Fichier › Importer (fenêtre d'options SVG) ? Avec une police non variable ? Sous Windows ?
 - Claude Code : `navigator.clipboard.writeText` ou `execCommand('copy')` dans le panneau (Copier la commande) ? `e.line` d'une erreur dans le code de `run_extendscript` (ligne du code envoyé ?) ; une capture 4K passe-t-elle sous la limite d'image (réduction par canevas) ?
 
+### 2026-12-28 : `render_comp` écrase au lieu de numéroter (2.3.0, branche `claude/project-thread-3dg8yc`)
+
+- Demande de Simon : « je ne fonctionne pas en Vx, j'écrase la version précédente ». Annule le choix du 16/12 (un rendu n'écrase jamais), pris après `KIABI_84_CDC-03` où une V2 ratée avait remplacé la V1.
+- La sécurité d'alors est gardée autrement : le rendu s'écrit sous un nom provisoire (`…_RENDU_EN_COURS.mp4`) et ne prend le sien qu'une fois fini et non vide. Un rendu raté est effacé, le fichier en place n'est pas touché.
+- `overwrite: true` remplace et met l'export d'avant dans `<projet>/00_DOCUMENTS/IA/avant`, un seul par fichier. `redo: true` sert à refaire un rendu fini mais mauvais (images noires) : il est remplacé sans être gardé, sinon il chasserait de `avant` le dernier bon export. Sans l'un des deux, un fichier qui existe reste refusé : un master ne s'écrase pas par mégarde.
+- Hors d'un projet de Simon (aucun `00_DOCUMENTS` au-dessus du fichier), `overwrite` remplace sans rien garder.
+- Choix de Simon le 28/12 : garder seulement l'export d'avant. Pas essayé dans le vrai After : `File.rename` et `File.copy` y sont à vérifier (`docs/TESTS-MANUELS.md`).
+
+### 2026-12-28 : l'avancement d'un rendu (2.3.1)
+
+Simon croyait After Effects planté : il était figé par un rendu lancé par le Claude de SIMI, et `render_status` répondait « 0 octet »
+du début à la fin.
+
+- **Cause** : le `.mp4` demandé n'existe qu'à la fin. After écrit d'abord `<nom>.<numéro>.<numéro>.m4v` et `.aac` dans le même dossier
+  (vu dans `RADISSON_01\05_EXPORTS` pendant un vrai rendu), puis les réunit.
+- **`js/mcp/progress.js`** (nouveau) : additionne ces fichiers et compte les images dans le flux H.264 ou HEVC, en ne lisant que ce qui a été
+  ajouté. `render_status` donne `bytesSoFar`, `framesDone`, `percent` et `remainingSeconds` (au rythme moyen depuis le début). Un fichier
+  resté d'un rendu coupé est écarté par sa date. Autre format (`.mov`) : les octets seulement, sans pourcentage.
+- `render_status { quiet: true }` : SIMI regarde toutes les quelques secondes sans remplir l'activité du panneau.
+- **Vérifié** : comptage exact sur de vrais flux H.264 (4 tranches par image) et HEVC faits par ffmpeg. **À prouver dans After Effects** :
+  le contenu de son `.m4v` (je n'ai lu que les noms et les tailles, pour ne pas toucher au rendu en cours). S'il ne se compte pas, il reste
+  la durée et les octets.
+- Depuis la 2.3.0, le rendu s'écrit sous `<nom>_RENDU_EN_COURS` : c'est ce nom que `progress.js` suit (`prepared.partial`), pas celui de l'export
+  d'avant, resté en place.
 
 ### 2026-11-24 : l'import PSD ne bloque plus After sur une police absente
 
