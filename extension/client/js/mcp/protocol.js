@@ -321,7 +321,7 @@
         {
             name: 'render_status',
             title: 'Suivre un rendu',
-            description: 'État du dernier rendu lancé par render_comp : state (running, done, failed), file, secondes écoulées, octets écrits ; à la fin : statut de la file, octets, durée du rendu, erreur. wait : attendre jusqu\'à ce nombre de secondes que le rendu finisse (240 au plus) plutôt que d\'interroger en boucle. Un rendu fini se contrôle avant d\'être montré : ffprobe (durée, débit), quelques images extraites et regardées (aucune image noire).',
+            description: 'État du dernier rendu lancé par render_comp : state (running, done, failed), file, secondes écoulées, octets écrits (bytesSoFar) et, pour un .mp4, images faites (framesDone sur frames), percent et remainingSeconds (estimation) ; le fichier demandé n\'apparaît qu\'à la fin, c\'est normal ; à la fin : statut de la file, octets, durée du rendu, erreur. wait : attendre jusqu\'à ce nombre de secondes que le rendu finisse (240 au plus) plutôt que d\'interroger en boucle. Un rendu fini se contrôle avant d\'être montré : ffprobe (durée, débit), quelques images extraites et regardées (aucune image noire).',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -448,17 +448,29 @@
         // Rendu (render_comp) : After Effects est occupé jusqu'à la fin ; le service, lui, reste libre
         // pour render_status et ask_user. Les autres outils d'After répondent « rendu en cours » tout de suite
         // au lieu d'attendre leur délai (KIABI_84 : run_extendscript coupé à 300 s pendant un rendu).
-        let job = null;   // { id, file, prepared, startedAt, state: 'running' | 'done' | 'failed', result, error, promise }
+        let job = null;   // { id, file, prepared, startedAt, state: 'running' | 'done' | 'failed', result, error, progress, promise }
         let jobSeq = 0;
         const renderBusy = () => !!job && job.state === 'running';
         const elapsed = () => Math.round((Date.now() - job.startedAt) / 1000);
         const busyText = () => 'After Effects rend ' + job.file + ' (depuis ' + elapsed() + ' s) : rien d\'autre ne passe avant la fin. Attends avec render_status { wait: 120 }.';
+        /** Où en est le rendu en cours (js/mcp/progress.js) : octets écrits ; images faites, part et temps restant
+         *  quand le format se compte. Le temps restant suppose que la suite avance au rythme du début. */
+        function progressView() {
+            if (!job.progress) return {};
+            const { bytes, frames } = job.progress.read();
+            const out = { bytesSoFar: bytes };
+            const total = (job.prepared || {}).frames;
+            if (frames === null || !(total > 0)) return out;
+            out.framesDone = Math.min(frames, total);
+            out.percent = Math.floor(100 * out.framesDone / total);
+            const seconds = elapsed();
+            if (out.framesDone >= 5 && seconds >= 10) out.remainingSeconds = Math.round(seconds * (total - out.framesDone) / out.framesDone);
+            return out;
+        }
         function jobView() {
             const p = job.prepared || {};
             const out = { job: job.id, state: job.state, file: job.file, comp: p.comp || null, frames: p.frames, duration: p.duration, elapsedSeconds: elapsed() };
-            if (job.state === 'running' && env && env.fs) {
-                try { out.bytesSoFar = env.fs.statSync(job.file).size; } catch (e) { out.bytesSoFar = 0; }
-            }
+            if (job.state === 'running') Object.assign(out, progressView());
             if (job.result) {
                 out.status = job.result.status;
                 out.bytes = job.result.bytes;
@@ -500,6 +512,7 @@
                 if (!file) return errorResult('file manquant : le chemin complet du fichier à écrire, extension comprise');
                 const prepared = await call('mcp', 'renderPrepare', { compId: args.compId, file, template: args.template, workArea: args.workArea }, { timeoutMs: timeoutOf(args) });
                 const current = job = { id: 'r' + (++jobSeq), file: prepared.file, prepared, startedAt: Date.now(), state: 'running' };
+                current.progress = env && env.fs && env.path && mcp.renderProgress ? mcp.renderProgress(env, current.file, current.startedAt) : null;
                 current.promise = Promise.resolve()
                     .then(() => call('mcp', 'renderRun', { index: prepared.index }, { timeoutMs: mcp.RENDER_TIMEOUT }))
                     .then((r) => {
@@ -669,7 +682,8 @@
             } catch (e) {
                 result = errorResult((e && e.message) || String(e));
             }
-            if (onActivity) {
+            // quiet : SIMI regarde l'avancement toutes les quelques secondes, le panneau n'a pas à le raconter
+            if (onActivity && !(name === 'render_status' && args.quiet === true)) {
                 try {
                     onActivity({ tool: name, text: 'Claude : ' + activityLabel(name, args), level: result.isError ? 'warn' : 'ok' });
                 } catch (e) { /* le statut n'empêche pas de répondre */ }

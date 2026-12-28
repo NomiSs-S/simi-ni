@@ -25,9 +25,10 @@ function setup() {
 }
 
 /** Gestionnaire MCP avec un faux cœur hôte ; renderRun rend une promesse qu'on tient à la main. */
-function protocol() {
-    const win = makeDom(['js/simini.js', 'js/mcp/server.js', 'js/mcp/protocol.js']);
+function protocol(env) {
+    const win = makeDom(['js/simini.js', 'js/mcp/server.js', 'js/mcp/protocol.js', 'js/mcp/progress.js']);
     const calls = [];
+    const activity = [];
     let finish = null;
     const call = async (tool, fn, args, o) => {
         calls.push({ fn, args, timeoutMs: o && o.timeoutMs });
@@ -36,11 +37,23 @@ function protocol() {
         if (fn === 'comp') return { id: 7 };
         throw new Error('inattendu : ' + fn);
     };
-    const handle = win.SIMINI.mcp.createHandler({ call, version: '9.9.9' });
+    const handle = win.SIMINI.mcp.createHandler({ call, version: '9.9.9', env, onActivity: (a) => activity.push(a.tool) });
     let id = 0;
     const tool = async (name, args) => (await handle({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args || {} } })).result;
     const data = (r) => JSON.parse(r.content[0].text);
-    return { mcp: win.SIMINI.mcp, tool, data, calls, finish: (r) => finish(r) };
+    return { mcp: win.SIMINI.mcp, tool, data, calls, activity, finish: (r) => finish(r) };
+}
+
+/** Un flux H.264 brut : en-têtes, puis une tranche par image (deux pour la première), remplissage compris. */
+function h264(frames, filler) {
+    const start = Buffer.from([0, 0, 0, 1]);
+    const body = Buffer.alloc(filler || 40, 0x55);
+    const out = [start, Buffer.from([0x67, 0x64, 0x00, 0x28]), body, start, Buffer.from([0x68, 0xEE, 0x3C, 0x80])];
+    for (let i = 0; i < frames; i++) {
+        out.push(start, Buffer.from([i ? 0x41 : 0x65, 0x88, 0x84]), body);
+        if (!i) out.push(start, Buffer.from([0x65, 0x08, 0x84]), body);   // seconde tranche de la même image
+    }
+    return Buffer.concat(out);
 }
 
 module.exports = function (test) {
@@ -173,5 +186,67 @@ module.exports = function (test) {
         const d = t.data(r);
         assert.strictEqual(d.state, 'failed');
         assert.ok(/0 octets/.test(d.error), d.error);
+    });
+
+    test('rendu (avancement) : images comptées dans le flux provisoire, lu morceau par morceau', () => {
+        const { mcp } = protocol();
+        const whole = h264(12);
+        // Tous les endroits où couper, codes de départ compris
+        for (let cut = 1; cut < whole.length; cut++) {
+            const c = mcp.frameCounter();
+            const keep = c.push(whole.subarray(0, cut));
+            c.push(whole.subarray(cut - keep));
+            assert.strictEqual(c.frames, 12, 'coupé à ' + cut);
+        }
+        const hevc = Buffer.concat([Buffer.from([0, 0, 1, 0x40, 1, 9, 9, 9]), Buffer.from([0, 0, 1, 0x26, 1, 0x80, 9, 9]),
+            Buffer.from([0, 0, 1, 0x02, 1, 0x80, 9, 9]), Buffer.from([0, 0, 1, 0x02, 1, 0x10, 9, 9, 9])]);
+        const h = mcp.frameCounter();
+        h.push(hevc);
+        assert.strictEqual(h.codec, 'hevc');
+        assert.strictEqual(h.frames, 2);
+        const other = mcp.frameCounter();
+        other.push(Buffer.from([0, 0, 1, 0xB3, 9, 9, 9, 9, 9, 9]));
+        assert.strictEqual(other.codec, '', 'autre format : on ne compte pas');
+    });
+
+    test('rendu (avancement) : render_status lit les fichiers provisoires d\'After, pas ceux d\'un rendu coupé', async () => {
+        const dir = tmpDir();
+        const file = path.join(dir, 'KIA_V02_9-16.mp4');
+        const old = path.join(dir, 'KIA_V02_9-16.111.222.m4v');
+        fs.writeFileSync(old, h264(300));
+        fs.utimesSync(old, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
+        fs.writeFileSync(path.join(dir, 'KIA_V02_9-16_essai.5.6.m4v'), h264(200));
+        const t = protocol({ fs, path });
+        const status = async () => t.data(await t.tool('render_status', { quiet: true }));
+        await t.tool('render_comp', { file });
+        let s = await status();
+        assert.strictEqual(s.bytesSoFar, 0);
+        assert.strictEqual(s.framesDone, undefined, 'rien d\'écrit : rien d\'inventé');
+
+        const stream = path.join(dir, 'KIA_V02_9-16.57932.59644.m4v');
+        const all = h264(150);
+        fs.writeFileSync(stream, all.subarray(0, 3000));
+        fs.writeFileSync(path.join(dir, 'KIA_V02_9-16.57932.59644.aac'), Buffer.alloc(500));
+        s = await status();
+        assert.strictEqual(s.bytesSoFar, 3500);
+        assert.ok(s.framesDone > 0 && s.framesDone < 150, String(s.framesDone));
+        fs.appendFileSync(stream, all.subarray(3000));
+        s = await status();
+        assert.strictEqual(s.framesDone, 150);
+        assert.strictEqual(s.percent, 40);
+        assert.strictEqual(s.frames, 375);
+
+        // After réunit l'image et le son : le flux part, le compte reste
+        fs.unlinkSync(stream);
+        fs.writeFileSync(file, Buffer.alloc(9000));
+        s = await status();
+        assert.strictEqual(s.framesDone, 150);
+        assert.strictEqual(s.bytesSoFar, 9500);
+        assert.deepStrictEqual(Array.from(t.activity), ['render_comp'], 'quiet : le panneau ne raconte pas chaque regard');
+        t.finish({ ok: true, status: 'DONE', bytes: 9000, seconds: 12 });
+        s = t.data(await t.tool('render_status', { wait: 5 }));
+        assert.strictEqual(s.state, 'done');
+        assert.strictEqual(s.framesDone, undefined);
+        assert.strictEqual(t.activity.pop(), 'render_status');
     });
 };

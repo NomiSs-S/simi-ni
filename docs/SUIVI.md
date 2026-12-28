@@ -1107,6 +1107,21 @@ qui se lit dans le projet doit être **vérifiée par un outil**, pas confiée �
   modèles, `RQItemStatus`, échecs simulés). Une seule ligne dans `INSTRUCTIONS` : rendu après accord, contrôle du fichier, jamais par
   `run_extendscript`. Suite : 810 réussis, 0 échec. **Rien essayé dans After** (`TESTS-MANUELS.md`, « Rendu »).
 
+### 2026-12-28 : l'avancement d'un rendu (2.2.1)
+
+Simon croyait After Effects planté : il était figé par un rendu lancé par le Claude de SIMI, et `render_status` répondait « 0 octet »
+du début à la fin.
+
+- **Cause** : le `.mp4` demandé n'existe qu'à la fin. After écrit d'abord `<nom>.<numéro>.<numéro>.m4v` et `.aac` dans le même dossier
+  (vu dans `RADISSON_01\05_EXPORTS` pendant un vrai rendu), puis les réunit.
+- **`js/mcp/progress.js`** (nouveau) : additionne ces fichiers et compte les images dans le flux H.264 ou HEVC, en ne lisant que ce qui a été
+  ajouté. `render_status` donne `bytesSoFar`, `framesDone`, `percent` et `remainingSeconds` (au rythme moyen depuis le début). Un fichier
+  resté d'un rendu coupé est écarté par sa date. Autre format (`.mov`) : les octets seulement, sans pourcentage.
+- `render_status { quiet: true }` : SIMI regarde toutes les quelques secondes sans remplir l'activité du panneau.
+- **Vérifié** : comptage exact sur de vrais flux H.264 (4 tranches par image) et HEVC faits par ffmpeg. **À prouver dans After Effects** :
+  le contenu de son `.m4v` (je n'ai lu que les noms et les tailles, pour ne pas toucher au rendu en cours). S'il ne se compte pas, il reste
+  la durée et les octets.
+
 ## Pistes
 
 Idées notées, à trier. Ne pas implémenter sans besoin réel.

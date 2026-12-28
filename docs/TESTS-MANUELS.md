@@ -299,3 +299,7 @@ Dans un projet d'essai, une comp courte (5 s), un dossier d'essai vide :
 - [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
 - [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.
 
+## Avancement d'un rendu (2.2.1)
+
+- [ ] Lancer un rendu `.mp4` par Claude, puis `render_status` : `framesDone` monte, `remainingSeconds` baisse, `bytesSoFar` n'est jamais bloqué à 0.
+- [ ] Le même rendu dans SIMI : le bandeau donne les images, le temps restant, et disparaît à la fin.
