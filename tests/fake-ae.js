@@ -709,7 +709,14 @@ class FakeRQItem {
         this.timeSpanStart = 0;
         this.timeSpanDuration = comp.duration;
         this._om = new FakeOutputModule();
+        this.settings = { 'Motion Blur': 'On for Checked Layers', Resolution: 'Full' };
+        this.accepts = { 'Motion Blur': ['Off for All Layers'], Resolution: ['Half'] };   // le reste lève, comme After
     }
+    setSetting(key, value) {
+        if ((this.accepts[key] || []).indexOf(value) < 0) throw new Error('valeur refusée : ' + key);
+        this.settings[key] = value;
+    }
+    getSetting(key) { return this.settings[key.replace(/-str$/, '')]; }
     get render() { return this._render; }
     set render(v) {
         this._render = !!v;

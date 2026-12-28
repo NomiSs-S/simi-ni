@@ -303,3 +303,11 @@ Dans un projet d'essai qui a `00_DOCUMENTS` et un `05_EXPORTS` vide, une comp co
 - [ ] `template` inconnu : refusé avec la liste des modèles ; un modèle H.264 existant : fichier lisible ;
 - [ ] le fichier se lit (ffprobe : durée = zone de travail) et n'est pas noir.
 
+Copie de relecture (`draft`, 2.4.0), sur une comp qui a du flou de mouvement :
+- [ ] `render_comp { file: "<projet>/00_DOCUMENTS/IA/tmp/relecture/ESSAI.mp4", draft: true }` : la réponse donne `draft.refused` vide, sinon noter ce qu'After a refusé (la forme de « Resolution » n'est pas dans le guide d'Adobe) ;
+- [ ] le fichier est à la moitié de la taille de la comp (ffprobe), sans flou de mouvement, et il se rend plus vite que l'export : noter les deux temps ;
+- [ ] une comp 1080 × 1350 : `draft.resolution` vaut `Full`, le fichier se lit ;
+- [ ] le même `file` une seconde fois : remplacé sans question, rien de neuf dans `00_DOCUMENTS/IA/avant` ;
+- [ ] `draft: true` vers `05_EXPORTS` : refusé, l'export en place n'a pas bougé ;
+- [ ] la comp n'a pas changé (flou et résolution d'affichage comme avant), et un export normal lancé après garde son flou.
+

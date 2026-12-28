@@ -304,7 +304,7 @@
         {
             name: 'render_comp',
             title: 'Rendre une composition',
-            description: 'Rend une composition par la file de rendu d\'After Effects : à lancer seulement après l\'accord de l\'utilisateur. file : chemin complet, extension comprise ; le nom de la composition, sans numéro de version. Un fichier qui existe est refusé, sauf overwrite: true (il est remplacé, et mis de côté dans 00_DOCUMENTS/IA/avant du projet) ou redo: true (il est remplacé sans être gardé : à prendre quand ce fichier est un rendu raté, pour ne pas perdre l\'export d\'avant). Le fichier en place n\'est touché qu\'une fois le nouveau rendu fini et non vide. Rend la zone de travail (workArea: false pour toute la comp), avec le modèle de sortie donné (template, nom exact ; un nom inconnu renvoie la liste) ou celui d\'After par défaut. Les autres éléments prêts de la file sont mis de côté le temps du rendu, puis remis. Répond tout de suite (job, file, frames) : After Effects est ensuite occupé jusqu\'à la fin, et les autres outils d\'After répondent « rendu en cours ». Suis le rendu avec render_status { wait }. Jamais de rendu par run_extendscript (renderQueue.render, aerender) : il dépasse le délai et bloque tout.',
+            description: 'Rend une composition par la file de rendu d\'After Effects : à lancer seulement après l\'accord de l\'utilisateur. file : chemin complet, extension comprise ; le nom de la composition, sans numéro de version. Un fichier qui existe est refusé, sauf overwrite: true (il est remplacé, et mis de côté dans 00_DOCUMENTS/IA/avant du projet) ou redo: true (il est remplacé sans être gardé : à prendre quand ce fichier est un rendu raté, pour ne pas perdre l\'export d\'avant). Le fichier en place n\'est touché qu\'une fois le nouveau rendu fini et non vide. draft: true rend une copie de relecture, plus vite (sans flou de mouvement, en demi-résolution), dans 00_DOCUMENTS/IA/tmp/relecture. Rend la zone de travail (workArea: false pour toute la comp), avec le modèle de sortie donné (template, nom exact ; un nom inconnu renvoie la liste) ou celui d\'After par défaut. Les autres éléments prêts de la file sont mis de côté le temps du rendu, puis remis. Répond tout de suite (job, file, frames) : After Effects est ensuite occupé jusqu\'à la fin, et les autres outils d\'After répondent « rendu en cours ». Suis le rendu avec render_status { wait }. Jamais de rendu par run_extendscript (renderQueue.render, aerender) : il dépasse le délai et bloque tout.',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -312,6 +312,7 @@
                     file: { type: 'string', description: 'chemin complet du fichier à écrire, ex. E:\\SIMON_PRO\\KIABI\\KIABI_84\\05_EXPORTS\\KIABI_84_9-16.mp4' },
                     overwrite: { type: 'boolean', description: 'remplacer le fichier du même nom, en gardant de côté l\'export d\'avant (un seul) ; faux par défaut' },
                     redo: { type: 'boolean', description: 'remplacer un rendu raté sans le garder ; l\'export d\'avant déjà mis de côté ne bouge pas' },
+                    draft: { type: 'boolean', description: 'copie de relecture, plus rapide : sans flou de mouvement, en demi-résolution (sauf si un côté deviendrait impair) ; seulement dans 00_DOCUMENTS, et elle remplace la copie précédente' },
                     template: { type: 'string', description: 'modèle de module de sortie (nom exact) ; par défaut celui d\'After' },
                     workArea: { type: 'boolean', description: 'rendre la zone de travail (vrai par défaut) ; faux : toute la comp' },
                     timeoutSeconds: { type: 'integer', minimum: 5, maximum: 600, description: 'attente maximale de la préparation (60 par défaut) ; le rendu lui-même n\'a pas de limite' },
@@ -458,6 +459,7 @@
         function jobView() {
             const p = job.prepared || {};
             const out = { job: job.id, state: job.state, file: job.file, comp: p.comp || null, frames: p.frames, duration: p.duration, elapsedSeconds: elapsed() };
+            if (p.draft) out.draft = p.draft;
             if (job.state === 'running' && env && env.fs) {
                 try { out.bytesSoFar = env.fs.statSync(p.partial || job.file).size; } catch (e) { out.bytesSoFar = 0; }
             }
@@ -470,7 +472,8 @@
                 if (job.result.warning) out.warning = job.result.warning;
             }
             if (job.error) out.error = job.error;
-            if (job.state === 'done') out.next = 'Contrôle le fichier avant de le montrer : ffprobe (durée = brief, débit), quelques images extraites et regardées (aucune image noire). S\'il est raté, refais-le avec redo: true.';
+            if (job.state === 'done' && p.draft) out.next = 'Copie de relecture, sans flou de mouvement et en plus petit : elle sert à juger le rythme, les textes et la mise en place, pas le flou ni la netteté. Ne la montre pas comme une version.';
+            else if (job.state === 'done') out.next = 'Contrôle le fichier avant de le montrer : ffprobe (durée = brief, débit), quelques images extraites et regardées (aucune image noire). S\'il est raté, refais-le avec redo: true.';
             if (job.state === 'failed') out.next = 'Dis-le tout de suite à l\'utilisateur, avec l\'erreur. Le fichier en place n\'a pas été touché.';
             return out;
         }
@@ -503,7 +506,7 @@
                 if (renderBusy()) return errorResult(busyText());
                 const file = typeof args.file === 'string' ? args.file.trim() : '';
                 if (!file) return errorResult('file manquant : le chemin complet du fichier à écrire, extension comprise');
-                const prepared = await call('mcp', 'renderPrepare', { compId: args.compId, file, template: args.template, workArea: args.workArea, overwrite: args.overwrite === true, redo: args.redo === true }, { timeoutMs: timeoutOf(args) });
+                const prepared = await call('mcp', 'renderPrepare', { compId: args.compId, file, template: args.template, workArea: args.workArea, overwrite: args.overwrite === true, redo: args.redo === true, draft: args.draft === true }, { timeoutMs: timeoutOf(args) });
                 const current = job = { id: 'r' + (++jobSeq), file: prepared.file, prepared, startedAt: Date.now(), state: 'running' };
                 current.promise = Promise.resolve()
                     .then(() => call('mcp', 'renderRun', { index: prepared.index }, { timeoutMs: mcp.RENDER_TIMEOUT }))
